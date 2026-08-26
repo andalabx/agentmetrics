@@ -3,50 +3,48 @@
 @tailwind utilities;
 
 @layer base {
-  /* ── Light mode ── */
   :root {
-    --bg:            #f8fafc;
-    --bg-base:       #f8fafc;
-    --surface:       #ffffff;
-    --bg-surface:    #ffffff;
-    --surface-2:     #f1f5f9;
-    --bg-elevated:   #e8edf5;
-    --border:        #e2e8f0;
-    --border-muted:  #edf2f7;
-    --border-strong: #cbd5e1;
-    --border-focus:  #6366f1;
-    --text-1:        #0f172a;
-    --text-2:        #475569;
-    --text-3:        #94a3b8;
-    --accent:        #6366f1;
-    --accent-dim:    #4f46e5;
-    --accent-txt:    #ffffff;
-    --accent-bg:     rgba(99, 102, 241, 0.08);
-    --live:          #22d3ee;
-    --shadow:        0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+    --bg:            #090807;
+    --bg-base:       #090807;
+    --surface:       #181716;
+    --bg-surface:    #181716;
+    --surface-2:     #11100f;
+    --bg-elevated:   #1f1d1b;
+    --border:        #2b2927;
+    --border-muted:  #1b1a18;
+    --border-strong: #3a3734;
+    --border-focus:  #0fd28c;
+    --text-1:        #f6f2ea;
+    --text-2:        #a69a8a;
+    --text-3:        #948778;
+    --accent:        #0fd28c;
+    --accent-dim:    #0ab377;
+    --accent-txt:    #07110d;
+    --accent-bg:     rgba(15, 210, 140, 0.12);
+    --live:          #0fd28c;
+    --shadow:        none;
   }
 
-  /* ── Dark mode (primary — dark-first product) ── */
   .dark {
-    --bg:            #080b10;
-    --bg-base:       #080b10;
-    --surface:       #0e1117;
-    --bg-surface:    #0e1117;
-    --surface-2:     #161b24;
-    --bg-elevated:   #161b24;
-    --border:        #1e2736;
-    --border-muted:  #141a24;
-    --border-strong: #2d3748;
-    --border-focus:  #6366f1;
-    --text-1:        #f0f4f8;
-    --text-2:        #8b9ab3;
-    --text-3:        #4a5568;
-    --accent:        #6366f1;
-    --accent-dim:    #4f46e5;
-    --accent-txt:    #ffffff;
-    --accent-bg:     rgba(99, 102, 241, 0.10);
-    --live:          #22d3ee;
-    --shadow:        0 1px 3px rgba(0,0,0,0.4), 0 4px 24px rgba(0,0,0,0.3);
+    --bg:            #090807;
+    --bg-base:       #090807;
+    --surface:       #181716;
+    --bg-surface:    #181716;
+    --surface-2:     #11100f;
+    --bg-elevated:   #1f1d1b;
+    --border:        #2b2927;
+    --border-muted:  #1b1a18;
+    --border-strong: #3a3734;
+    --border-focus:  #0fd28c;
+    --text-1:        #f6f2ea;
+    --text-2:        #a69a8a;
+    --text-3:        #948778;
+    --accent:        #0fd28c;
+    --accent-dim:    #0ab377;
+    --accent-txt:    #07110d;
+    --accent-bg:     rgba(15, 210, 140, 0.12);
+    --live:          #0fd28c;
+    --shadow:        none;
   }
 
   html {
@@ -56,10 +54,7 @@
   }
 
   html.dark {
-    background:
-      radial-gradient(circle at 15% 12%, rgba(99,102,241,0.06), transparent 28%),
-      radial-gradient(circle at 85% 8%,  rgba(34,211,238,0.04), transparent 24%),
-      var(--bg);
+    background: var(--bg);
   }
 
   * {
@@ -77,18 +72,25 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Display headings use Space Grotesk */
   h1, h2, h3, h4 {
     font-family: "Space Grotesk", system-ui, sans-serif;
   }
 
-  /* Monospace data: Geist Mono */
   .mono, code, pre, [data-mono] {
     font-family: "Geist Mono", ui-monospace, "Cascadia Code", monospace;
   }
 
   a {
     color: inherit;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
   }
 
   button,
@@ -99,10 +101,7 @@
   }
 
   button,
-  a {
-    touch-action: manipulation;
-  }
-
+  a,
   input,
   textarea,
   select {
@@ -122,7 +121,6 @@
   }
 }
 
-/* ── Auth shell ── */
 .auth-shell {
   position: relative;
   isolation: isolate;
@@ -135,11 +133,10 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(circle at 18% 20%, rgba(99, 102, 241, 0.08), transparent 28%),
-    radial-gradient(circle at 82% 10%, rgba(34, 211, 238, 0.05), transparent 24%);
+    radial-gradient(circle at 18% 18%, rgba(15, 210, 140, 0.05), transparent 24%),
+    radial-gradient(circle at 85% 14%, rgba(246, 242, 234, 0.03), transparent 22%);
 }
 
-/* ── Glass panel ── */
 .glass-panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -147,26 +144,24 @@
 }
 
 .dark .glass-panel {
-  background: linear-gradient(180deg, rgba(14,17,23,0.94), rgba(8,11,16,0.97));
-  backdrop-filter: blur(18px);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+  background: rgba(24, 23, 22, 0.92);
+  backdrop-filter: blur(12px);
+  box-shadow: none;
 }
 
-/* ── Grain / grid overlay ── */
 .grain-overlay::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.04;
+  opacity: 0.025;
   background-image:
-    linear-gradient(rgba(99, 102, 241, 0.3) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(99, 102, 241, 0.3) 1px, transparent 1px);
+    linear-gradient(rgba(246, 242, 234, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(246, 242, 234, 0.18) 1px, transparent 1px);
   background-size: 120px 120px;
   mask-image: radial-gradient(circle at center, black 55%, transparent 100%);
 }
 
-/* ── Animations ── */
 @keyframes dash-flow {
   from { stroke-dashoffset: 60; }
   to   { stroke-dashoffset: 0; }
@@ -213,7 +208,6 @@
 }
 .count-up { animation: count-up 0.6s ease both; }
 
-/* ── Scroll reveal ── */
 .rv-up, .rv-left, .rv-right, .rv-stamp { opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -251,7 +245,6 @@
   }
 }
 
-/* ── Marquee (framework logo strip) ── */
 @keyframes marquee {
   from { transform: translateX(0); }
   to   { transform: translateX(-50%); }
@@ -259,20 +252,17 @@
 .marquee-track { animation: marquee 22s linear infinite; }
 .marquee-track:hover { animation-play-state: paused; }
 
-/* ── Bar chart grow ── */
 @keyframes barGrow {
   from { transform: scaleY(0); }
   to   { transform: scaleY(1); }
 }
 
-/* ── New run slide-in ── */
 @keyframes runSlideIn {
   from { opacity: 0; transform: translateX(-10px); }
   to   { opacity: 1; transform: translateX(0); }
 }
 .run-slide-in { animation: runSlideIn 0.35s ease both; }
 
-/* ── Shimmer skeleton ── */
 @keyframes shimmer {
   from { background-position: -200% 0; }
   to   { background-position: 200% 0; }
@@ -283,7 +273,6 @@
   animation: shimmer 1.6s ease-in-out infinite;
 }
 
-/* ── Number pop ── */
 @keyframes numPop {
   0%   { transform: scale(0.92); opacity: 0; }
   60%  { transform: scale(1.04); }
@@ -291,13 +280,11 @@
 }
 .num-pop { animation: numPop 0.45s cubic-bezier(0.16,1,0.3,1) both; }
 
-/* ── Stagger helpers (beyond delay-700) ── */
 .delay-400  { animation-delay: 400ms; }
 .delay-600  { animation-delay: 600ms; }
 .delay-800  { animation-delay: 800ms; }
 .delay-1000 { animation-delay: 1000ms; }
 
-/* ── Glow pulse on critical agents ── */
 @keyframes glowPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
   50%       { box-shadow: 0 0 0 6px rgba(239,68,68,0.15); }

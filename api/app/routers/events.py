@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.activity_store import store
 from app.core.rate_limit import check_rate_limit
 from app.database import IS_SQLITE, get_db
 from app.deps import get_current_org_from_api_key
@@ -19,10 +21,55 @@ router = APIRouter(prefix="/events", tags=["events"])
 _logger = logging.getLogger("agentmetrics")
 
 
+def _event_ts_iso(body: EventCreate, event: Event | None = None) -> str:
+    if body.ts is not None:
+        return datetime.fromtimestamp(body.ts / 1000, tz=UTC).isoformat()
+    return datetime.now(UTC).isoformat()
+
+
+def _publish_dashboard_update(org_id: str, body: EventCreate, event: Event | None = None) -> None:
+    if body.event_name == "session_metrics" or body.agent_id == "openclaw-gateway":
+        return
+    ts_iso = _event_ts_iso(body, event)
+    stream_event = {
+        "id": f"dashboard-{body.trace_id}",
+        "stream": "dashboard",
+        "type": "dashboard_update",
+        "agent_id": body.agent_id,
+        "ts": body.ts if body.ts is not None else int(datetime.now(UTC).timestamp() * 1000),
+        "data": {
+            "trace_id": body.trace_id,
+            "run_id": body.run_id,
+            "event_name": body.event_name or "agent_end",
+            "status": body.status,
+            "cost_usd": float(getattr(event, "cost_usd", 0.0) or 0.0)
+            if event is not None
+            else float(body.cost_usd or 0.0),
+            "duration_ms": body.duration_ms,
+            "model": body.model,
+            "input_tokens": body.input_tokens,
+            "output_tokens": body.output_tokens,
+            "cache_read_tokens": body.cache_read_tokens,
+            "cache_write_tokens": body.cache_write_tokens,
+            "tool_calls": body.tool_calls,
+            "tool_errors": body.tool_errors,
+            "llm_calls": body.llm_calls,
+            "loop_count": body.loop_count,
+            "workflow_id": body.workflow_id,
+            "skill_name": body.skill_name,
+            "toolset": body.toolset,
+            "host_id": body.host_id,
+            "last_seen": ts_iso,
+        },
+    }
+    store.publish(org_id, stream_event)
+
+
 def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     cost = body.cost_usd
     if body.model and body.input_tokens is not None and body.output_tokens is not None:
         from app.core.pricing import calculate_cost
+
         server_cost = calculate_cost(
             body.model,
             body.input_tokens,
@@ -35,20 +82,22 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     # Only fields that have no dedicated column go into run_metadata.
     # Fields promoted to columns in migration 012 are excluded to avoid storing them twice.
     extra = {
-        k: v for k, v in {
-            "model_provider":           body.model_provider,
-            "tool_names":               body.tool_names,
-            "parent_trace_id":          body.parent_trace_id,
-            "event_id":                 body.event_id,
-            "platform":                 body.platform,
-            "event_name":               body.event_name,
-            "session_id":               body.session_id,
-            "run_id":                   body.run_id,
-            "ts":                       body.ts,
+        k: v
+        for k, v in {
+            "model_provider": body.model_provider,
+            "tool_names": body.tool_names,
+            "parent_trace_id": body.parent_trace_id,
+            "event_id": body.event_id,
+            "platform": body.platform,
+            "event_name": body.event_name,
+            "session_id": body.session_id,
+            "run_id": body.run_id,
+            "ts": body.ts,
             "redaction_policy_version": body.redaction_policy_version,
-            "estimated_cost_usd":       body.estimated_cost_usd,
-            "sdk_version":              body.sdk_version,
-        }.items() if v is not None
+            "estimated_cost_usd": body.estimated_cost_usd,
+            "sdk_version": body.sdk_version,
+        }.items()
+        if v is not None
     }
     metadata = {**(body.metadata or {}), **extra}
 
@@ -92,6 +141,7 @@ def _run_realtime_alerts(org_id: str) -> None:
     """Background task: evaluate alert rules using a fresh DB session."""
     from app.database import SessionLocal
     from app.services.alert_service import evaluate_alerts_for_org
+
     db = SessionLocal()
     try:
         evaluate_alerts_for_org(org_id, db)
@@ -99,30 +149,42 @@ def _run_realtime_alerts(org_id: str) -> None:
         db.close()
 
 
-_ALLOWED_COUNTER_COLS = frozenset({
-    "wal_recovered_count", "access_denied_count",
-    "dlq_alert_count", "duplicate_count",
-})
+_ALLOWED_COUNTER_COLS = frozenset(
+    {
+        "wal_recovered_count",
+        "access_denied_count",
+        "dlq_alert_count",
+        "duplicate_count",
+    }
+)
 
 
-def _increment_pipeline_counter(org_id: str, agent_id: str, counter_col: str, amount: int = 1) -> None:
+def _increment_pipeline_counter(
+    org_id: str, agent_id: str, counter_col: str, amount: int = 1
+) -> None:
     """Background task: upsert a pipeline counter column in metrics_hourly."""
     if counter_col not in _ALLOWED_COUNTER_COLS:
-        _logger.error("[events] _increment_pipeline_counter: rejected unknown column %r", counter_col)
+        _logger.error(
+            "[events] _increment_pipeline_counter: rejected unknown column %r", counter_col
+        )
         return
     if IS_SQLITE:
         return
     from sqlalchemy import text
 
     from app.database import SessionLocal
+
     db = SessionLocal()
     try:
-        db.execute(text(f"""
+        db.execute(
+            text(f"""
             INSERT INTO metrics_hourly (id, org_id, agent_id, hour, {counter_col})
             VALUES (gen_random_uuid(), :org_id, :agent_id, date_trunc('hour', now()), :amount)
             ON CONFLICT (org_id, agent_id, hour)
             DO UPDATE SET {counter_col} = COALESCE(metrics_hourly.{counter_col}, 0) + :amount
-        """), {"org_id": org_id, "agent_id": agent_id, "amount": amount})
+        """),
+            {"org_id": org_id, "agent_id": agent_id, "amount": amount},
+        )
         db.commit()
     except Exception as exc:
         _logger.warning("[events] _increment_pipeline_counter failed for %s: %s", counter_col, exc)
@@ -131,7 +193,9 @@ def _increment_pipeline_counter(org_id: str, agent_id: str, counter_col: str, am
         db.close()
 
 
-def _track_audit_event(org_id: str, agent_id: str, event_name: str | None, metadata: dict | None) -> None:
+def _track_audit_event(
+    org_id: str, agent_id: str, event_name: str | None, metadata: dict | None
+) -> None:
     """Background task: track audit event types into metrics_hourly pipeline counters."""
     if not event_name or not event_name.startswith("audit_"):
         return
@@ -162,11 +226,13 @@ def ingest_event(
     check_rate_limit(str(org.id))
 
     existing = db.execute(
-        select(Event.id).where(
+        select(Event.id)
+        .where(
             Event.org_id == org.id,
             Event.trace_id == body.trace_id,
             Event.agent_id == body.agent_id,
-        ).limit(1)
+        )
+        .limit(1)
     ).scalar_one_or_none()
     if existing:
         return EventResponse(status="accepted", event_id=str(existing))
@@ -175,6 +241,8 @@ def ingest_event(
     db.add(event)
     db.commit()
     db.refresh(event)
+
+    _publish_dashboard_update(str(org.id), body, event)
 
     background_tasks.add_task(_run_realtime_alerts, str(org.id))
     if body.event_name and body.event_name.startswith("audit_"):
@@ -203,16 +271,21 @@ def ingest_events_batch(
     incoming_trace_ids = [item.trace_id for item in body.events if item.trace_id]
     existing_trace_ids: set[str] = set()
     if incoming_trace_ids:
-        rows = db.execute(
-            select(Event.trace_id).where(
-                Event.org_id == org.id,
-                Event.trace_id.in_(incoming_trace_ids),
+        rows = (
+            db.execute(
+                select(Event.trace_id).where(
+                    Event.org_id == org.id,
+                    Event.trace_id.in_(incoming_trace_ids),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         existing_trace_ids = set(rows)
 
     accepted = 0
     rejected = 0
+    accepted_for_stream: list[tuple[EventCreate, Event | None]] = []
     for item in body.events:
         if item.trace_id and item.trace_id in existing_trace_ids:
             accepted += 1
@@ -238,6 +311,7 @@ def ingest_events_batch(
             db.add(event)
             sp.commit()
             accepted += 1
+            accepted_for_stream.append((item, event))
         except Exception as exc:
             sp.rollback()
             _logger.warning("[batch] Event rejected: %s", exc)
@@ -245,6 +319,8 @@ def ingest_events_batch(
 
     if accepted > 0:
         db.commit()
+        for item, event in accepted_for_stream:
+            _publish_dashboard_update(str(org.id), item, event)
         background_tasks.add_task(_run_realtime_alerts, str(org.id))
 
     return BatchEventResponse(status="accepted", accepted=accepted, rejected=rejected)

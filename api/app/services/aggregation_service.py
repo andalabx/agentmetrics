@@ -5,6 +5,7 @@ PostgreSQL: single bulk-upsert SQL using native percentile/date_trunc functions.
 SQLite:     Python-side computation — fetches raw rows, computes stats, upserts one
             row at a time.  Slower but correct on both engines.
 """
+
 import json
 import logging
 import uuid
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 # ── Percentile helper (SQLite path) ──────────────────────────────────────────
+
 
 def _percentile(sorted_vals: list[float], p: float) -> float | None:
     """Linear interpolation percentile — matches PostgreSQL PERCENTILE_CONT."""
@@ -37,6 +39,7 @@ def _percentile(sorted_vals: list[float], p: float) -> float | None:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
+
 def run_hourly_aggregation(db: Session) -> None:
     """
     Aggregate the previous full hour of events into metrics_hourly.
@@ -47,7 +50,7 @@ def run_hourly_aggregation(db: Session) -> None:
     try:
         if IS_SQLITE:
             hour_start = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
-            hour_end   = hour_start + timedelta(hours=1)
+            hour_end = hour_start + timedelta(hours=1)
             _aggregate_hour_sqlite(db, hour_start, hour_end)
         else:
             _aggregate_metrics_hourly_postgres(
@@ -89,26 +92,29 @@ def backfill_missing_hours(db: Session, lookback_hours: int = 48) -> None:
         filled = 0
         for h in range(lookback_hours, 0, -1):
             hour_start = (now - timedelta(hours=h)).replace(minute=0, second=0, microsecond=0)
-            hour_end   = hour_start + timedelta(hours=1)
+            hour_end = hour_start + timedelta(hours=1)
 
             if hour_start >= now.replace(minute=0, second=0, microsecond=0):
                 continue
 
-            needs_fill = db.execute(text("""
+            needs_fill = db.execute(
+                text("""
                 SELECT EXISTS (
                     SELECT 1 FROM events
                     WHERE timestamp >= :h_start AND timestamp < :h_end
                 ) AND NOT EXISTS (
                     SELECT 1 FROM metrics_hourly WHERE hour = :h_start
                 )
-            """), {"h_start": hour_start, "h_end": hour_end}).scalar()
+            """),
+                {"h_start": hour_start, "h_end": hour_end},
+            ).scalar()
 
             if needs_fill:
                 if IS_SQLITE:
                     _aggregate_hour_sqlite(db, hour_start, hour_end)
                 else:
                     h_start_lit = f"'{hour_start.isoformat()}'::timestamptz"
-                    h_end_lit   = f"'{hour_end.isoformat()}'::timestamptz"
+                    h_end_lit = f"'{hour_end.isoformat()}'::timestamptz"
                     _aggregate_metrics_hourly_postgres(db, h_start_lit, h_end_lit)
                 db.commit()
                 filled += 1
@@ -124,8 +130,10 @@ def backfill_missing_hours(db: Session, lookback_hours: int = 48) -> None:
 
 # ── SQLite implementation ─────────────────────────────────────────────────────
 
+
 def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime) -> None:
-    rows = db.execute(text("""
+    rows = db.execute(
+        text("""
         SELECT org_id, agent_id, duration_ms, cost_usd, status, model,
                input_tokens, output_tokens
         FROM events
@@ -136,17 +144,24 @@ def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime
             OR json_extract(run_metadata, '$.event_name') IS NULL
             OR json_extract(run_metadata, '$.event_name') != 'session_metrics'
           )
-    """), {"h_start": hour_start, "h_end": hour_end}).fetchall()
+    """),
+        {"h_start": hour_start, "h_end": hour_end},
+    ).fetchall()
 
     if not rows:
         return
 
     # Group by (org_id, agent_id)
-    groups: dict[tuple, dict] = defaultdict(lambda: {
-        "durations": [], "costs": [], "statuses": [],
-        "models": defaultdict(float),
-        "input_tokens": 0, "output_tokens": 0,
-    })
+    groups: dict[tuple, dict] = defaultdict(
+        lambda: {
+            "durations": [],
+            "costs": [],
+            "statuses": [],
+            "models": defaultdict(float),
+            "input_tokens": 0,
+            "output_tokens": 0,
+        }
+    )
     for org_id, agent_id, duration_ms, cost_usd, status, model, inp, out in rows:
         key = (str(org_id), str(agent_id))
         g = groups[key]
@@ -156,18 +171,19 @@ def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime
         g["statuses"].append(status)
         if model:
             g["models"][model] += float(cost_usd or 0.0)
-        g["input_tokens"]  += int(inp or 0)
+        g["input_tokens"] += int(inp or 0)
         g["output_tokens"] += int(out or 0)
 
     for (org_id, agent_id), g in groups.items():
-        sorted_d   = sorted(g["durations"])
-        run_count  = len(g["statuses"])
-        success_c  = sum(1 for s in g["statuses"] if s == "success")
-        failure_c  = run_count - success_c
+        sorted_d = sorted(g["durations"])
+        run_count = len(g["statuses"])
+        success_c = sum(1 for s in g["statuses"] if s == "success")
+        failure_c = run_count - success_c
         total_cost = sum(g["costs"])
-        avg_d      = sum(g["durations"]) / len(g["durations"]) if g["durations"] else None
+        avg_d = sum(g["durations"]) / len(g["durations"]) if g["durations"] else None
 
-        db.execute(text("""
+        db.execute(
+            text("""
             INSERT INTO metrics_hourly (
                 id, org_id, agent_id, hour,
                 run_count, success_count, failure_count,
@@ -194,28 +210,31 @@ def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime
                 total_output_tokens = excluded.total_output_tokens,
                 cost_by_model       = excluded.cost_by_model,
                 error_rate          = excluded.error_rate
-        """), {
-            "id":           str(uuid.uuid4()),
-            "org_id":       org_id,
-            "agent_id":     agent_id,
-            "hour":         hour_start.isoformat(),
-            "run_count":    run_count,
-            "success_count": success_c,
-            "failure_count": failure_c,
-            "avg_d":        avg_d,
-            "p50":          _percentile(sorted_d, 0.50),
-            "p95":          _percentile(sorted_d, 0.95),
-            "p99":          _percentile(sorted_d, 0.99),
-            "total_cost":   total_cost,
-            "inp_tok":      g["input_tokens"],
-            "out_tok":      g["output_tokens"],
-            "cost_by_model": json.dumps(dict(g["models"])) if g["models"] else "{}",
-            "error_rate":   failure_c / run_count if run_count else 0.0,
-        })
+        """),
+            {
+                "id": str(uuid.uuid4()),
+                "org_id": org_id,
+                "agent_id": agent_id,
+                "hour": hour_start.isoformat(),
+                "run_count": run_count,
+                "success_count": success_c,
+                "failure_count": failure_c,
+                "avg_d": avg_d,
+                "p50": _percentile(sorted_d, 0.50),
+                "p95": _percentile(sorted_d, 0.95),
+                "p99": _percentile(sorted_d, 0.99),
+                "total_cost": total_cost,
+                "inp_tok": g["input_tokens"],
+                "out_tok": g["output_tokens"],
+                "cost_by_model": json.dumps(dict(g["models"])) if g["models"] else "{}",
+                "error_rate": failure_c / run_count if run_count else 0.0,
+            },
+        )
 
 
 def _aggregate_monthly_usage_sqlite(db: Session) -> None:
-    rows = db.execute(text("""
+    rows = db.execute(
+        text("""
         SELECT
             org_id,
             strftime('%Y-%m', timestamp) AS year_month,
@@ -229,30 +248,33 @@ def _aggregate_monthly_usage_sqlite(db: Session) -> None:
             OR json_extract(run_metadata, '$.event_name') != 'session_metrics'
           )
         GROUP BY org_id, strftime('%Y-%m', timestamp)
-    """)).fetchall()
+    """)
+    ).fetchall()
 
     for org_id, year_month, event_count, total_cost in rows:
-        db.execute(text("""
+        db.execute(
+            text("""
             INSERT INTO monthly_usage (id, org_id, year_month, event_count, total_cost_usd, updated_at)
             VALUES (:id, :org_id, :year_month, :event_count, :total_cost, CURRENT_TIMESTAMP)
             ON CONFLICT(org_id, year_month) DO UPDATE SET
                 event_count    = excluded.event_count,
                 total_cost_usd = excluded.total_cost_usd,
                 updated_at     = excluded.updated_at
-        """), {
-            "id":          str(uuid.uuid4()),
-            "org_id":      str(org_id),
-            "year_month":  year_month,
-            "event_count": int(event_count),
-            "total_cost":  float(total_cost or 0.0),
-        })
+        """),
+            {
+                "id": str(uuid.uuid4()),
+                "org_id": str(org_id),
+                "year_month": year_month,
+                "event_count": int(event_count),
+                "total_cost": float(total_cost or 0.0),
+            },
+        )
 
 
 # ── PostgreSQL implementation ─────────────────────────────────────────────────
 
-def _aggregate_metrics_hourly_postgres(
-    db: Session, hour_start_sql: str, hour_end_sql: str
-) -> None:
+
+def _aggregate_metrics_hourly_postgres(db: Session, hour_start_sql: str, hour_end_sql: str) -> None:
     sql = text(f"""
         INSERT INTO metrics_hourly (
             id, org_id, agent_id, hour,

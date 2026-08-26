@@ -67,10 +67,12 @@ _DEFAULT_ALERT_RULES = [
 
 def _provision_default_alert_rules(org_id: str, db) -> None:
     """Insert any missing default alert rules for an org (one per metric)."""
+    org_id = str(org_id).replace("-", "")
     try:
         existing_names = {
-            row[0] for row in db.execute(
-                text("SELECT name FROM alert_rules WHERE org_id = :org_id"),
+            row[0]
+            for row in db.execute(
+                text("SELECT name FROM alert_rules WHERE replace(org_id, '-', '') = :org_id"),
                 {"org_id": org_id},
             ).fetchall()
         }
@@ -78,20 +80,23 @@ def _provision_default_alert_rules(org_id: str, db) -> None:
         if not missing:
             return
         for rule in missing:
-            db.execute(text("""
+            db.execute(
+                text("""
                 INSERT INTO alert_rules
                     (id, org_id, agent_id, name, metric, operator, threshold, window_minutes, notify_email, enabled)
                 VALUES
                     (:id, :org_id, NULL, :name, :metric, :operator, :threshold, :window_minutes, true, true)
-            """), {
-                "id": str(uuid.uuid4()),
-                "org_id": org_id,
-                "name": rule["name"],
-                "metric": rule["metric"],
-                "operator": rule["operator"],
-                "threshold": rule["threshold"],
-                "window_minutes": rule["window_minutes"],
-            })
+            """),
+                {
+                    "id": str(uuid.uuid4()),
+                    "org_id": org_id,
+                    "name": rule["name"],
+                    "metric": rule["metric"],
+                    "operator": rule["operator"],
+                    "threshold": rule["threshold"],
+                    "window_minutes": rule["window_minutes"],
+                },
+            )
         db.commit()
         logger.info("Provisioned %d missing default alert rules for org %s", len(missing), org_id)
     except Exception as exc:

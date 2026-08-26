@@ -60,3 +60,6 @@ Thumbs.db
 
 # Local data (SQLite DB when running without Docker)
 data/
+# runtime databases
+*.db
+*.sqlite3

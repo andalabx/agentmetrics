@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3099,
+    allowedHosts: true,
     proxy: {
       "/v1":    { target: "http://localhost:8099", changeOrigin: true },
       "/health": { target: "http://localhost:8099", changeOrigin: true },

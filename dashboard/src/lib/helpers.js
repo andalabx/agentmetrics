@@ -1,5 +1,20 @@
-export function timeSince(dateStr) {
-  const secs = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+function parseServerTimestamp(value) {
+  if (!value) return NaN;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value !== "string") return new Date(value).getTime();
+
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value);
+  const normalized = hasTimezone
+    ? value
+    : `${value.replace(" ", "T")}Z`;
+
+  return new Date(normalized).getTime();
+}
+
+export function timeSince(dateStr, nowMs = Date.now()) {
+  const ts = parseServerTimestamp(dateStr);
+  if (!Number.isFinite(ts)) return "-";
+  const secs = Math.max(0, Math.floor((nowMs - ts) / 1000));
   if (secs < 60) return `${secs}s ago`;
   if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
   if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;

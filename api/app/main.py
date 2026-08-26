@@ -61,20 +61,25 @@ class GzipRequestMiddleware:
                     decompressed = gzip.decompress(raw)
                 except (gzip.BadGzipFile, OSError, EOFError):
                     from starlette.responses import Response as _Resp
+
                     err = _Resp("Invalid gzip body", status_code=400, media_type="text/plain")
                     await err(scope, receive, send)
                     return
                 if len(decompressed) > _MAX_DECOMPRESSED_BYTES:
                     from starlette.responses import Response as _Resp
-                    err = _Resp("Decompressed body exceeds 10MB limit", status_code=413, media_type="text/plain")
+
+                    err = _Resp(
+                        "Decompressed body exceeds 10MB limit",
+                        status_code=413,
+                        media_type="text/plain",
+                    )
                     await err(scope, receive, send)
                     return
                 raw = decompressed
 
                 # Rebuild scope without the content-encoding header
                 new_headers = [
-                    (k, v) for k, v in scope["headers"]
-                    if k.lower() != b"content-encoding"
+                    (k, v) for k, v in scope["headers"] if k.lower() != b"content-encoding"
                 ]
                 scope = {**scope, "headers": new_headers}
 
@@ -94,16 +99,19 @@ def _configure_logging() -> None:
     logging.config.dictConfig - otherwise basicConfig is a no-op.
     """
     handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(logging.Formatter(
-        "%(asctime)s %(levelname)-8s [%(name)s] %(message)s",
-        datefmt="%Y-%m-%dT%H:%M:%S",
-    ))
+    handler.setFormatter(
+        logging.Formatter(
+            "%(asctime)s %(levelname)-8s [%(name)s] %(message)s",
+            datefmt="%Y-%m-%dT%H:%M:%S",
+        )
+    )
     root = logging.getLogger()
     root.setLevel(logging.INFO)
     root.handlers = [handler]
     # Suppress loggers that would otherwise flood stdout
     logging.getLogger("uvicorn.access").propagate = False  # we log requests ourselves
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -116,10 +124,12 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             "accessible. For internet-facing deployments, add authentication."
         )
     from app.database import IS_SQLITE, Base, engine
+
     if IS_SQLITE:
         import app.models.event
         import app.models.metrics
         import app.models.organization  # noqa: F401
+
         Base.metadata.create_all(bind=engine)
         logger.info("[startup] SQLite schema created")
     else:
@@ -132,6 +142,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         from app.database import SessionLocal
         from app.services.aggregation_service import backfill_missing_hours
+
         db = SessionLocal()
         backfill_missing_hours(db)
         db.close()
@@ -237,7 +248,9 @@ def _print_key_banner(raw_key: str) -> None:
 
 
 @app.middleware("http")
-async def access_log(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+async def access_log(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     start = time.perf_counter()
     response = await call_next(request)
     ms = (time.perf_counter() - start) * 1000
@@ -246,7 +259,9 @@ async def access_log(request: Request, call_next: Callable[[Request], Awaitable[
 
 
 @app.middleware("http")
-async def security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+async def security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -292,6 +307,7 @@ if _static_dir.is_dir():
     def _spa(full_path: str) -> _FileResponse:
         return _FileResponse(str(_static_dir / "index.html"))
 else:
+
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
         return RedirectResponse(url="/health")

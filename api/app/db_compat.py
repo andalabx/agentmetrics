@@ -2,6 +2,7 @@
 Cross-dialect SQL helpers. Use these instead of PostgreSQL-specific functions
 so the codebase works on both PostgreSQL (production) and SQLite (local/dev).
 """
+
 from sqlalchemy import String, cast, func
 
 from app.database import IS_SQLITE
@@ -14,7 +15,9 @@ def json_extract_text(col, key: str):
     return cast(col[key], String)
 
 
-def json_sql_not_eq(column_name: str, key: str, value: str, *, is_sqlite: bool | None = None) -> str:
+def json_sql_not_eq(
+    column_name: str, key: str, value: str, *, is_sqlite: bool | None = None
+) -> str:
     """Raw SQL fragment: column JSON key != value (returns NULL-safe expression)."""
     use_sqlite = IS_SQLITE if is_sqlite is None else is_sqlite
     if use_sqlite:

@@ -31,6 +31,8 @@ services:
     build:
       context: ./dashboard
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8099}
     ports:
       - "${DASHBOARD_PORT:-3099}:3099"
     depends_on:

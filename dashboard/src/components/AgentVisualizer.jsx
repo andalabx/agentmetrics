@@ -27,8 +27,7 @@ function PulseRing({ cx, cy, r, color, delay = 0, duration = 2 }) {
   );
 }
 
-function ConnectionLine({ x1, y1, x2, y2, color = "#6366f1", animated = false, progress = 1 }) {
-  const len = Math.hypot(x2 - x1, y2 - y1);
+function ConnectionLine({ x1, y1, x2, y2, color = "#6366f1", animated = false }) {
   return (
     <line x1={x1} y1={y1} x2={x2} y2={y2}
       stroke={color} strokeWidth="1.5" strokeOpacity={0.5}
@@ -38,7 +37,7 @@ function ConnectionLine({ x1, y1, x2, y2, color = "#6366f1", animated = false, p
   );
 }
 
-function ToolNode({ cx, cy, name, state, index }) {
+function ToolNode({ cx, cy, name, state }) {
   // state: 'active' | 'done' | 'error'
   const color  = state === "error" ? "#EF4444" : state === "active" ? "#F59E0B" : "#4B6B63";
   const glow   = state === "active" ? "#F59E0B44" : "transparent";

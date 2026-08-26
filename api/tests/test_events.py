@@ -1,3 +1,6 @@
+from app.core.activity_store import store
+
+
 def test_ingest_event_success(client):
     res = client.post(
         "/v1/events",
@@ -49,3 +52,34 @@ def test_ingest_event_duplicate_trace_id_deduplicated(client):
     client.post("/v1/events", json=payload)
     res = client.post("/v1/events", json=payload)
     assert res.status_code == 201
+
+
+def test_ingest_event_publishes_dashboard_update(client, monkeypatch):
+    published = []
+
+    def fake_publish(org_id, event):
+        published.append((org_id, event))
+
+    monkeypatch.setattr(store, "publish", fake_publish)
+
+    res = client.post(
+        "/v1/events",
+        json={
+            "trace_id": "trace-live-001",
+            "agent_id": "live_agent",
+            "status": "success",
+            "cost_usd": 0.123,
+            "duration_ms": 900,
+            "event_name": "agent_end",
+        },
+    )
+
+    assert res.status_code == 201
+    assert len(published) == 1
+
+    _, event = published[0]
+    assert event["type"] == "dashboard_update"
+    assert event["stream"] == "dashboard"
+    assert event["agent_id"] == "live_agent"
+    assert event["data"]["trace_id"] == "trace-live-001"
+    assert event["data"]["status"] == "success"
