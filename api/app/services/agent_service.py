@@ -35,6 +35,7 @@ _NOT_SESSION_METRICS = or_(
     json_extract_text(Event.run_metadata, "event_name") != "session_metrics",
 )
 
+
 def _use_sqlite(db: Session) -> bool:
     """Detect the actual dialect of the current session at runtime."""
     if IS_SQLITE:
@@ -54,7 +55,11 @@ def _retention_since(org_id: str, db: Session) -> datetime:
 
 
 def get_agents_summary(
-    org_id: str, db: Session, limit: int = 200, offset: int = 0, platform: str | None = None,
+    org_id: str,
+    db: Session,
+    limit: int = 200,
+    offset: int = 0,
+    platform: str | None = None,
 ) -> list[AgentSummary]:
     since = _retention_since(org_id, db)
     filters = [
@@ -87,16 +92,18 @@ def get_agents_summary(
     for row in rows:
         total = row.total_calls or 0
         successful = row.successful or 0
-        results.append(AgentSummary(
-            agent_id=row.agent_id,
-            total_calls=total,
-            successful=successful,
-            failed=row.failed or 0,
-            total_cost=round(row.total_cost or 0.0, 6),
-            avg_cost=round(row.avg_cost or 0.0, 6),
-            success_rate=round((successful / total * 100) if total > 0 else 0.0, 1),
-            last_seen=row.last_seen,
-        ))
+        results.append(
+            AgentSummary(
+                agent_id=row.agent_id,
+                total_calls=total,
+                successful=successful,
+                failed=row.failed or 0,
+                total_cost=round(row.total_cost or 0.0, 6),
+                avg_cost=round(row.avg_cost or 0.0, 6),
+                success_rate=round((successful / total * 100) if total > 0 else 0.0, 1),
+                last_seen=row.last_seen,
+            )
+        )
     return results
 
 
@@ -143,6 +150,39 @@ def get_agent_runs(
     filters = [
         Event.org_id == org_id,
         Event.agent_id == agent_id,
+        Event.timestamp >= since,
+        _NOT_SESSION_METRICS,
+    ]
+    if platform:
+        filters.append(json_extract_text(Event.run_metadata, "platform") == platform)
+
+    total = db.query(func.count(Event.id)).filter(*filters).scalar() or 0
+
+    events = (
+        db.query(Event)
+        .filter(*filters)
+        .order_by(Event.timestamp.desc())
+        .limit(limit)
+        .offset(offset)
+        .all()
+    )
+    return [_event_to_run(e) for e in events], total
+
+
+def get_workspace_runs(
+    org_id: str,
+    db: Session,
+    limit: int = 100,
+    offset: int = 0,
+    platform: str | None = None,
+) -> tuple[list[RecentRun], int]:
+    import uuid as _uuid
+
+    org_uuid = _uuid.UUID(org_id) if isinstance(org_id, str) else org_id
+    since = _retention_since(org_id, db)
+    filters = [
+        Event.org_id == org_uuid,
+        ~Event.agent_id.in_(_EXCLUDED_AGENTS),
         Event.timestamp >= since,
         _NOT_SESSION_METRICS,
     ]
@@ -218,16 +258,16 @@ def _meta_aggregates(db: Session, org_id: str, agent_id: str, since: datetime):
     if is_sqlite:
         sql = text(f"""
             SELECT
-                COALESCE(SUM(COALESCE(llm_calls,         CAST({jx('run_metadata','llm_calls')} AS INTEGER))),         0) AS llm_calls,
-                COALESCE(SUM(COALESCE(subagents_spawned, CAST({jx('run_metadata','subagents_spawned')} AS INTEGER))),  0) AS subagents_spawned,
-                COALESCE(SUM(COALESCE(compactions,       CAST({jx('run_metadata','compactions')} AS INTEGER))),        0) AS compactions,
-                COALESCE(SUM(COALESCE(resets,            CAST({jx('run_metadata','resets')} AS INTEGER))),             0) AS resets,
+                COALESCE(SUM(COALESCE(llm_calls,         CAST({jx("run_metadata", "llm_calls")} AS INTEGER))),         0) AS llm_calls,
+                COALESCE(SUM(COALESCE(subagents_spawned, CAST({jx("run_metadata", "subagents_spawned")} AS INTEGER))),  0) AS subagents_spawned,
+                COALESCE(SUM(COALESCE(compactions,       CAST({jx("run_metadata", "compactions")} AS INTEGER))),        0) AS compactions,
+                COALESCE(SUM(COALESCE(resets,            CAST({jx("run_metadata", "resets")} AS INTEGER))),             0) AS resets,
                 COALESCE(SUM(input_tokens),                                                                             0) AS input_tokens,
                 COALESCE(SUM(output_tokens),                                                                            0) AS output_tokens,
-                COALESCE(SUM(COALESCE(cache_read_tokens,  CAST({jx('run_metadata','cache_read_tokens')} AS INTEGER))), 0) AS cache_read_tokens,
-                COALESCE(SUM(COALESCE(cache_write_tokens, CAST({jx('run_metadata','cache_write_tokens')} AS INTEGER))),0) AS cache_write_tokens,
+                COALESCE(SUM(COALESCE(cache_read_tokens,  CAST({jx("run_metadata", "cache_read_tokens")} AS INTEGER))), 0) AS cache_read_tokens,
+                COALESCE(SUM(COALESCE(cache_write_tokens, CAST({jx("run_metadata", "cache_write_tokens")} AS INTEGER))),0) AS cache_write_tokens,
                 COALESCE(SUM(tool_calls),                                                                               0) AS tool_calls,
-                COALESCE(SUM(COALESCE(tool_errors, CAST({jx('run_metadata','tool_errors')} AS INTEGER))),              0) AS tool_errors
+                COALESCE(SUM(COALESCE(tool_errors, CAST({jx("run_metadata", "tool_errors")} AS INTEGER))),              0) AS tool_errors
             FROM events
             WHERE org_id = :org_id AND agent_id = :agent_id
               AND timestamp >= :since
@@ -236,16 +276,16 @@ def _meta_aggregates(db: Session, org_id: str, agent_id: str, since: datetime):
     else:
         sql = text(f"""
             SELECT
-                COALESCE(SUM(COALESCE(llm_calls,         ({jx('run_metadata','llm_calls')})::int)),         0) AS llm_calls,
-                COALESCE(SUM(COALESCE(subagents_spawned, ({jx('run_metadata','subagents_spawned')})::int)),  0) AS subagents_spawned,
-                COALESCE(SUM(COALESCE(compactions,       ({jx('run_metadata','compactions')})::int)),        0) AS compactions,
-                COALESCE(SUM(COALESCE(resets,            ({jx('run_metadata','resets')})::int)),             0) AS resets,
+                COALESCE(SUM(COALESCE(llm_calls,         ({jx("run_metadata", "llm_calls")})::int)),         0) AS llm_calls,
+                COALESCE(SUM(COALESCE(subagents_spawned, ({jx("run_metadata", "subagents_spawned")})::int)),  0) AS subagents_spawned,
+                COALESCE(SUM(COALESCE(compactions,       ({jx("run_metadata", "compactions")})::int)),        0) AS compactions,
+                COALESCE(SUM(COALESCE(resets,            ({jx("run_metadata", "resets")})::int)),             0) AS resets,
                 COALESCE(SUM(input_tokens::int),                                                              0) AS input_tokens,
                 COALESCE(SUM(output_tokens::int),                                                             0) AS output_tokens,
-                COALESCE(SUM(COALESCE(cache_read_tokens,  ({jx('run_metadata','cache_read_tokens')})::int)), 0) AS cache_read_tokens,
-                COALESCE(SUM(COALESCE(cache_write_tokens, ({jx('run_metadata','cache_write_tokens')})::int)),0) AS cache_write_tokens,
+                COALESCE(SUM(COALESCE(cache_read_tokens,  ({jx("run_metadata", "cache_read_tokens")})::int)), 0) AS cache_read_tokens,
+                COALESCE(SUM(COALESCE(cache_write_tokens, ({jx("run_metadata", "cache_write_tokens")})::int)),0) AS cache_write_tokens,
                 COALESCE(SUM(tool_calls),                                                                     0) AS tool_calls,
-                COALESCE(SUM(COALESCE(tool_errors, ({jx('run_metadata','tool_errors')})::int)),              0) AS tool_errors
+                COALESCE(SUM(COALESCE(tool_errors, ({jx("run_metadata", "tool_errors")})::int)),              0) AS tool_errors
             FROM events
             WHERE org_id = :org_id AND agent_id = :agent_id
               AND timestamp >= :since
@@ -286,7 +326,7 @@ def _top_tools(db: Session, org_id: str, agent_id: str, since: datetime) -> list
             text(
                 "SELECT run_metadata FROM events "
                 "WHERE org_id = :org_id AND agent_id = :agent_id "
-                f"AND {json_sql_extract('run_metadata','tool_names', is_sqlite=True)} IS NOT NULL "
+                f"AND {json_sql_extract('run_metadata', 'tool_names', is_sqlite=True)} IS NOT NULL "
                 "AND timestamp >= :since"
             ),
             {"org_id": str(org_id), "agent_id": agent_id, "since": since},
@@ -351,7 +391,9 @@ def get_agent_detail(org_id: str, agent_id: str, db: Session) -> AgentDetail | N
 
     p50, p95, p99 = _percentiles(db, org_id, agent_id, since)
     latency = LatencyPercentiles(
-        p50=p50, p95=p95, p99=p99,
+        p50=p50,
+        p95=p95,
+        p99=p99,
         avg=round(float(row.avg_duration), 2) if row.avg_duration else None,
     )
 
