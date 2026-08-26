@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useNowTick } from "../hooks/useNowTick";
 import { fmtDur, fmtModel, timeSince } from "../lib/helpers";
 
 function StatusPill({ status }) {
@@ -19,6 +20,7 @@ function fmtTok(n) {
 }
 
 export default function RunsTable({ runs, onSelectRun, loadingMore, onLoadMore, hasMore, linkState }) {
+  const now = useNowTick(1000);
   if (!runs?.length) {
     return <p className="py-8 text-center text-sm text-t2">No runs recorded yet.</p>;
   }
@@ -79,7 +81,7 @@ export default function RunsTable({ runs, onSelectRun, loadingMore, onLoadMore, 
                   {run.step_count != null ? run.step_count : "-"}
                 </td>
                 <td className="px-4 py-3 text-right text-xs text-t2 whitespace-nowrap">
-                  {timeSince(run.timestamp)}
+                  {timeSince(run.timestamp, now)}
                 </td>
               </tr>
             ))}

@@ -7,6 +7,7 @@ import {
   Tooltip as RTooltip, ResponsiveContainer, Cell,
 } from "recharts";
 import { useAgentData, useAgentRename } from "../hooks/useAgentData";
+import { useNowTick } from "../hooks/useNowTick";
 import { fmtMs, fmtDur, timeSince, agentDisplayName, healthOf } from "../lib/helpers";
 
 const statusConfig = {
@@ -31,6 +32,7 @@ MiniStat.propTypes = {
 };
 
 function MiniRunsTable({ runs }) {
+  const now = useNowTick(1000);
   if (!runs?.length) {
     return <p className="py-6 text-center text-xs text-t2">No runs recorded yet.</p>;
   }
@@ -72,7 +74,7 @@ function MiniRunsTable({ runs }) {
                 {run.cost_usd != null ? `$${run.cost_usd.toFixed(4)}` : "-"}
               </td>
               <td className="px-3 py-2.5 text-right text-t2">
-                {run.started_at ? timeSince(run.started_at) : "-"}
+                {run.started_at ? timeSince(run.started_at, now) : "-"}
               </td>
             </tr>
           ))}
@@ -93,6 +95,7 @@ MiniRunsTable.propTypes = {
 };
 
 export default function AgentDetailPanel({ agentId, onClose }) {
+  const now = useNowTick(1000);
   const { agent, namesMap, setNamesMap, hourlyData, loading, error } = useAgentData(agentId, 10_000);
   const { renaming, nameInput, setNameInput, savingName, startRename, saveRename, cancelRename } =
     useAgentRename(agentId, namesMap, setNamesMap);
@@ -176,7 +179,7 @@ export default function AgentDetailPanel({ agentId, onClose }) {
             <p className="mt-0.5 font-mono text-[10px] text-t2">{agentId}</p>
           )}
           {agent?.last_seen && (
-            <p className="mt-0.5 text-[11px] text-t2">Last event {timeSince(agent.last_seen)}</p>
+            <p className="mt-0.5 text-[11px] text-t2">Last event {timeSince(agent.last_seen, now)}</p>
           )}
         </div>
 

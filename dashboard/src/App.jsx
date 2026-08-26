@@ -5,6 +5,7 @@ import { getStoredKey, clearStoredKey } from "./api/client";
 
 const DashboardPage      = lazy(() => import("./views/DashboardPage"));
 const AgentsPage         = lazy(() => import("./views/AgentsPage"));
+const AgentDetailPage    = lazy(() => import("./views/AgentDetailPage"));
 const RunDetailPage      = lazy(() => import("./views/RunDetailPage"));
 const ActivityPage       = lazy(() => import("./views/ActivityPage"));
 const InsightsPage       = lazy(() => import("./views/InsightsPage"));
@@ -76,7 +77,7 @@ export default function App() {
               <Route path="/"                     element={<RequireKey><Navigate to="/dashboard" replace /></RequireKey>} />
               <Route path="/dashboard"            element={<RequireKey><DashboardPage /></RequireKey>} />
               <Route path="/agents"               element={<RequireKey><AgentsPage /></RequireKey>} />
-              <Route path="/agents/:agentId"      element={<RequireKey><AgentsPage /></RequireKey>} />
+              <Route path="/agents/:agentId"      element={<RequireKey><AgentDetailPage /></RequireKey>} />
               <Route path="/runs/:traceId"        element={<RequireKey><RunDetailPage /></RequireKey>} />
               <Route path="/activity"             element={<RequireKey><ActivityPage /></RequireKey>} />
               <Route path="/live"                 element={<Navigate to="/activity" replace />} />

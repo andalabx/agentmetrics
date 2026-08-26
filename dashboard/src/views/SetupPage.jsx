@@ -1,83 +1,95 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { setStoredKey } from "../api/client";
 import client from "../api/client";
+
+function Wordmark() {
+  return (
+    <div className="select-none text-center text-[28px] font-bold tracking-[-0.04em] text-[var(--text-1)]">
+      AgentMetrics
+    </div>
+  );
+}
+
+function ErrorText({ error }) {
+  if (!error) return null;
+  return <p className="mt-4 text-center text-[12px] leading-5 text-red-300">{error}</p>;
+}
 
 export default function SetupPage() {
   const [key, setKey] = useState("");
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    document.documentElement.classList.add("dark");
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmed = key.trim();
     if (!trimmed) {
-      setError("Please enter your API key.");
+      setError("Paste the API key first.");
       return;
     }
+
     setError(null);
     setLoading(true);
     try {
-      // Verify the key actually works before saving
       setStoredKey(trimmed);
       await client.get("/auth/me");
       window.location.href = "/";
     } catch (err) {
       setStoredKey("");
       const status = err.response?.status;
-      if (status === 401) {
-        setError("Invalid API key. Check the key printed in your server console on first run.");
-      } else {
-        setError("Could not reach the AgentMetrics API. Is the server running?");
-      }
+      setError(
+        status === 401
+          ? "That API key was rejected. Use the current key printed by the server."
+          : "Could not reach the AgentMetrics API. Start the backend, then try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-bold text-white mb-2">AgentMetrics</h1>
-          <p className="text-gray-400 text-sm">Enter your API key to continue</p>
-        </div>
+    <div className="auth-shell flex min-h-screen items-center justify-center bg-bg px-6 py-10 text-[var(--text-1)]">
+      <div className="w-full max-w-[384px] rounded-[2px] border border-[var(--border-strong)] bg-[rgba(30,27,25,0.92)] px-8 py-11 shadow-none">
+        <Wordmark />
 
-        <form onSubmit={handleSubmit} className="bg-gray-900 rounded-xl border border-gray-800 p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
-              API Key
-            </label>
-            <input
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder="am_..."
-              autoFocus
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm
-                         placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            />
-            <p className="mt-1 text-xs text-gray-500">
-              Your key was printed in the server console on first run.
-            </p>
-          </div>
+        <p className="mx-auto mt-9 max-w-[270px] text-center text-[15px] leading-8 text-[var(--text-2)]">
+          Your API key connects this dashboard to every agent you run.
+        </p>
 
-          {error && (
-            <p className="text-red-400 text-sm">{error}</p>
-          )}
+        <form onSubmit={handleSubmit} className="mt-10">
+          <label htmlFor="api-key" className="block text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-3)]">
+            API KEY
+          </label>
+
+          <input
+            id="api-key"
+            type="password"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder="am_..."
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            className="mt-3 h-[44px] w-full rounded-[3px] border border-accent bg-[#0b0908] px-4 text-[15px] text-[var(--text-1)] placeholder:text-[#5e564d]"
+          />
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed
-                       text-white font-medium rounded-lg py-2 text-sm transition-colors"
+            className="mt-4 flex h-[40px] w-full items-center justify-center rounded-[3px] bg-accent text-[18px] font-semibold text-[var(--accent-txt)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Verifying…" : "Connect"}
+            {loading ? "Connecting..." : "Connect"}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-gray-600">
-          Key not working?{" "}
-          <code className="text-gray-500">agentmetrics rotate-key</code> to generate a new one.
+        <ErrorText error={error} />
+
+        <p className="mx-auto mt-7 max-w-[250px] text-center text-[12px] leading-6 text-[var(--text-3)]">
+          First time? Run <code className="rounded-[2px] border border-[var(--border)] bg-[#0e0c0b] px-1.5 py-0.5 font-mono text-[12px] text-accent">agentmetrics-server</code>. Your key appears in the terminal.
         </p>
       </div>
     </div>
