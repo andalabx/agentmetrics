@@ -8,6 +8,7 @@ Jobs:
                                           no need to run every hour)
   data_retention     daily   at 03:30   — delete events beyond plan retention
 """
+
 import logging
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -21,10 +22,10 @@ logger = logging.getLogger(__name__)
 
 # Plan retention limits in days (0 = unlimited)
 _RETENTION_DAYS = {
-    "free":        7,
-    "growth":     30,
-    "pro":        90,
-    "enterprise":  0,
+    "free": 7,
+    "growth": 30,
+    "pro": 90,
+    "enterprise": 0,
 }
 
 # Track plans that failed retention on the last tick (for retry logging)
@@ -83,8 +84,12 @@ def _job_retention() -> None:
                 result = db.execute(sql, {"plan": plan, "days": days})
                 deleted = result.rowcount
                 if deleted:
-                    logger.info("[retention] Deleted %d events older than %dd for plan=%s",
-                                deleted, days, plan)
+                    logger.info(
+                        "[retention] Deleted %d events older than %dd for plan=%s",
+                        deleted,
+                        days,
+                        plan,
+                    )
                 _retention_failures.discard(plan)
             except Exception as exc:
                 logger.error("[retention] Plan %r failed: %s", plan, exc, exc_info=True)
@@ -96,7 +101,8 @@ def _job_retention() -> None:
         if _retention_failures:
             logger.warning(
                 "[retention] %d plan(s) failed this tick and will be retried: %s",
-                len(_retention_failures), _retention_failures,
+                len(_retention_failures),
+                _retention_failures,
             )
     finally:
         db.close()

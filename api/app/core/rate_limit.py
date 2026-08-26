@@ -4,6 +4,7 @@ Per-API-key sliding window rate limiter (in-memory, per-process).
 Default: 600 events/minute per key (10/s burst headroom).
 Batch endpoint counts each event in the batch separately.
 """
+
 import collections
 import threading
 import time
@@ -40,7 +41,11 @@ def check_rate_limit(api_key_hash: str, cost: int = 1, limit: int = _DEFAULT_RPM
             raise HTTPException(
                 status_code=429,
                 detail=f"Rate limit exceeded: {limit} events/minute per key.",
-                headers={"Retry-After": "60", "X-RateLimit-Limit": str(limit), "X-RateLimit-Remaining": "0"},
+                headers={
+                    "Retry-After": "60",
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                },
             )
 
         for _ in range(cost):

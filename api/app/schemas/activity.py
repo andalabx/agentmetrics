@@ -22,9 +22,10 @@ class ActivityEvent(BaseModel):
       compaction     - context window compaction triggered
       reset          - session reset triggered
     """
-    type:        str
-    agent_id:    str
+
+    type: str
+    agent_id: str
     session_key: str | None = None
-    run_id:      str | None = None
-    ts:          int  # unix epoch ms
-    data:        dict[str, Any] | None = None
+    run_id: str | None = None
+    ts: int  # unix epoch ms
+    data: dict[str, Any] | None = None

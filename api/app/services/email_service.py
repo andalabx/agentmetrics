@@ -2,24 +2,32 @@
 Alert notification service.
 Supports Slack webhook notifications. Email alert delivery is not included.
 """
+
 import logging
 from datetime import UTC, datetime
 
 logger = logging.getLogger(__name__)
 
 _METRIC_LABELS = {
-    "error_rate":   ("Error rate",       lambda v: f"{v * 100:.1f}%"),
-    "cost_usd":     ("Cost",             lambda v: f"${v:.4f}"),
-    "duration_ms":  ("p95 Latency",      lambda v: f"{v:,.0f} ms"),
-    "run_count":    ("Run count",        lambda v: f"{int(v):,}"),
-    "p95_latency":  ("p95 Latency",      lambda v: f"{v:,.0f} ms"),
-    "p99_latency":  ("p99 Latency",      lambda v: f"{v:,.0f} ms"),
-    "total_cost":   ("Cost",             lambda v: f"${v:.4f}"),
+    "error_rate": ("Error rate", lambda v: f"{v * 100:.1f}%"),
+    "cost_usd": ("Cost", lambda v: f"${v:.4f}"),
+    "duration_ms": ("p95 Latency", lambda v: f"{v:,.0f} ms"),
+    "run_count": ("Run count", lambda v: f"{int(v):,}"),
+    "p95_latency": ("p95 Latency", lambda v: f"{v:,.0f} ms"),
+    "p99_latency": ("p99 Latency", lambda v: f"{v:,.0f} ms"),
+    "total_cost": ("Cost", lambda v: f"${v:.4f}"),
 }
 
 _OP_LABELS = {
-    "gt":  ">",   "gte": ">=",  "lt":  "<",  "lte": "<=",
-    ">":   ">",   ">=":  ">=",  "<":   "<",  "<=":  "<=",  "==": "=",
+    "gt": ">",
+    "gte": ">=",
+    "lt": "<",
+    "lte": "<=",
+    ">": ">",
+    ">=": ">=",
+    "<": "<",
+    "<=": "<=",
+    "==": "=",
 }
 
 
@@ -34,15 +42,17 @@ def _metric_label(metric: str) -> str:
 
 
 def _build_html(rule: dict, actual_value: float, threshold: float, app_url: str) -> str:
-    metric_lbl    = _metric_label(rule["metric"])
-    actual_str    = _format_value(rule["metric"], actual_value)
+    metric_lbl = _metric_label(rule["metric"])
+    actual_str = _format_value(rule["metric"], actual_value)
     threshold_str = _format_value(rule["metric"], threshold)
-    op_str        = _OP_LABELS.get(rule["operator"], rule["operator"])
-    agent_label   = rule.get("agent_id") or "all agents"
-    rule_name     = rule.get("name") or f"{metric_lbl} alert"
-    company       = rule.get("company_name") or "your organization"
-    now_str       = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    agent_url     = f"{app_url}/agents/{rule['agent_id']}" if rule.get("agent_id") else f"{app_url}/agents"
+    op_str = _OP_LABELS.get(rule["operator"], rule["operator"])
+    agent_label = rule.get("agent_id") or "all agents"
+    rule_name = rule.get("name") or f"{metric_lbl} alert"
+    company = rule.get("company_name") or "your organization"
+    now_str = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    agent_url = (
+        f"{app_url}/agents/{rule['agent_id']}" if rule.get("agent_id") else f"{app_url}/agents"
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -105,7 +115,7 @@ def _build_html(rule: dict, actual_value: float, threshold: float, app_url: str)
                           <span style="font-size:11px;color:#94A3B8;">Threshold: {op_str} {threshold_str}</span>
                         </td>
                         <td style="padding-left:8px;">
-                          <span style="font-size:11px;color:#64748B;">Window: {rule.get('window_minutes', 60)} min</span>
+                          <span style="font-size:11px;color:#64748B;">Window: {rule.get("window_minutes", 60)} min</span>
                         </td>
                       </tr>
                     </table>
@@ -154,7 +164,9 @@ _ALLOWED_SLACK_PREFIXES = (
 )
 
 
-def send_slack_notification(webhook_url: str, rule: dict, actual_value: float, threshold: float) -> bool:
+def send_slack_notification(
+    webhook_url: str, rule: dict, actual_value: float, threshold: float
+) -> bool:
     """POST an alert message to a Slack incoming webhook URL."""
     if not webhook_url:
         return False
@@ -163,12 +175,13 @@ def send_slack_notification(webhook_url: str, rule: dict, actual_value: float, t
         return False
     try:
         import httpx
-        metric_lbl    = _metric_label(rule["metric"])
-        actual_str    = _format_value(rule["metric"], actual_value)
+
+        metric_lbl = _metric_label(rule["metric"])
+        actual_str = _format_value(rule["metric"], actual_value)
         threshold_str = _format_value(rule["metric"], threshold)
-        op_str        = _OP_LABELS.get(rule["operator"], rule["operator"])
-        rule_name     = rule.get("name") or f"{metric_lbl} alert"
-        agent_label   = f" · {rule['agent_id']}" if rule.get("agent_id") else ""
+        op_str = _OP_LABELS.get(rule["operator"], rule["operator"])
+        rule_name = rule.get("name") or f"{metric_lbl} alert"
+        agent_label = f" · {rule['agent_id']}" if rule.get("agent_id") else ""
 
         text = (
             f":rotating_light: *{rule_name}* fired\n"

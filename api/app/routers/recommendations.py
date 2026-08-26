@@ -13,8 +13,10 @@ from app.services.recommendation_service import enrich_agents_data, run_basic_ru
 
 router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
+
 class StatusUpdate(BaseModel):
     status: str  # open | in_progress | resolved | dismissed
+
 
 @router.get("", response_model=list[Recommendation])
 def get_recommendations(
@@ -34,6 +36,7 @@ def get_recommendations(
         result.append(obj)
     return result
 
+
 @router.patch("/{recommendation_id}", response_model=dict)
 def update_recommendation_status(
     recommendation_id: str,
@@ -48,6 +51,7 @@ def update_recommendation_status(
 
     try:
         from sqlalchemy import text
+
         result = db.execute(
             text(
                 "UPDATE recommendations SET status = :status, updated_at = now() "
