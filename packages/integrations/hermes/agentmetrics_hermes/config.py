@@ -34,11 +34,19 @@ def _validate_endpoint(url: str) -> str:
     return url
 
 
+def _resolve_agent_id(configured: object) -> str:
+    """AGENTMETRICS_AGENT_ID wins over plugins.agentmetrics.agent_id; default is "hermes"."""
+    value = os.environ.get("AGENTMETRICS_AGENT_ID") or configured or "hermes"
+    return str(value).strip()[:255] or "hermes"
+
+
 @dataclass
 class AgentMetricsConfig:
     enabled: bool = True
     endpoint: str = _DEFAULT_ENDPOINT
     api_key: str = ""
+    agent_id: str = "hermes"
+    environment: str = ""
     flush_interval: int = 10
     batch_size: int = 100
     queue_size: int = 10_000
@@ -72,6 +80,10 @@ class AgentMetricsConfig:
                 enabled=bool(raw.get("enabled", True)),
                 endpoint=endpoint,
                 api_key=api_key,
+                agent_id=_resolve_agent_id(raw.get("agent_id")),
+                environment=str(
+                    os.environ.get("AGENTMETRICS_ENVIRONMENT") or raw.get("environment") or ""
+                ),
                 flush_interval=int(raw.get("flush_interval", cls.flush_interval)),
                 batch_size=int(raw.get("batch_size", cls.batch_size)),
                 queue_size=int(raw.get("queue_size", cls.queue_size)),
@@ -92,6 +104,8 @@ class AgentMetricsConfig:
                 enabled=bool(api_key),
                 endpoint=_validate_endpoint(raw_endpoint),
                 api_key=api_key,
+                agent_id=_resolve_agent_id(None),
+                environment=os.environ.get("AGENTMETRICS_ENVIRONMENT", ""),
             )
         except Exception:
             logger.exception("agentmetrics: failed to load config")

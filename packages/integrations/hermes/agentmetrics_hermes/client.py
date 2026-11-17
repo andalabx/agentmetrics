@@ -30,10 +30,14 @@ class AgentMetricsClient:
         self._endpoint = cfg.endpoint.rstrip("/")
         self._api_key = cfg.api_key
         self._compress = cfg.compress_payloads
+        self._agent_id = cfg.agent_id
+        self._environment = cfg.environment
 
     def post_events(self, payloads: list[dict[str, Any]]) -> tuple[int, str]:
         """POST a batch of event dicts to /v1/events/batch. Returns (status_code, error_message)."""
         url = f"{self._endpoint}/v1/events/batch"
+        # Stamp identity here so every path (live, WAL recovery, DLQ retry, audit) agrees.
+        payloads = [self._stamp(p) for p in payloads]
         body = json.dumps({"events": payloads}).encode()
 
         if len(body) > _MAX_PAYLOAD_BYTES:
@@ -65,6 +69,12 @@ class AgentMetricsClient:
         except Exception as exc:
             return 0, str(exc)
 
+    def _stamp(self, payload: dict[str, Any]) -> dict[str, Any]:
+        stamped = {**payload, "agent_id": self._agent_id}
+        if self._environment and not stamped.get("environment"):
+            stamped["environment"] = self._environment
+        return stamped
+
     def post_test_event(self) -> tuple[int, str]:
         """Send a minimal test event. Used by the `agentmetrics test` CLI command."""
         import time
@@ -75,7 +85,7 @@ class AgentMetricsClient:
                 "event_id": str(uuid.uuid4()),
                 "trace_id": str(uuid.uuid4()),
                 "event_name": "plugin_test",
-                "agent_id": "hermes",
+                "agent_id": self._agent_id,
                 "platform": "hermes",
                 "ts": int(time.time() * 1000),
                 "status": "success",

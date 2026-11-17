@@ -70,6 +70,15 @@ _HOOK_NAMES = [
 ]
 
 
+def _supported_hooks() -> set[str] | None:
+    try:
+        from hermes_cli.plugins import VALID_HOOKS  # type: ignore[import-not-found]
+
+        return set(VALID_HOOKS)
+    except Exception:
+        return None
+
+
 def register(ctx: Any) -> None:
     """Hermes plugin entry point. Called once by the gateway on startup."""
     global _pipeline, _store, _cfg
@@ -113,10 +122,17 @@ def register(ctx: Any) -> None:
 
     hooks = AgentMetricsHooks(cfg, pipeline, store)
 
+    # Hermes logs a warning for every hook it does not define, so only register the ones
+    # this Hermes version supports. If the list cannot be read, fall back to trying all.
+    supported = _supported_hooks()
     registered = 0
+    skipped: list[str] = []
     for hermes_hook, method_name in _HOOK_NAMES:
         handler = getattr(hooks, method_name, None)
         if handler is None:
+            continue
+        if supported is not None and hermes_hook not in supported:
+            skipped.append(hermes_hook)
             continue
         try:
             ctx.register_hook(hermes_hook, handler)
@@ -133,6 +149,8 @@ def register(ctx: Any) -> None:
     _store = store
     _cfg = cfg
 
+    if skipped:
+        logger.debug("agentmetrics: hooks not supported by this Hermes, skipped: %s", ", ".join(skipped))
     logger.info(
         "agentmetrics: plugin registered — %d hooks active, %d WAL event(s) recovered",
         registered,

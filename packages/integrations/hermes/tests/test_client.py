@@ -95,3 +95,35 @@ def test_gzip_compression_sent(tmp_path: pytest.TempPathFactory) -> None:
     decompressed = gzip.decompress(received[0])
     parsed = json.loads(decompressed)
     assert len(parsed["events"]) == 5
+
+
+def test_post_events_stamps_configured_agent_id_and_environment(monkeypatch):
+    import json
+
+    from agentmetrics_hermes.client import AgentMetricsClient
+    from agentmetrics_hermes.config import AgentMetricsConfig
+
+    sent = {}
+
+    class _Resp:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=None):
+        sent["body"] = json.loads(req.data)
+        return _Resp()
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    cfg = AgentMetricsConfig(api_key="k", agent_id="aboki", environment="wsl")
+    status, _ = AgentMetricsClient(cfg).post_events(
+        [{"trace_id": "t", "agent_id": "hermes", "status": "success"}]
+    )
+    assert status == 201
+    ev = sent["body"]["events"][0]
+    assert ev["agent_id"] == "aboki"
+    assert ev["environment"] == "wsl"
