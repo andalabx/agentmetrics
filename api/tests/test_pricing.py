@@ -20,5 +20,43 @@ def test_zero_tokens():
 def test_small_call():
     # 1000 input + 500 output tokens on claude-haiku-4-5
     cost = calculate_cost("claude-haiku-4-5", input_tokens=1000, output_tokens=500)
-    # (1000 * 0.80 + 500 * 4.00) / 1_000_000 = (800 + 2000) / 1_000_000 = 0.0028
-    assert abs(cost - 0.0028) < 1e-9
+    # (1000 * 1.00 + 500 * 5.00) / 1_000_000 = (1000 + 2500) / 1_000_000 = 0.0035
+    assert abs(cost - 0.0035) < 1e-9
+
+
+def test_short_key_does_not_match_inside_unrelated_id():
+    # "o1" used to match any id containing it
+    assert calculate_cost("ollama-custom-o1x", input_tokens=1_000_000, output_tokens=1_000_000) == 0.0
+
+
+def test_provider_prefix_and_date_suffix_resolve_to_base_model():
+    base = calculate_cost("claude-haiku-4-5", 1_000_000, 1_000_000)
+    assert calculate_cost("openrouter/anthropic/claude-haiku-4-5", 1_000_000, 1_000_000) == base
+    assert calculate_cost("claude-haiku-4-5-20251001", 1_000_000, 1_000_000) == base
+
+
+def test_bedrock_style_id_resolves():
+    assert calculate_cost("us.anthropic.claude-3-5-haiku-20241022-v1:0", 1_000_000, 0) == 0.80
+
+
+def test_unlisted_tier_variant_is_unpriced_not_base_price():
+    # gpt-4o-nano is not in the table; it must not inherit gpt-4o pricing
+    assert calculate_cost("gpt-4o-nano", 1_000_000, 1_000_000) == 0.0
+
+
+def test_free_tier_model_is_zero():
+    assert calculate_cost("vendor/some-model:free", 1_000_000, 1_000_000) == 0.0
+
+
+def test_current_claude_and_gpt5_prices():
+    # Spot checks against the published tables (2026-11-17)
+    assert calculate_cost("claude-opus-4-7", 1_000_000, 1_000_000) == 30.00      # $5 + $25
+    assert calculate_cost("claude-haiku-4-5", 1_000_000, 1_000_000) == 6.00      # $1 + $5
+    assert calculate_cost("claude-sonnet-5-5", 1_000_000, 1_000_000) == 12.00    # $2 + $10
+    assert calculate_cost("gpt-5", 1_000_000, 1_000_000) == 11.25                # $1.25 + $10
+    assert calculate_cost("o3", 1_000_000, 1_000_000) == 10.00                   # $2 + $8
+
+
+def test_gpt5_tier_variants_do_not_inherit_base_price():
+    assert calculate_cost("gpt-5.4-mini", 1_000_000, 0) == 0.75
+    assert calculate_cost("gpt-5-mini-2099-01-01", 1_000_000, 0) == 0.25

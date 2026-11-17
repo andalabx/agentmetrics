@@ -25,10 +25,13 @@ import webbrowser
 def _do_serve(host: str, port: int, db: str | None, open_browser: bool) -> None:
     if db:
         os.environ["DATABASE_URL"] = db
-    elif not os.environ.get("DATABASE_URL"):
-        os.environ["DATABASE_URL"] = "sqlite:///./agentmetrics.db"
 
-    db_url = os.environ["DATABASE_URL"]
+    # With no --db and no DATABASE_URL, app.config falls back to the persistent per-user
+    # data directory, so the database does not depend on the directory the server was
+    # launched from.
+    from app.config import settings
+
+    db_url = settings.DATABASE_URL
     print("\n  AgentMetrics Server")
     print(f"  Database : {db_url}")
     print(f"  API      : http://{host}:{port}")
@@ -57,10 +60,11 @@ def serve() -> None:
         prog="agentmetrics-server",
         description="Start the AgentMetrics API server",
     )
-    parser.add_argument("--host", default="0.0.0.0", help="Host to bind (default: 0.0.0.0)")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="Host to bind (default: 127.0.0.1; use 0.0.0.0 behind a reverse proxy)")
     parser.add_argument("--port", default=8099, type=int, help="Port to bind (default: 8099)")
     parser.add_argument("--db", default=None, metavar="URL",
-                        help="Database URL. Defaults to sqlite:///./agentmetrics.db")
+                        help="Database URL. Defaults to SQLite in the per-user data directory")
     parser.add_argument("--open", action="store_true", dest="open_browser",
                         help="Open the dashboard in a browser after starting")
     args = parser.parse_args()
@@ -79,7 +83,7 @@ def main() -> None:
 
     # run (foreground)
     p_run = sub.add_parser("run", help="Start server in foreground")
-    p_run.add_argument("--host", default="0.0.0.0")
+    p_run.add_argument("--host", default="127.0.0.1")
     p_run.add_argument("--port", default=8099, type=int)
     p_run.add_argument("--db", default=None, metavar="URL")
     p_run.add_argument("--open", action="store_true", dest="open_browser")
@@ -109,7 +113,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command is None or args.command == "run":
-        host = getattr(args, "host", "0.0.0.0")
+        host = getattr(args, "host", "127.0.0.1")
         port = getattr(args, "port", 8099)
         db = getattr(args, "db", None)
         open_browser = getattr(args, "open_browser", False)

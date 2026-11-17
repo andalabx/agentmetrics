@@ -105,6 +105,48 @@ def _configure_logging() -> None:
     logging.getLogger("uvicorn.access").propagate = False  # we log requests ourselves
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
+def _ensure_sqlite_event_idempotency_schema() -> None:
+    """create_all() never alters existing tables, so older SQLite DBs lack the event_id
+    column and unique indexes that migration 017 adds on PostgreSQL. Mirror that migration."""
+    from sqlalchemy import text
+
+    from app.database import engine
+
+    try:
+        with engine.begin() as conn:
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(events)"))}
+            if "event_id" not in cols:
+                conn.execute(text("ALTER TABLE events ADD COLUMN event_id VARCHAR(64)"))
+            conn.execute(text("""
+                UPDATE events SET event_id = substr(json_extract(run_metadata, '$.event_id'), 1, 64)
+                WHERE event_id IS NULL AND json_extract(run_metadata, '$.event_id') IS NOT NULL
+            """))
+            for partition, condition in (
+                ("org_id, event_id", "event_id IS NOT NULL"),
+                ("org_id, trace_id, agent_id", "event_id IS NULL"),
+            ):
+                conn.execute(text(f"""
+                    DELETE FROM events WHERE id IN (
+                        SELECT id FROM (
+                            SELECT id, ROW_NUMBER() OVER (
+                                PARTITION BY {partition} ORDER BY timestamp ASC, id ASC
+                            ) AS rn
+                            FROM events WHERE {condition}
+                        ) ranked WHERE rn > 1
+                    )
+                """))
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_events_org_event_id "
+                "ON events (org_id, event_id) WHERE event_id IS NOT NULL"
+            ))
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_events_org_trace_agent_noid "
+                "ON events (org_id, trace_id, agent_id) WHERE event_id IS NULL"
+            ))
+    except Exception as exc:
+        logger.warning("[startup] Could not ensure event idempotency schema: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     _configure_logging()
@@ -121,13 +163,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         import app.models.metrics
         import app.models.organization  # noqa: F401
         Base.metadata.create_all(bind=engine)
-        logger.info("[startup] SQLite schema created")
+        _ensure_sqlite_event_idempotency_schema()
+        logger.info("[startup] SQLite schema ready")
     else:
         try:
             alembic_cfg = Config("alembic.ini")
             command.upgrade(alembic_cfg, "head")
-        except Exception as e:
-            logger.warning("[startup] Migration warning: %s", e)
+        except Exception:
+            # Starting on a half-migrated schema corrupts data silently; stop instead.
+            logger.exception("[startup] Database migration failed - refusing to start")
+            raise
 
     try:
         from app.database import SessionLocal

@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.rate_limit import check_rate_limit
@@ -55,6 +56,7 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     return Event(
         org_id=org_id,
         trace_id=body.trace_id,
+        event_id=body.event_id,
         agent_id=body.agent_id,
         status=body.status,
         duration_ms=body.duration_ms,
@@ -110,19 +112,35 @@ def _increment_pipeline_counter(org_id: str, agent_id: str, counter_col: str, am
     if counter_col not in _ALLOWED_COUNTER_COLS:
         _logger.error("[events] _increment_pipeline_counter: rejected unknown column %r", counter_col)
         return
-    if IS_SQLITE:
-        return
+    from datetime import UTC, datetime
+
     from sqlalchemy import text
 
     from app.database import SessionLocal
     db = SessionLocal()
     try:
-        db.execute(text(f"""
-            INSERT INTO metrics_hourly (id, org_id, agent_id, hour, {counter_col})
-            VALUES (gen_random_uuid(), :org_id, :agent_id, date_trunc('hour', now()), :amount)
-            ON CONFLICT (org_id, agent_id, hour)
-            DO UPDATE SET {counter_col} = COALESCE(metrics_hourly.{counter_col}, 0) + :amount
-        """), {"org_id": org_id, "agent_id": agent_id, "amount": amount})
+        if IS_SQLITE:
+            # Same storage conventions as the SQLite hourly aggregation: dashless-hex org id
+            # and an ISO-8601 UTC hour string, so both writers hit the same row.
+            db.execute(text(f"""
+                INSERT INTO metrics_hourly (id, org_id, agent_id, hour, {counter_col})
+                VALUES (:id, :org_id, :agent_id, :hour, :amount)
+                ON CONFLICT (org_id, agent_id, hour)
+                DO UPDATE SET {counter_col} = COALESCE({counter_col}, 0) + :amount
+            """), {
+                "id": uuid.uuid4().hex,
+                "org_id": uuid.UUID(org_id).hex,
+                "agent_id": agent_id,
+                "hour": datetime.now(UTC).replace(minute=0, second=0, microsecond=0).isoformat(),
+                "amount": amount,
+            })
+        else:
+            db.execute(text(f"""
+                INSERT INTO metrics_hourly (id, org_id, agent_id, hour, {counter_col})
+                VALUES (gen_random_uuid(), :org_id, :agent_id, date_trunc('hour', now()), :amount)
+                ON CONFLICT (org_id, agent_id, hour)
+                DO UPDATE SET {counter_col} = COALESCE(metrics_hourly.{counter_col}, 0) + :amount
+            """), {"org_id": org_id, "agent_id": agent_id, "amount": amount})
         db.commit()
     except Exception as exc:
         _logger.warning("[events] _increment_pipeline_counter failed for %s: %s", counter_col, exc)
@@ -134,8 +152,6 @@ def _increment_pipeline_counter(org_id: str, agent_id: str, counter_col: str, am
 def _track_audit_event(org_id: str, agent_id: str, event_name: str | None, metadata: dict | None) -> None:
     """Background task: track audit event types into metrics_hourly pipeline counters."""
     if not event_name or not event_name.startswith("audit_"):
-        return
-    if IS_SQLITE:
         return
     if event_name == "audit_wal_recovery":
         amount = 1
@@ -151,6 +167,21 @@ def _track_audit_event(org_id: str, agent_id: str, event_name: str | None, metad
         _increment_pipeline_counter(org_id, agent_id, "dlq_alert_count", 1)
 
 
+def _find_existing_event(db: Session, org_id: uuid.UUID, body: EventCreate) -> uuid.UUID | None:
+    """Idempotency lookup: event_id when the client sent one, else (trace_id, agent_id)."""
+    if body.event_id:
+        cond = (Event.event_id == body.event_id,)
+    else:
+        cond = (Event.event_id.is_(None), Event.trace_id == body.trace_id, Event.agent_id == body.agent_id)
+    return db.execute(select(Event.id).where(Event.org_id == org_id, *cond).limit(1)).scalar_one_or_none()
+
+
+def _dedup_key(body: EventCreate) -> tuple[str, ...]:
+    if body.event_id:
+        return ("event", body.event_id)
+    return ("trace", body.trace_id, body.agent_id)
+
+
 @router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
 def ingest_event(
     body: EventCreate,
@@ -161,19 +192,21 @@ def ingest_event(
 ) -> EventResponse:
     check_rate_limit(str(org.id))
 
-    existing = db.execute(
-        select(Event.id).where(
-            Event.org_id == org.id,
-            Event.trace_id == body.trace_id,
-            Event.agent_id == body.agent_id,
-        ).limit(1)
-    ).scalar_one_or_none()
+    existing = _find_existing_event(db, org.id, body)
     if existing:
         return EventResponse(status="accepted", event_id=str(existing))
 
     event = _build_event(org.id, body)
     db.add(event)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent retry inserted the same event first.
+        db.rollback()
+        existing = _find_existing_event(db, org.id, body)
+        if existing:
+            return EventResponse(status="accepted", event_id=str(existing))
+        raise
     db.refresh(event)
 
     background_tasks.add_task(_run_realtime_alerts, str(org.id))
@@ -200,21 +233,29 @@ def ingest_events_batch(
     """Accept up to 100 events in a single request. Partial success is allowed."""
     check_rate_limit(str(org.id), cost=len(body.events))
 
-    incoming_trace_ids = [item.trace_id for item in body.events if item.trace_id]
-    existing_trace_ids: set[str] = set()
-    if incoming_trace_ids:
-        rows = db.execute(
-            select(Event.trace_id).where(
-                Event.org_id == org.id,
-                Event.trace_id.in_(incoming_trace_ids),
+    # Keys are seeded from the DB, then extended as the batch is processed so duplicates
+    # inside one batch are caught too. See _find_existing_event for the key definition.
+    seen: set[tuple[str, ...]] = set()
+    event_ids = [i.event_id for i in body.events if i.event_id]
+    if event_ids:
+        for (eid,) in db.execute(
+            select(Event.event_id).where(Event.org_id == org.id, Event.event_id.in_(event_ids))
+        ).all():
+            seen.add(("event", eid))
+    trace_ids = [i.trace_id for i in body.events if not i.event_id]
+    if trace_ids:
+        for tid, aid in db.execute(
+            select(Event.trace_id, Event.agent_id).where(
+                Event.org_id == org.id, Event.event_id.is_(None), Event.trace_id.in_(trace_ids)
             )
-        ).scalars().all()
-        existing_trace_ids = set(rows)
+        ).all():
+            seen.add(("trace", tid, aid))
 
     accepted = 0
     rejected = 0
     for item in body.events:
-        if item.trace_id and item.trace_id in existing_trace_ids:
+        key = _dedup_key(item)
+        if key in seen:
             accepted += 1
             background_tasks.add_task(
                 _increment_pipeline_counter,
@@ -237,6 +278,7 @@ def ingest_events_batch(
             event = _build_event(org.id, item)
             db.add(event)
             sp.commit()
+            seen.add(key)
             accepted += 1
         except Exception as exc:
             sp.rollback()

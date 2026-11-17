@@ -12,6 +12,7 @@ from sqlalchemy import (
     Text,
     Uuid,
     func,
+    text,
 )
 
 from app.database import Base
@@ -23,8 +24,9 @@ class Event(Base):
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     org_id = Column(Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
     trace_id = Column(String(255), nullable=False)
+    event_id = Column(String(64), nullable=True)  # client idempotency key
     agent_id = Column(String(255), nullable=False)
-    status = Column(String(50), nullable=False)  # "success" | "failed"
+    status = Column(String(50), nullable=False)  # success | failed | timeout | killed | cancelled
     duration_ms = Column(Float, nullable=True)
     cost_usd = Column(Float, default=0.0)
     model = Column(String(100), nullable=True)
@@ -60,4 +62,15 @@ class Event(Base):
     __table_args__ = (
         Index("ix_events_org_agent_ts", "org_id", "agent_id", "timestamp"),
         Index("ix_events_org_id", "org_id"),
+        # Idempotency: event_id is the key when the client sends one; otherwise one event
+        # per (trace_id, agent_id). One trace can legitimately hold many events that differ
+        # only by event_id (session_start, llm_input, ...), so trace_id alone is not a key.
+        Index(
+            "uq_events_org_event_id", "org_id", "event_id", unique=True,
+            sqlite_where=text("event_id IS NOT NULL"), postgresql_where=text("event_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_events_org_trace_agent_noid", "org_id", "trace_id", "agent_id", unique=True,
+            sqlite_where=text("event_id IS NULL"), postgresql_where=text("event_id IS NULL"),
+        ),
     )

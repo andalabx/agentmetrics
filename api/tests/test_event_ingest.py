@@ -88,3 +88,89 @@ def test_batch_rejects_more_than_100_events(client):
     ]
     r = client.post("/v1/events/batch", json={"events": events})
     assert r.status_code == 422
+
+
+def _batch(client, events):
+    return client.post("/v1/events/batch", json={"events": events})
+
+
+def _count(db, trace_id):
+    from app.models.event import Event
+    return db.query(Event).filter_by(trace_id=trace_id).count()
+
+
+def test_events_sharing_a_trace_but_with_distinct_event_ids_are_all_stored(client, db):
+    """One trace holds many events (session_start, llm_input, ...); event_id tells them apart."""
+    base = {"trace_id": "multi-1", "agent_id": "hermes", "status": "success"}
+    assert client.post("/v1/events", json={**base, "event_id": "e1"}).status_code == 201
+    assert client.post("/v1/events", json={**base, "event_id": "e2"}).status_code == 201
+    r = _batch(client, [{**base, "event_id": "e3"}, {**base, "event_id": "e4"}])
+    assert r.json()["accepted"] == 2
+    assert _count(db, "multi-1") == 4
+
+
+def test_same_event_id_is_stored_once_single_and_batch(client, db):
+    ev = {"trace_id": "multi-2", "agent_id": "hermes", "status": "success", "event_id": "dup-e"}
+    assert client.post("/v1/events", json=ev).status_code == 201
+    assert client.post("/v1/events", json=ev).status_code == 201
+    assert _batch(client, [ev, ev]).status_code == 201
+    assert _count(db, "multi-2") == 1
+
+
+def test_batch_without_event_id_dedups_on_trace_and_agent(client, db):
+    a = {"trace_id": "bt-1", "agent_id": "agent-a", "status": "success"}
+    b = {"trace_id": "bt-1", "agent_id": "agent-b", "status": "success"}
+    assert _batch(client, [a, b]).json()["accepted"] == 2
+    assert _count(db, "bt-1") == 2          # different agents: both kept
+    assert _batch(client, [a, a, b]).status_code == 201
+    assert _count(db, "bt-1") == 2          # repeats: nothing added
+
+
+def test_batch_duplicate_of_single_endpoint_event_is_not_reinserted(client, db):
+    ev = {"trace_id": "bt-3", "agent_id": "agent-a", "status": "success"}
+    assert client.post("/v1/events", json=ev).status_code == 201
+    assert _batch(client, [ev]).status_code == 201
+    assert _count(db, "bt-3") == 1
+
+
+def test_unique_indexes_reject_raw_duplicates(client, db, org):
+    """The DB itself refuses a second row for the same idempotency key (closes the retry race)."""
+    import pytest
+    from app.models.event import Event
+    from sqlalchemy.exc import IntegrityError
+
+    def add(**kw):
+        db.add(Event(org_id=org.id, status="success", **kw))
+        db.commit()
+
+    add(trace_id="uq-1", agent_id="a", event_id="x")
+    with pytest.raises(IntegrityError):
+        add(trace_id="uq-other", agent_id="b", event_id="x")
+    db.rollback()
+    add(trace_id="uq-2", agent_id="a")
+    with pytest.raises(IntegrityError):
+        add(trace_id="uq-2", agent_id="a")
+    db.rollback()
+
+
+def test_pipeline_counter_works_on_sqlite():
+    import uuid
+
+    from app.database import IS_SQLITE, SessionLocal
+    from app.routers.events import _increment_pipeline_counter
+    from sqlalchemy import text
+
+    if not IS_SQLITE:
+        return
+    org_id = str(uuid.uuid4())
+    _increment_pipeline_counter(org_id, "agent-x", "dlq_alert_count", 2)
+    _increment_pipeline_counter(org_id, "agent-x", "dlq_alert_count", 3)
+    s = SessionLocal()
+    try:
+        total = s.execute(
+            text("SELECT SUM(dlq_alert_count) FROM metrics_hourly WHERE agent_id = 'agent-x' AND org_id = :o"),
+            {"o": uuid.UUID(org_id).hex},
+        ).scalar()
+    finally:
+        s.close()
+    assert total == 5

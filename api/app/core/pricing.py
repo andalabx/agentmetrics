@@ -1,7 +1,8 @@
 import logging
+import re
 
 # Update this date whenever model prices are refreshed.
-PRICE_TABLE_UPDATED = "2026-06-18"
+PRICE_TABLE_UPDATED = "2026-11-17"
 
 logger = logging.getLogger(__name__)
 
@@ -10,15 +11,32 @@ logger = logging.getLogger(__name__)
 # Only Claude models currently publish cache token prices.
 # Unmapped models fall back to _fuzzy_lookup; unknown models return None.
 MODEL_PRICES: dict[str, dict[str, float]] = {
-    # Anthropic
-    "claude-opus-4-7":            {"input": 15.00, "output": 75.00, "cache_read": 1.50, "cache_write": 18.75},
-    "claude-opus-4-6":            {"input": 15.00, "output": 75.00, "cache_read": 1.50, "cache_write": 18.75},
+    # Anthropic. Source: platform.claude.com/docs/en/about-claude/pricing (2026-11-17).
+    # cache_write is the 5-minute rate. Haiku 5.5 is tiered by prompt size; the <=100k rate is used.
+    "claude-fable-5-2":           {"input": 8.00,  "output": 40.00, "cache_read": 0.20, "cache_write": 10.00},
+    "claude-fable-5-1":           {"input": 10.00, "output": 50.00, "cache_read": 0.25, "cache_write": 12.50},
+    "claude-fable-5":             {"input": 10.00, "output": 50.00, "cache_read": 1.00, "cache_write": 12.50},
+    "claude-mythos-5-2":          {"input": 8.00,  "output": 40.00, "cache_read": 0.20, "cache_write": 10.00},
+    "claude-mythos-5-1":          {"input": 10.00, "output": 50.00, "cache_read": 0.25, "cache_write": 12.50},
+    "claude-mythos-5":            {"input": 10.00, "output": 50.00, "cache_read": 1.00, "cache_write": 12.50},
+    "claude-opus-5-5":            {"input": 4.00,  "output": 20.00, "cache_read": 0.20, "cache_write": 5.00},
+    "claude-opus-5":              {"input": 5.00,  "output": 25.00, "cache_read": 0.50, "cache_write": 6.25},
+    "claude-opus-4-8":            {"input": 5.00,  "output": 25.00, "cache_read": 0.50, "cache_write": 6.25},
+    "claude-opus-4-7":            {"input": 5.00,  "output": 25.00, "cache_read": 0.50, "cache_write": 6.25},
+    "claude-opus-4-6":            {"input": 5.00,  "output": 25.00, "cache_read": 0.50, "cache_write": 6.25},
+    "claude-opus-4-5":            {"input": 5.00,  "output": 25.00, "cache_read": 0.50, "cache_write": 6.25},
+    "claude-opus-4-1":            {"input": 15.00, "output": 75.00, "cache_read": 1.50, "cache_write": 18.75},
     "claude-opus-4":              {"input": 15.00, "output": 75.00, "cache_read": 1.50, "cache_write": 18.75},
+    "claude-sonnet-5-5":          {"input": 2.00,  "output": 10.00, "cache_read": 0.10, "cache_write": 2.50},
+    "claude-sonnet-5":            {"input": 2.00,  "output": 10.00, "cache_read": 0.20, "cache_write": 2.50},
     "claude-sonnet-4-6":          {"input": 3.00,  "output": 15.00, "cache_read": 0.30, "cache_write": 3.75},
     "claude-sonnet-4-5":          {"input": 3.00,  "output": 15.00, "cache_read": 0.30, "cache_write": 3.75},
+    "claude-sonnet-4":            {"input": 3.00,  "output": 15.00, "cache_read": 0.30, "cache_write": 3.75},
     "claude-sonnet-3-7":          {"input": 3.00,  "output": 15.00, "cache_read": 0.30, "cache_write": 3.75},
-    "claude-haiku-4-5":           {"input": 0.80,  "output": 4.00,  "cache_read": 0.08, "cache_write": 1.00},
-    "claude-haiku-4-5-20251001":  {"input": 0.80,  "output": 4.00,  "cache_read": 0.08, "cache_write": 1.00},
+    "claude-haiku-5-5":           {"input": 0.10,  "output": 0.50,  "cache_read": 0.01, "cache_write": 0.125},
+    "claude-haiku-4-5":           {"input": 1.00,  "output": 5.00,  "cache_read": 0.10, "cache_write": 1.25},
+    "claude-haiku-4-5-20251001":  {"input": 1.00,  "output": 5.00,  "cache_read": 0.10, "cache_write": 1.25},
+    # Older Claude 3.x ids are not on the current pricing page; values below are historical.
     "claude-3-7-sonnet-20250219": {"input": 3.00,  "output": 15.00, "cache_read": 0.30, "cache_write": 3.75},
     "claude-3-5-sonnet-20241022": {"input": 3.00,  "output": 15.00, "cache_read": 0.30, "cache_write": 3.75},
     "claude-3-5-sonnet-20240620": {"input": 3.00,  "output": 15.00, "cache_read": 0.30, "cache_write": 3.75},
@@ -38,15 +56,31 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
     "o1":                         {"input": 15.00, "output": 60.00},
     "o1-mini":                    {"input": 3.00,  "output": 12.00},
     "o1-preview":                 {"input": 15.00, "output": 60.00},
-    "o3":                         {"input": 10.00, "output": 40.00},
+    "o3": {"input": 2.00, "output": 8.00},
     "o3-mini":                    {"input": 1.10,  "output": 4.40},
     "o4-mini":                    {"input": 1.10,  "output": 4.40},
-    "gpt-5":                      {"input": 75.00, "output": 150.00},
-    "gpt-5.4":                    {"input": 75.00, "output": 150.00},
+    "gpt-5": {"input": 1.25, "output": 10.00},
+    "gpt-5.4": {"input": 2.50, "output": 15.00},
+    # OpenAI GPT-5 family. Source: developers.openai.com/api/docs/pricing (2026-11-17), standard tier, short context.
+    "gpt-5.6-sol":                {"input": 4.00,  "output": 20.00},
+    "gpt-5.6-terra":              {"input": 2.00,  "output": 12.00},
+    "gpt-5.6-luna":               {"input": 0.20,  "output": 1.20},
+    "gpt-5.5-pro":                {"input": 30.00, "output": 180.00},
+    "gpt-5.5":                    {"input": 5.00,  "output": 30.00},
+    "gpt-5.4-pro":                {"input": 30.00, "output": 180.00},
+    "gpt-5.4-mini":               {"input": 0.75,  "output": 4.50},
+    "gpt-5.4-nano":               {"input": 0.20,  "output": 1.25},
+    "gpt-5.2-pro":                {"input": 21.00, "output": 168.00},
+    "gpt-5.2":                    {"input": 1.75,  "output": 14.00},
+    "gpt-5.1":                    {"input": 1.25,  "output": 10.00},
+    "gpt-5-pro":                  {"input": 15.00, "output": 120.00},
+    "gpt-5-mini":                 {"input": 0.25,  "output": 2.00},
+    "gpt-5-nano":                 {"input": 0.05,  "output": 0.40},
+    "o3-pro":                     {"input": 20.00, "output": 80.00},
     "gpt-4.1":                    {"input": 2.00,  "output": 8.00},
     "gpt-4.1-mini":               {"input": 0.40,  "output": 1.60},
     "gpt-4.1-nano":               {"input": 0.10,  "output": 0.40},
-    "openai-codex/gpt-5.4":       {"input": 75.00, "output": 150.00},
+    "openai-codex/gpt-5.4": {"input": 2.50, "output": 15.00},
     "openai-codex/gpt-4.1":       {"input": 2.00,  "output": 8.00},
 
     # Google Gemini
@@ -139,31 +173,59 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
 }
 
 
+# A known key only prices a longer model id when it sits on a boundary ("openrouter/<key>",
+# "anthropic.<key>-v2:0", "<key>-20251001"). Substring matching is not allowed: it priced
+# "o1" against any id containing "o1".
+_BOUNDARY_BEFORE = r"(?:^|[/.:@])"
+_BOUNDARY_AFTER = r"(?=$|[-:@/_])"
+
+# Tier words change the price by a large factor. If the unmatched remainder of a model id
+# starts with one, the base model's price is wrong, so report "unpriced" rather than guess.
+_TIER_WORDS = frozenset({
+    "mini", "nano", "micro", "lite", "light", "flash", "pro", "turbo", "plus", "max",
+    "small", "medium", "large", "fast", "preview",
+})
+
+_pattern_cache: list[tuple[str, re.Pattern[str]]] | None = None
+
+
+def _patterns() -> list[tuple[str, re.Pattern[str]]]:
+    global _pattern_cache
+    if _pattern_cache is None or len(_pattern_cache) != len(MODEL_PRICES):
+        _pattern_cache = [
+            (key, re.compile(_BOUNDARY_BEFORE + re.escape(key.lower()) + _BOUNDARY_AFTER))
+            for key in sorted(MODEL_PRICES, key=len, reverse=True)
+        ]
+    return _pattern_cache
+
+
 def _fuzzy_lookup(model: str) -> dict[str, float] | None:
-    """Try progressively looser matches for model strings not in the exact table."""
     if "/" in model:
         short = model.split("/")[-1]
         if short in MODEL_PRICES:
             return MODEL_PRICES[short]
 
     lower = model.lower()
-    best: tuple[int, dict] | None = None
-    for key, price in MODEL_PRICES.items():
-        kl = key.lower()
-        if kl in lower or lower in kl:
-            if best is None or len(key) > best[0]:
-                best = (len(key), price)
-    if best:
-        return best[1]
+    for key, pattern in _patterns():
+        match = pattern.search(lower)
+        if not match:
+            continue
+        remainder = lower[match.end():].lstrip("-:@/_")
+        first_word = re.split(r"[-:@/_.0-9]", remainder, maxsplit=1)[0]
+        if first_word in _TIER_WORDS:
+            continue
+        return MODEL_PRICES[key]
 
     return None
 
 
 def get_price(model: str) -> dict[str, float] | None:
-    """Return price dict for the model, or None if unknown."""
     prices = MODEL_PRICES.get(model) or _fuzzy_lookup(model)
+    if prices is None and model.lower().endswith(":free"):
+        # OpenRouter-style free tier ids (e.g. "vendor/model:free")
+        prices = {"input": 0.0, "output": 0.0}
     if prices is None:
-        logger.debug("[pricing] Unknown model %r — cost not estimated", model)
+        logger.debug("[pricing] Unknown model %r - cost not estimated", model)
         return None
     return prices
 
