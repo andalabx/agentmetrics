@@ -26,3 +26,6 @@ packages = ["agentmetrics_crewai"]
 [tool.uv.sources]
 agentmetrics = { workspace = true }
 agentmetrics-shared = { workspace = true }
+
+[tool.uv]
+exclude-newer = "7 days"

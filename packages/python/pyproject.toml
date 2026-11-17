@@ -36,3 +36,6 @@ include = ["agentmetrics*"]
 [tool.uv.sources]
 agentmetrics-shared = { workspace = true }
 
+
+[tool.uv]
+exclude-newer = "7 days"
