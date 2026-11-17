@@ -17,6 +17,13 @@ from app.schemas.agent import AlertRule, AlertRuleCreate, AlertRulePatch
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
+def _to_rule(row) -> AlertRule:
+    """PostgreSQL returns uuid columns as UUID objects, SQLite as text; the schema wants a str id."""
+    data = dict(row)
+    data["id"] = str(data["id"])
+    return AlertRule(**data)
+
+
 @router.get("", response_model=list[AlertRule])
 def list_alert_rules(
     org: Organization = Depends(get_current_org_from_jwt),
@@ -29,7 +36,7 @@ def list_alert_rules(
         text("SELECT * FROM alert_rules WHERE org_id = :org_id ORDER BY created_at ASC"),
         {"org_id": id_param(org.id)},
     ).mappings().all()
-    return [AlertRule(**dict(r)) for r in rows]
+    return [_to_rule(r) for r in rows]
 
 
 @router.post("", response_model=AlertRule, status_code=201)
@@ -74,7 +81,7 @@ def create_alert_rule(
         text("SELECT * FROM alert_rules WHERE id = :id"),
         {"id": rule_id},
     ).mappings().first()
-    return AlertRule(**dict(row))
+    return _to_rule(row)
 
 
 @router.patch("/{rule_id}", response_model=AlertRule)
@@ -112,7 +119,7 @@ def update_alert_rule(
         text("SELECT * FROM alert_rules WHERE id = :id"),
         {"id": rule_id},
     ).mappings().first()
-    return AlertRule(**dict(row))
+    return _to_rule(row)
 
 
 @router.delete("/{rule_id}", status_code=204)
