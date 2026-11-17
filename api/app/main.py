@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import gzip
 import logging
+import os
 import sys
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -258,7 +259,15 @@ def _print_key_banner(raw_key: str) -> None:
     sep = "=" * 60
     key_file: pathlib.Path | None = None
     try:
-        key_file = pathlib.Path.home() / ".config" / "agentmetrics" / "initial_api_key"
+        # AGENTMETRICS_KEY_FILE overrides the location; set it to an empty string to skip
+        # writing the file (tests do this so they never touch the real key).
+        override = os.environ.get("AGENTMETRICS_KEY_FILE")
+        if override == "":
+            raise OSError("key file disabled")
+        key_file = (
+            pathlib.Path(override) if override
+            else pathlib.Path.home() / ".config" / "agentmetrics" / "initial_api_key"
+        )
         key_file.parent.mkdir(parents=True, exist_ok=True)
         key_file.write_text(raw_key + "\n")
         try:

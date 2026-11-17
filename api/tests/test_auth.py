@@ -27,3 +27,18 @@ def test_me_deleted_org_returns_401(client, db):
     res = client.get("/v1/auth/me")
     # After org is deleted the key hash no longer matches any org → 401
     assert res.status_code == 401
+
+
+def test_key_banner_honors_key_file_override(tmp_path, monkeypatch, capsys):
+    from app.main import _print_key_banner
+
+    target = tmp_path / "nested" / "initial_api_key"
+    monkeypatch.setenv("AGENTMETRICS_KEY_FILE", str(target))
+    _print_key_banner("am_test_value")
+    assert target.read_text().strip() == "am_test_value"
+
+    monkeypatch.setenv("AGENTMETRICS_KEY_FILE", "")
+    other = tmp_path / "should_not_exist"
+    _print_key_banner("am_other")
+    assert not other.exists()
+    assert "Save this key" in capsys.readouterr().err
