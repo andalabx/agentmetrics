@@ -230,6 +230,19 @@ def get_price(model: str) -> dict[str, float] | None:
     return prices
 
 
+def price_status(model: str | None) -> str:
+    """"free" (priced at zero), "priced", or "unpriced" (model missing from the table).
+
+    Lets the UI tell a genuinely free model apart from one whose cost is simply unknown.
+    """
+    if not model:
+        return "unpriced"
+    prices = get_price(model)
+    if prices is None:
+        return "unpriced"
+    return "free" if not prices.get("input") and not prices.get("output") else "priced"
+
+
 def calculate_cost(
     model: str,
     input_tokens: int,

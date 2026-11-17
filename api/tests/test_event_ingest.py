@@ -174,3 +174,21 @@ def test_pipeline_counter_works_on_sqlite():
     finally:
         s.close()
     assert total == 5
+
+
+def test_batch_rejects_only_the_invalid_event(client, db):
+    """One malformed event must not fail (and force endless retries of) the whole batch."""
+    good = {"trace_id": "pb-1", "agent_id": "a", "status": "success"}
+    bad_status = {"trace_id": "pb-2", "agent_id": "a", "status": "canceled"}   # one-L spelling
+    missing = {"agent_id": "a", "status": "success"}                            # no trace_id
+    r = _batch(client, [good, bad_status, missing])
+    assert r.status_code == 201
+    assert r.json() == {"status": "accepted", "accepted": 1, "rejected": 2}
+    assert _count(db, "pb-1") == 1
+    assert _count(db, "pb-2") == 0
+
+
+def test_batch_all_invalid_is_not_an_error(client):
+    r = _batch(client, [{"nonsense": True}])
+    assert r.status_code == 201
+    assert r.json()["accepted"] == 0 and r.json()["rejected"] == 1

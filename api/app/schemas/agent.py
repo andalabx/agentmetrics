@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 
 class AgentSummary(BaseModel):
@@ -34,6 +34,13 @@ class RecentRun(BaseModel):
     environment: str | None = None
     version: str | None = None
     steps: list | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def price_status(self) -> str:
+        from app.core.pricing import price_status
+
+        return price_status(self.model)
 
 
 class CostByDay(BaseModel):

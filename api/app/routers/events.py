@@ -4,6 +4,7 @@ import logging
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -233,16 +234,29 @@ def ingest_events_batch(
     """Accept up to 100 events in a single request. Partial success is allowed."""
     check_rate_limit(str(org.id), cost=len(body.events))
 
+    parsed: list[EventCreate] = []
+    rejected = 0
+    for raw in body.events:
+        try:
+            parsed.append(EventCreate.model_validate(raw))
+        except ValidationError as exc:
+            rejected += 1
+            # Log field names only; the payload may contain user content.
+            _logger.warning(
+                "[batch] Event rejected by validation: %s",
+                "; ".join(".".join(str(p) for p in e["loc"]) + f" ({e['type']})" for e in exc.errors()[:5]),
+            )
+
     # Keys are seeded from the DB, then extended as the batch is processed so duplicates
     # inside one batch are caught too. See _find_existing_event for the key definition.
     seen: set[tuple[str, ...]] = set()
-    event_ids = [i.event_id for i in body.events if i.event_id]
+    event_ids = [i.event_id for i in parsed if i.event_id]
     if event_ids:
         for (eid,) in db.execute(
             select(Event.event_id).where(Event.org_id == org.id, Event.event_id.in_(event_ids))
         ).all():
             seen.add(("event", eid))
-    trace_ids = [i.trace_id for i in body.events if not i.event_id]
+    trace_ids = [i.trace_id for i in parsed if not i.event_id]
     if trace_ids:
         for tid, aid in db.execute(
             select(Event.trace_id, Event.agent_id).where(
@@ -252,8 +266,7 @@ def ingest_events_batch(
             seen.add(("trace", tid, aid))
 
     accepted = 0
-    rejected = 0
-    for item in body.events:
+    for item in parsed:
         key = _dedup_key(item)
         if key in seen:
             accepted += 1

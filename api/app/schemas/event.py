@@ -94,7 +94,9 @@ class EventResponse(BaseModel):
 
 
 class BatchEventCreate(BaseModel):
-    events: list[EventCreate] = Field(..., min_length=1, max_length=100)
+    # Items are validated one by one in the endpoint so a single malformed event is rejected
+    # on its own instead of failing (and endlessly retrying) the whole batch.
+    events: list[dict[str, Any]] = Field(..., min_length=1, max_length=100)
 
 
 class BatchEventResponse(BaseModel):

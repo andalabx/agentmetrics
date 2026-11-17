@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.pricing import price_status
 from app.database import get_db
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
@@ -65,6 +66,7 @@ def get_run(
         "status":                   r["status"],
         "duration_ms":              r["duration_ms"],
         "cost_usd":                 float(r["cost_usd"] or 0),
+        "price_status":             price_status(r["model"]),
         "model":                    r["model"],
         "input_tokens":             r["input_tokens"],
         "output_tokens":            r["output_tokens"],

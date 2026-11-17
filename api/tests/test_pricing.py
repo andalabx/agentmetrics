@@ -60,3 +60,25 @@ def test_current_claude_and_gpt5_prices():
 def test_gpt5_tier_variants_do_not_inherit_base_price():
     assert calculate_cost("gpt-5.4-mini", 1_000_000, 0) == 0.75
     assert calculate_cost("gpt-5-mini-2099-01-01", 1_000_000, 0) == 0.25
+
+
+def test_price_status_distinguishes_free_priced_unpriced():
+    from app.core.pricing import price_status
+
+    assert price_status("gpt-4o") == "priced"
+    assert price_status("vendor/some-model:free") == "free"
+    assert price_status("ollama/llama3") == "free"
+    assert price_status("totally-unknown-model") == "unpriced"
+    assert price_status(None) == "unpriced"
+
+
+def test_run_payload_includes_price_status():
+    from datetime import UTC, datetime
+
+    from app.schemas.agent import RecentRun
+
+    run = RecentRun(
+        trace_id="t", status="success", cost_usd=0.0, duration_ms=None, error_message=None,
+        timestamp=datetime.now(UTC), model="meituan/longcat-2.5:free",
+    )
+    assert run.model_dump()["price_status"] == "free"

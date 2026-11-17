@@ -174,16 +174,40 @@ def get_fleet_health(
                 "agent_count": 0, "healthy_count": 0, "degraded_count": 0, "critical_count": 0,
                 "alert_count_24h": 0, "cost_delta_pct": None}
 
+def _count_or_zero(db: Session, sql: str, params: dict) -> int:
+    """COUNT query that returns 0 when the table does not exist.
+
+    On SQLite the alert and recommendation tables are never created (they only exist via the
+    PostgreSQL migrations), so the briefing must not fail because of them.
+    """
+    from sqlalchemy.exc import OperationalError, ProgrammingError
+
+    try:
+        row = db.execute(text(sql), params).fetchone()
+        return int(row[0] or 0)
+    except (OperationalError, ProgrammingError):
+        db.rollback()
+        return 0
+
+
+def _briefing_sql_parts() -> tuple[str, str]:
+    from app.db_compat import interval_hours_ago, json_sql_not_eq
+
+    return interval_hours_ago(24), json_sql_not_eq("run_metadata", "event_name", "session_metrics")
+
+
 @router.get("/briefing")
 def get_fleet_briefing(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ):
     """Template-generated morning briefing narrative."""
-    org_id = str(org.id)
+    # SQLite stores UUIDs as dashless hex; raw SQL must use the same form to match rows.
+    org_id = org.id.hex if IS_SQLITE else str(org.id)
+    _SINCE_24H, _NOT_SESSION_METRICS = _briefing_sql_parts()
 
     try:
-        stats_row = db.execute(text("""
+        stats_row = db.execute(text(f"""
             SELECT
                 COUNT(*)                                                         AS total_runs,
                 COUNT(DISTINCT agent_id)                                         AS agent_count,
@@ -192,8 +216,8 @@ def get_fleet_briefing(
                 MAX(timestamp)                                                   AS last_event
             FROM events
             WHERE org_id = :org_id
-              AND timestamp >= NOW() - INTERVAL '24 hours'
-              AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
+              AND timestamp >= {_SINCE_24H}
+              AND {_NOT_SESSION_METRICS}
         """), {"org_id": org_id}).fetchone()
 
         total_runs  = int(stats_row[0] or 0)
@@ -201,24 +225,23 @@ def get_fleet_briefing(
         total_cost  = float(stats_row[2] or 0)
         failed_runs = int(stats_row[3] or 0)
 
-        alert_row = db.execute(text("""
-            SELECT COUNT(*) FROM alert_history
-            WHERE org_id = :org_id AND fired_at >= NOW() - INTERVAL '24 hours'
-        """), {"org_id": org_id}).fetchone()
-        alert_count = int(alert_row[0] or 0)
+        alert_count = _count_or_zero(
+            db,
+            f"SELECT COUNT(*) FROM alert_history WHERE org_id = :org_id AND fired_at >= {_SINCE_24H}",
+            {"org_id": org_id},
+        )
+        rec_count = _count_or_zero(
+            db,
+            "SELECT COUNT(*) FROM recommendations WHERE org_id = :org_id AND status = 'open'",
+            {"org_id": org_id},
+        )
 
-        rec_row = db.execute(text("""
-            SELECT COUNT(*) FROM recommendations
-            WHERE org_id = :org_id AND status = 'open'
-        """), {"org_id": org_id}).fetchone()
-        rec_count = int(rec_row[0] or 0)
-
-        top_cost_row = db.execute(text("""
+        top_cost_row = db.execute(text(f"""
             SELECT agent_id, COALESCE(SUM(cost_usd), 0) AS cost
             FROM events
             WHERE org_id = :org_id
-              AND timestamp >= NOW() - INTERVAL '24 hours'
-              AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
+              AND timestamp >= {_SINCE_24H}
+              AND {_NOT_SESSION_METRICS}
             GROUP BY agent_id
             ORDER BY cost DESC
             LIMIT 1
