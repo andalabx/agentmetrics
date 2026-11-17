@@ -10,6 +10,8 @@ export interface AgentMetricsOptions {
   sampleRate?: number;
   /** Gzip-compress payloads >1 KB before sending. Default false. */
   compress?: boolean;
+  /** Allow plain HTTP to a host outside the local network. Default false. */
+  allowInsecure?: boolean;
 }
 
 export interface TrackOptions {
@@ -159,6 +161,7 @@ export class AgentMetrics {
       apiKey: options.apiKey ?? "",
       baseUrl: options.baseUrl ?? "http://localhost:8099",
       compress: options.compress ?? false,
+      allowInsecure: options.allowInsecure ?? false,
     });
     this._batcher = new BatchSender(this._client);
   }

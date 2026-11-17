@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { HttpClient } from "./http-client.js";
+import { HttpClient, validateBaseUrl } from "./http-client.js";
 
 describe("HttpClient", () => {
   beforeEach(() => {
@@ -54,5 +54,54 @@ describe("HttpClient", () => {
     client.fireAndForget({ event_id: "a" });
     client.fireAndForget({ event_id: "b" });
     await expect(client.flush()).resolves.toBeUndefined();
+  });
+});
+
+describe("validateBaseUrl", () => {
+  afterEach(() => {
+    delete process.env["AGENTMETRICS_ALLOW_INSECURE"];
+  });
+
+  it.each([
+    "http://localhost:8099",
+    "http://127.0.0.1:8099",
+    "http://[::1]:8099",
+    "http://192.168.1.20:8099",
+    "http://10.0.0.5",
+    "http://172.16.4.2:8099",
+    "http://100.101.102.103:8099",
+    "http://agentmetrics:8099",
+    "http://metrics.internal:8099",
+    "https://metrics.example.com",
+  ])("accepts %s", (url) => {
+    expect(validateBaseUrl(url)).toBe(url);
+  });
+
+  it.each(["http://metrics.example.com", "http://93.184.216.34:8099", "http://172.32.0.1"])(
+    "refuses plain HTTP to %s",
+    (url) => {
+      expect(() => validateBaseUrl(url)).toThrow(/plain HTTP/);
+    },
+  );
+
+  it.each(["ftp://metrics.example.com", "file:///etc/passwd", "metrics.example.com", ""])(
+    "refuses %j",
+    (url) => {
+      expect(() => validateBaseUrl(url)).toThrow(/http/);
+    },
+  );
+
+  it("refuses credentials in the URL", () => {
+    expect(() => validateBaseUrl("https://user:pw@metrics.example.com")).toThrow(/credentials/);
+  });
+
+  it("honours the explicit and environment opt-outs", () => {
+    expect(validateBaseUrl("http://metrics.example.com", true)).toBe("http://metrics.example.com");
+    process.env["AGENTMETRICS_ALLOW_INSECURE"] = "1";
+    expect(validateBaseUrl("http://metrics.example.com")).toBe("http://metrics.example.com");
+  });
+
+  it("is enforced when constructing the client", () => {
+    expect(() => new HttpClient({ apiKey: "k", baseUrl: "http://metrics.example.com" })).toThrow();
   });
 });

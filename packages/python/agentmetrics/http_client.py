@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import gzip
+import ipaddress
 import json
 import logging
+import os
 import random
 import threading
 import time
+from urllib.parse import urlparse
 
 import requests
 
@@ -22,12 +25,54 @@ def _sanitize_error(msg: str) -> str:
     return msg[:_MAX_ERROR_LEN] + ("…" if len(msg) > _MAX_ERROR_LEN else "")
 
 
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+_PRIVATE_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa", ".svc", ".cluster.local")
+
+
+def _is_private_host(host: str) -> bool:
+    """Loopback, private-range and in-network names, where plain HTTP is a normal setup."""
+    host = host.lower().strip("[]")
+    if host == "localhost" or host.endswith(_PRIVATE_SUFFIXES):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        # A bare name such as "agentmetrics" is a docker/compose service or an intranet host.
+        return "." not in host
+    # 100.64.0.0/10 is the carrier-grade NAT range that Tailscale-style overlay networks use.
+    return ip.is_loopback or ip.is_private or ip.is_link_local or ip in _CGNAT
+
+
+def validate_base_url(base_url: str, allow_insecure: bool = False) -> str:
+    """Return base_url if it is safe to send telemetry and the API key to, else raise ValueError.
+
+    Event payloads and the API key would travel in clear text over HTTP to a public host, and
+    a mistyped or injected URL would send them anywhere, so only https is accepted for hosts
+    outside the local network. AGENTMETRICS_ALLOW_INSECURE=1 or allow_insecure=True opts out.
+    """
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"agentmetrics: base_url must be an http(s) URL with a host, got {base_url!r}")
+    if parsed.username or parsed.password:
+        raise ValueError("agentmetrics: base_url must not contain credentials; pass api_key instead")
+    insecure_ok = allow_insecure or os.environ.get("AGENTMETRICS_ALLOW_INSECURE") == "1"
+    if parsed.scheme == "http" and not _is_private_host(parsed.hostname) and not insecure_ok:
+        raise ValueError(
+            f"agentmetrics: refusing plain HTTP to {parsed.hostname!r}, which is outside the local network; "
+            "use https, or set allow_insecure=True (or AGENTMETRICS_ALLOW_INSECURE=1) to override"
+        )
+    return base_url
+
+
 class HttpClient:
     # SDK-14: Circuit breaker constants
     _CB_THRESHOLD = 10
     _CB_RESET_SECONDS = 300
 
-    def __init__(self, api_key: str, base_url: str, compress: bool = False) -> None:
+    def __init__(
+        self, api_key: str, base_url: str, compress: bool = False, allow_insecure: bool = False
+    ) -> None:
+        validate_base_url(base_url, allow_insecure)
         self.api_key = api_key
         # Normalise: strip trailing slash and any /v1 suffix - versioned paths
         # are constructed explicitly below so callers can pass either form.

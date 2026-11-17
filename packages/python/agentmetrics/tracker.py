@@ -644,6 +644,7 @@ class Tracker:
         flush_interval: float = 2.0,
         compress: bool = False,
         scrub_fn: Callable[[dict], dict] | None = None,
+        allow_insecure: bool = False,
     ) -> None:
         global _scrub_fn
         if self._client is not None:
@@ -651,7 +652,7 @@ class Tracker:
         self._api_key = api_key or None
         self._environment = environment
         self._sample_rate = max(0.0, min(1.0, sample_rate))
-        self._client = HttpClient(api_key=api_key, base_url=base_url, compress=compress)
+        self._client = HttpClient(api_key=api_key, base_url=base_url, compress=compress, allow_insecure=allow_insecure)
         self._batch = _BatchSender(self._client, max_size=batch_size, flush_interval=flush_interval)
         # SEC-J02: Register the scrub function hook
         _scrub_fn = scrub_fn

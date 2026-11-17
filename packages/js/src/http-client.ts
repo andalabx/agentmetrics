@@ -20,13 +20,65 @@ function _tryGzip(data: string): { body: BodyInit; encoding?: string } {
   }
 }
 
+const PRIVATE_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa", ".svc", ".cluster.local"];
+
+function isPrivateHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true;
+
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return (
+      a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      // 100.64.0.0/10 is the carrier-grade NAT range that Tailscale-style overlay networks use.
+      (a === 100 && b >= 64 && b <= 127)
+    );
+  }
+  if (host.includes(":")) return host === "::1" || /^f[cd]/.test(host) || host.startsWith("fe80:");
+  // A bare name such as "agentmetrics" is a docker/compose service or an intranet host.
+  return !host.includes(".");
+}
+
+/**
+ * Returns baseUrl if it is safe to send telemetry and the API key to, otherwise throws.
+ *
+ * Event payloads and the API key would travel in clear text over HTTP to a public host, and a
+ * mistyped or injected URL would send them anywhere, so only https is accepted outside the
+ * local network. allowInsecure or AGENTMETRICS_ALLOW_INSECURE=1 opts out.
+ */
+export function validateBaseUrl(baseUrl: string, allowInsecure = false): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error(`agentmetrics: baseUrl must be an http(s) URL with a host, got "${baseUrl}"`);
+  }
+  if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.hostname) {
+    throw new Error(`agentmetrics: baseUrl must be an http(s) URL with a host, got "${baseUrl}"`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("agentmetrics: baseUrl must not contain credentials; pass apiKey instead");
+  }
+  const insecureOk = allowInsecure || process.env["AGENTMETRICS_ALLOW_INSECURE"] === "1";
+  if (parsed.protocol === "http:" && !isPrivateHost(parsed.hostname) && !insecureOk) {
+    throw new Error(
+      `agentmetrics: refusing plain HTTP to "${parsed.hostname}", which is outside the local network; ` +
+        "use https, or set allowInsecure (or AGENTMETRICS_ALLOW_INSECURE=1) to override",
+    );
+  }
+  return baseUrl;
+}
+
 export class HttpClient {
   private readonly apiKey: string;
   private readonly baseUrl: string;
   private readonly compress: boolean;
   private pending: Promise<void>[] = [];
 
-  constructor(options: { apiKey: string; baseUrl: string; compress?: boolean }) {
+  constructor(options: { apiKey: string; baseUrl: string; compress?: boolean; allowInsecure?: boolean }) {
+    validateBaseUrl(options.baseUrl, options.allowInsecure ?? false);
     this.apiKey = options.apiKey;
     // Normalise: strip trailing slash and any /v1 suffix so callers can pass
     // either "http://localhost:8099" or "http://localhost:8099/v1"
