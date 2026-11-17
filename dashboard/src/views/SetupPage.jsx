@@ -77,7 +77,8 @@ export default function SetupPage() {
 
         <p className="mt-4 text-center text-xs text-gray-600">
           Key not working?{" "}
-          <code className="text-gray-500">agentmetrics rotate-key</code> to generate a new one.
+          The first-run key is saved in{" "}
+          <code className="text-gray-500">~/.config/agentmetrics/initial_api_key</code>.
         </p>
       </div>
     </div>

@@ -11,21 +11,21 @@ AgentMetrics is a single-tenant, self-hosted observability tool for AI agents. T
 ## Quick Start (SQLite, single machine)
 
 ```bash
-pip install agentmetrics
-agentmetrics start
+pip install agentmetrics-server
+agentmetrics-server
 ```
 
-On first run, the server prints a one-time API key to stderr:
+On first run, the server prints a one-time API key to stderr and saves it to `~/.config/agentmetrics/initial_api_key`:
 
 ```
-╔══════════════════════════════════════════╗
-║        AgentMetrics — API Key            ║
-║                                          ║
-║  am_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx     ║
-║                                          ║
-║  Shown once. Store it somewhere safe.   ║
-║  Dashboard → http://localhost:3099       ║
-╚══════════════════════════════════════════╝
+============================================================
+  AgentMetrics is ready
+  Dashboard : http://localhost:3099
+  API docs  : http://localhost:8099/docs
+
+  API Key   : am_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  Key saved : ~/.config/agentmetrics/initial_api_key
+============================================================
 ```
 
 Open the dashboard at `http://localhost:3099`, paste the key, and you're done.
@@ -83,13 +83,13 @@ agentmetrics install
 launchctl load ~/Library/LaunchAgents/com.andalabx.agentmetrics.plist
 ```
 
-### Windows (Task Scheduler / NSSM)
+### Windows (Task Scheduler)
 
 ```bash
 agentmetrics install
 ```
 
-The service is registered via NSSM. The startup script is written to `%APPDATA%\agentmetrics\start.bat` with permissions restricted to the current user.
+The service is registered as a Task Scheduler task named `AgentMetrics` that runs at logon. The startup script is written to `%APPDATA%\agentmetrics\start.bat` with permissions restricted to the current user.
 
 ## Rotating the API Key
 
@@ -103,9 +103,8 @@ The response contains the new raw key. Update all SDK configurations with the ne
 ## Upgrading
 
 ```bash
-pip install --upgrade agentmetrics
-agentmetrics migrate   # runs Alembic migrations
-agentmetrics start
+pip install --upgrade agentmetrics-server
+agentmetrics restart   # if installed as a service; otherwise rerun agentmetrics-server
 ```
 
 With Docker:
@@ -115,7 +114,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Alembic migrations run automatically on startup.
+On PostgreSQL, Alembic migrations run automatically on startup. SQLite creates its schema on startup.
 
 ## Data Retention
 
@@ -178,7 +177,7 @@ server {
 - [ ] Bind to `127.0.0.1` (not `0.0.0.0`) unless behind a reverse proxy
 - [ ] Enable TLS on your reverse proxy
 - [ ] Restrict firewall access to ports 8099 (API) and 3099 (dashboard)
-- [ ] Rotate the API key after any suspected compromise (`agentmetrics rotate-key`)
+- [ ] Rotate the API key after any suspected compromise (`POST /v1/auth/rotate-key`)
 - [ ] Review WAL file permissions (see below)
 
 ## WAL File Security (Hermes / OpenClaw)
@@ -199,8 +198,8 @@ The Hermes and OpenClaw plugins write a local write-ahead log (WAL) to disk so t
 
 ## Troubleshooting
 
-**"Could not reach the AgentMetrics API"** — The server is not running or the URL is wrong. Check `agentmetrics start` or `docker compose logs api`.
+**"Could not reach the AgentMetrics API"** — The server is not running or the URL is wrong. Check `agentmetrics status` or `docker compose logs api`.
 
-**"Invalid API key"** — The key printed on first run has expired or was mistyped. Run `agentmetrics rotate-key` to generate a new one.
+**"Invalid API key"** — The key was mistyped or has been rotated. The first-run key is saved in `~/.config/agentmetrics/initial_api_key`. To issue a new one, call `POST /v1/auth/rotate-key` with a valid key.
 
 **Dashboard shows no data** — Confirm your SDK is pointing at the right server URL and using the correct API key. Check the agent-side logs for `[agentmetrics]` lines.

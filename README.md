@@ -23,7 +23,7 @@ Everything runs on your own machine or server and nothing ever leaves your infra
 - **One decorator** in Python or one function call in JS, and any agent is instrumented in under a minute
 - **SQLite by default**, works on your laptop with no database setup
 - **Live dashboard on `:3099`**, REST API on `:8099`
-- **Open the dashboard** and your data is already there, no login or credentials needed
+- **One API key**, printed on first start (and saved to `~/.config/agentmetrics/initial_api_key`), used by both the SDKs and the dashboard
 - **Always running** — install as a system service so it survives reboots and crashes without Docker
 
 ---
