@@ -94,8 +94,8 @@ def _normalize_status(raw: str | None) -> str:
         "error": "failed",
         "failed": "failed",
         "timeout": "timeout",
-        "cancelled": "canceled",
-        "canceled": "canceled",
+        "cancelled": "cancelled",
+        "canceled": "cancelled",  # API accepts only the two-L spelling
         "killed": "killed",
     }
     return mapping.get((raw or "").lower(), "success")
@@ -642,6 +642,51 @@ class AgentMetricsHooks:
         session = self._store.get_session(session_key)
         if session:
             session.resets += 1
+
+    # ── Adapters for the hooks Hermes actually defines ───────────────────────
+    # The handlers above use AgentMetrics's own kwarg names. Hermes fires differently named
+    # hooks with different kwargs, so these translate and delegate. Registered under the
+    # Hermes hook names in _HOOK_NAMES.
+
+    def hermes_subagent_start(self, **kwargs: Any) -> None:
+        self.on_subagent_spawn(
+            session_id=kwargs.get("parent_session_id"),
+            child_session_id=kwargs.get("child_session_id"),
+        )
+
+    def hermes_subagent_stop(self, **kwargs: Any) -> None:
+        status = _normalize_status(str(kwargs.get("child_status") or "ok"))
+        self.on_subagent_end(
+            session_id=kwargs.get("parent_session_id"),
+            child_session_id=kwargs.get("child_session_id"),
+            outcome=status,
+            error=str(kwargs.get("child_summary") or "") if status == "failed" else "",
+        )
+
+    def hermes_skill_lifecycle(self, **kwargs: Any) -> None:
+        # One event per authoritative skill-usage state change; the action is kept as `version`.
+        self.on_skill_load(
+            session_id=kwargs.get("session_id") or kwargs.get("task_id"),
+            skill_name=kwargs.get("skill_name"),
+            version=kwargs.get("action"),
+        )
+
+    def hermes_post_compaction(self, **kwargs: Any) -> None:
+        # Compaction may rotate the session id, so credit whichever one is known.
+        for key in (kwargs.get("session_id"), kwargs.get("old_session_id")):
+            session = self._store.get_session(str(key)) if key else None
+            if session:
+                session.compactions += 1
+                return
+
+    def hermes_session_reset(self, **kwargs: Any) -> None:
+        self.on_before_reset(session_id=kwargs.get("session_id"))
+
+    def hermes_agent_loop_stopped(self, **kwargs: Any) -> None:
+        self.on_cancel(
+            session_id=kwargs.get("session_key"),
+            reason=kwargs.get("reason") or kwargs.get("invalidation_reason") or "",
+        )
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 

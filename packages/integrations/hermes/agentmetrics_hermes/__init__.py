@@ -50,7 +50,14 @@ _HOOK_NAMES = [
     ("api_request_error", "api_request_error"),
     ("pre_tool_call", "pre_tool_call"),
     ("post_tool_call", "post_tool_call"),
-    # Future hooks — registered when Hermes exposes them.
+    # Hermes's own names for lifecycle events (kwargs differ; see the adapters in hooks.py).
+    ("subagent_start", "hermes_subagent_start"),
+    ("subagent_stop", "hermes_subagent_stop"),
+    ("on_skill_lifecycle", "hermes_skill_lifecycle"),
+    ("post_compaction", "hermes_post_compaction"),
+    ("on_session_reset", "hermes_session_reset"),
+    ("agent_loop_stopped", "hermes_agent_loop_stopped"),
+    # Hooks no known Hermes version defines — skipped unless a version exposes them.
     ("on_subagent_spawn", "on_subagent_spawn"),
     ("on_subagent_end", "on_subagent_end"),
     ("on_skill_load", "on_skill_load"),

@@ -97,3 +97,41 @@ def test_disabled_plugin_does_not_register(tmp_path: pytest.TempPathFactory) -> 
 
     assert ctx.register_hook.call_count == 0
     assert ctx.register_middleware.call_count == 0
+
+
+@pytest.mark.unit
+def test_only_hooks_the_host_defines_are_registered() -> None:
+    """Hermes warns for every unknown hook, so register() must skip unsupported ones."""
+    ctx = _make_ctx()
+    cfg = _make_cfg()
+    supported = {"pre_tool_call", "subagent_start", "agent_loop_stopped"}
+
+    with patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg), \
+         patch("agentmetrics_hermes._supported_hooks", return_value=supported), \
+         patch("agentmetrics_hermes.WriteAheadLog") as MockWAL, \
+         patch("agentmetrics_hermes.EventPipeline") as MockPipeline:
+        MockWAL.from_api_key.return_value = MagicMock(recover=MagicMock(return_value=[]))
+        MockPipeline.return_value = MagicMock()
+
+        register(ctx)
+
+    names = {call.args[0] for call in ctx.register_hook.call_args_list}
+    assert names == supported
+
+
+@pytest.mark.unit
+def test_all_hooks_are_tried_when_host_list_is_unavailable() -> None:
+    ctx = _make_ctx()
+    cfg = _make_cfg()
+
+    with patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg), \
+         patch("agentmetrics_hermes._supported_hooks", return_value=None), \
+         patch("agentmetrics_hermes.WriteAheadLog") as MockWAL, \
+         patch("agentmetrics_hermes.EventPipeline") as MockPipeline:
+        MockWAL.from_api_key.return_value = MagicMock(recover=MagicMock(return_value=[]))
+        MockPipeline.return_value = MagicMock()
+
+        register(ctx)
+
+    names = {call.args[0] for call in ctx.register_hook.call_args_list}
+    assert {"subagent_start", "on_session_reset", "post_compaction", "pre_tool_call"} <= names

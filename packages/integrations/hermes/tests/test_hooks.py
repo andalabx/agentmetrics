@@ -149,3 +149,67 @@ def test_hooks_never_raise_on_bad_kwargs(
     hooks.pre_tool_call()
     hooks.post_tool_call()
     hooks.api_request_error()
+
+
+@pytest.mark.unit
+def test_hermes_subagent_hooks_translate_kwargs(
+    cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore
+) -> None:
+    hooks = _make_hooks(cfg, pipeline, store)
+    hooks.on_session_start(session_id="parent-1")
+    hooks.pre_api_request(session_id="parent-1", model="m", provider="p")
+    hooks.hermes_subagent_start(parent_session_id="parent-1", child_session_id="child-1")
+    hooks.hermes_subagent_stop(parent_session_id="parent-1", child_session_id="child-1", child_status="error")
+
+    run = store.get_active_run("parent-1")
+    assert run is not None
+    assert run.subagents_spawned == 1
+    assert run.subagent_errors == 1
+
+
+@pytest.mark.unit
+def test_hermes_skill_lifecycle_counts_usage(
+    cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore
+) -> None:
+    hooks = _make_hooks(cfg, pipeline, store)
+    hooks.on_session_start(session_id="s-skill")
+    hooks.pre_api_request(session_id="s-skill", model="m", provider="p")
+    hooks.hermes_skill_lifecycle(session_id="s-skill", skill_name="deploy", action="use")
+
+    run = store.get_active_run("s-skill")
+    assert run is not None
+    assert run.skills_loaded_count == 1
+    assert "deploy" in run.skill_names
+
+
+@pytest.mark.unit
+def test_hermes_compaction_and_reset_hooks_count(
+    cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore
+) -> None:
+    hooks = _make_hooks(cfg, pipeline, store)
+    hooks.on_session_start(session_id="s-new")
+    hooks.on_session_start(session_id="s-old")
+    hooks.hermes_post_compaction(session_id="missing", old_session_id="s-old")
+    hooks.hermes_session_reset(session_id="s-new")
+
+    assert store.get_session("s-old").compactions == 1
+    assert store.get_session("s-new").resets == 1
+
+
+@pytest.mark.unit
+def test_hermes_loop_stopped_emits_cancel_without_raising(
+    cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore
+) -> None:
+    hooks = _make_hooks(cfg, pipeline, store)
+    hooks.hermes_agent_loop_stopped(session_key="gw-key", reason="user_stop")
+    hooks.hermes_agent_loop_stopped()  # missing kwargs must not raise
+    pipeline.flush_now()
+    assert pipeline.sent >= 1
+
+
+@pytest.mark.unit
+def test_cancelled_status_uses_the_api_spelling() -> None:
+    from agentmetrics_hermes.hooks import _normalize_status
+
+    assert _normalize_status("canceled") == "cancelled"
+    assert _normalize_status("cancelled") == "cancelled"
