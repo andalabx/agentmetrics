@@ -56,3 +56,25 @@ def test_interactive_docs_and_schema_are_off_by_default(client):
 def test_dev_cors_origins_are_not_allowed_by_default(client):
     r = client.get("/health", headers={"Origin": "http://localhost:5173"})
     assert "access-control-allow-origin" not in r.headers
+
+
+def test_api_responses_carry_security_headers(client):
+    r = client.get("/health")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["content-security-policy"] == "default-src 'none'; frame-ancestors 'none'"
+    assert "strict-transport-security" not in r.headers  # plain HTTP: HSTS would be ignored anyway
+
+
+def test_hsts_only_when_tls_reached_the_server(client):
+    r = client.get("/health", headers={"X-Forwarded-Proto": "https"})
+    assert r.headers["strict-transport-security"].startswith("max-age=")
+
+
+def test_dashboard_pages_get_the_dashboard_csp(client):
+    from app.main import app
+
+    if not any(getattr(r, "path", "") == "/{full_path:path}" for r in app.routes):
+        return  # the dashboard bundle is not built into this checkout
+    csp = client.get("/agents").headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp

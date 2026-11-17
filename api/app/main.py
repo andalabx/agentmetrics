@@ -195,6 +195,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 _IS_DEV = settings.ENVIRONMENT == "development"
 
+# JSON endpoints never render anything. The bundled dashboard needs its own scripts and styles,
+# inline styles (React/recharts set them at runtime) and Google Fonts.
+_API_CSP = "default-src 'none'; frame-ancestors 'none'"
+_DASHBOARD_CSP = (
+    "default-src 'self'; script-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; "
+    "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+
 # The interactive docs and the OpenAPI schema describe every route, so they are development-only.
 app = FastAPI(
     title="AgentMetrics API",
@@ -313,6 +323,15 @@ async def security_headers(request: Request, call_next: Callable[[Request], Awai
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    # The Swagger/ReDoc pages (development only) load scripts from a CDN, so they get no CSP.
+    if not (_IS_DEV and request.url.path in ("/docs", "/redoc")):
+        api_route = request.url.path.startswith("/v1/") or request.url.path == "/health"
+        response.headers["Content-Security-Policy"] = _API_CSP if api_route else _DASHBOARD_CSP
+    # Browsers ignore HSTS sent over plain HTTP, so only send it when TLS reached us (directly
+    # or through a proxy that says so).
+    if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
