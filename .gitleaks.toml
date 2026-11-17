@@ -1,0 +1,12 @@
+title = "AgentMetrics gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Placeholders and test fixtures, not credentials"
+regexes = [
+    '''https://hooks\.slack\.com/services/T00/B00/xxx''',
+    '''am_[xX]{3,}''',
+    '''am_R4Z5nE\.\.\.''',
+]

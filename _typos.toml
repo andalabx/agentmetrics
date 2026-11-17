@@ -1,0 +1,16 @@
+[files]
+extend-exclude = [
+    "uv.lock",
+    "pnpm-lock.yaml",
+    "package-lock.json",
+    "*.svg",
+    "dashboard/public/**",
+    "docs/**/*.csv",
+]
+
+[default.extend-words]
+# schtasks.exe flag in daemon.py
+fo = "fo"
+# "als" is the AsyncLocalStorage variable in the JS SDK
+als = "als"
+ALS = "ALS"

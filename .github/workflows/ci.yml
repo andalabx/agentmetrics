@@ -6,6 +6,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
 
   # ── API ─────────────────────────────────────────────────────────────────────
@@ -15,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
         with:
           python-version: "3.12"
@@ -27,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
         with:
           python-version: "3.12"
@@ -60,6 +67,8 @@ jobs:
           - 5432:5432
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
         with:
           python-version: "3.12"
@@ -82,6 +91,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
         with:
           python-version: "3.12"
@@ -96,6 +107,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
         with:
           node-version: "20"
@@ -111,6 +124,114 @@ jobs:
         working-directory: dashboard
         run: npm run build
 
+  # ── Supply chain and hygiene ─────────────────────────────────────────────────
+
+  dependency-audit:
+    name: "Dependencies - known vulnerabilities"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
+        with:
+          node-version: "20"
+      - name: Audit the locked Python dependencies of the server and SDK
+        run: |
+          pip install uv==0.13.5 pip-audit==2.10.1
+          for pkg in agentmetrics-server agentmetrics agentmetrics-shared; do
+            uv export --frozen --no-hashes --no-emit-workspace --package "$pkg" -o "req-$pkg.txt"
+            pip-audit -r "req-$pkg.txt" --no-deps --disable-pip
+          done
+      - name: Audit production npm dependencies
+        run: |
+          for dir in dashboard packages/js; do
+            (cd "$dir" && npm audit --omit=dev --audit-level=moderate)
+          done
+
+  workflow-security:
+    name: "Workflows - zizmor"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
+        with:
+          python-version: "3.12"
+      - run: pip install zizmor==1.32.0
+      - run: zizmor --no-progress --min-severity medium .github/workflows
+
+  typos:
+    name: "Spelling - typos"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
+        with:
+          python-version: "3.12"
+      - run: pip install typos==1.52.2
+      - run: typos
+
+  commit-messages:
+    name: "Commits - conventional format"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
+        with:
+          node-version: "20"
+      - name: Lint the commits in this pull request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npx --yes @commitlint/cli@19.8.1 --from "$BASE_SHA" --to "$HEAD_SHA"
+
+  secret-scan:
+    name: "Secrets - gitleaks"
+    runs-on: ubuntu-latest
+    # Informational until it has run once against the full history: it could not be tried
+    # locally, so its allowlist may need adjusting before it can gate merges.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (checksum-pinned)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      - run: ./gitleaks detect --source . --no-banner --redact
+
+  api-types:
+    name: "API - mypy (informational)"
+    runs-on: ubuntu-latest
+    # The code standard requires mypy --strict, but the API does not pass it yet. The job
+    # reports the error count without blocking until it has been burned down.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
+        with:
+          python-version: "3.12"
+      - working-directory: api
+        run: |
+          pip install -r requirements-dev.txt mypy==2.4.1
+          mypy --strict app
+
   # ── Docker ───────────────────────────────────────────────────────────────────
 
   docker:
@@ -119,6 +240,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
       - name: Validate Docker Compose
         run: docker compose config --quiet
       - name: Build API image
@@ -132,6 +255,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
       - name: Start stack
         run: docker compose up -d --build --wait --timeout 120
         env:
