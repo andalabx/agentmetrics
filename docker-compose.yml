@@ -12,7 +12,8 @@ services:
       context: ./api
       dockerfile: Dockerfile
     ports:
-      - "${API_PORT:-8099}:8099"
+      # Loopback by default: set API_BIND=0.0.0.0 only behind a TLS reverse proxy or firewall.
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-8099}:8099"
     environment:
       DATABASE_URL: ${DATABASE_URL:-sqlite:///./data/agentmetrics.db}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3099}
@@ -32,7 +33,7 @@ services:
       context: ./dashboard
       dockerfile: Dockerfile
     ports:
-      - "${DASHBOARD_PORT:-3099}:3099"
+      - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-3099}:3099"
     depends_on:
       api:
         condition: service_healthy

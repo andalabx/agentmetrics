@@ -17,6 +17,7 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import settings
+from app.core.body_limit import BodySizeLimitMiddleware
 from app.routers import (
     activity,
     agents,
@@ -192,17 +193,22 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     stop_worker()
 
 
+_IS_DEV = settings.ENVIRONMENT == "development"
+
+# The interactive docs and the OpenAPI schema describe every route, so they are development-only.
 app = FastAPI(
     title="AgentMetrics API",
     description="Real-time cost visibility & optimization for AI agents.",
     version="1.0.0",
-    docs_url="/docs",
+    docs_url="/docs" if _IS_DEV else None,
+    redoc_url="/redoc" if _IS_DEV else None,
+    openapi_url="/openapi.json" if _IS_DEV else None,
     lifespan=lifespan,
 )
 
 # CORS
 allowed_origins = [settings.FRONTEND_URL]
-if settings.ENVIRONMENT == "development":
+if _IS_DEV:
     allowed_origins += ["http://localhost:5173", "http://localhost:3099", "http://localhost:3000"]
 
 app.add_middleware(
@@ -213,6 +219,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(GzipRequestMiddleware)
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.MAX_REQUEST_BYTES)
 
 
 def _provision_default_org() -> None:
@@ -280,7 +287,8 @@ def _print_key_banner(raw_key: str) -> None:
     print(f"\n{sep}", file=sys.stderr, flush=True)
     print("  AgentMetrics is ready", file=sys.stderr, flush=True)
     print(f"  Dashboard : {settings.FRONTEND_URL}", file=sys.stderr, flush=True)
-    print(f"  API docs  : {settings.API_URL}/docs", file=sys.stderr, flush=True)
+    if _IS_DEV:
+        print(f"  API docs  : {settings.API_URL}/docs", file=sys.stderr, flush=True)
     print("", file=sys.stderr, flush=True)
     print(f"  API Key   : {raw_key}", file=sys.stderr, flush=True)
     if key_file:

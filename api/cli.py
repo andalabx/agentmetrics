@@ -35,7 +35,9 @@ def _do_serve(host: str, port: int, db: str | None, open_browser: bool) -> None:
     print("\n  AgentMetrics Server")
     print(f"  Database : {db_url}")
     print(f"  API      : http://{host}:{port}")
-    print(f"  Docs     : http://{host}:{port}/docs\n")
+    if settings.ENVIRONMENT == "development":
+        print(f"  Docs     : http://{host}:{port}/docs")
+    print()
 
     if open_browser:
         import threading

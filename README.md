@@ -39,7 +39,7 @@ docker compose up
 ```
 
 Dashboard → **http://localhost:3099**  
-API docs → **http://localhost:8099/docs**
+API docs → **http://localhost:8099/docs** (only when `ENVIRONMENT=development`)
 
 ---
 

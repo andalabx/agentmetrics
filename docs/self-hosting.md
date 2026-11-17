@@ -21,7 +21,6 @@ On first run, the server prints a one-time API key to stderr and saves it to `~/
 ============================================================
   AgentMetrics is ready
   Dashboard : http://localhost:3099
-  API docs  : http://localhost:8099/docs
 
   API Key   : am_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   Key saved : ~/.config/agentmetrics/initial_api_key
@@ -203,3 +202,7 @@ The Hermes and OpenClaw plugins write a local write-ahead log (WAL) to disk so t
 **"Invalid API key"** — The key was mistyped or has been rotated. The first-run key is saved in `~/.config/agentmetrics/initial_api_key`. To issue a new one, call `POST /v1/auth/rotate-key` with a valid key.
 
 **Dashboard shows no data** — Confirm your SDK is pointing at the right server URL and using the correct API key. Check the agent-side logs for `[agentmetrics]` lines.
+
+## Network exposure
+
+By default the server binds to `127.0.0.1` and the compose file publishes its ports on loopback only (`API_BIND`, `DASHBOARD_BIND`). To reach it from other machines, put a TLS reverse proxy in front (see above) rather than publishing the ports on `0.0.0.0`. `ENVIRONMENT` defaults to `production`; set it to `development` only on a developer machine, because it enables the interactive API docs and extra CORS origins.

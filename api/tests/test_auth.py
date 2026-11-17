@@ -42,3 +42,17 @@ def test_key_banner_honors_key_file_override(tmp_path, monkeypatch, capsys):
     _print_key_banner("am_other")
     assert not other.exists()
     assert "Save this key" in capsys.readouterr().err
+
+
+def test_interactive_docs_and_schema_are_off_by_default(client):
+    # When the dashboard is bundled, unknown paths return its index page, so check the content,
+    # not just the status code.
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        r = client.get(path)
+        assert "swagger" not in r.text.lower() and "redoc" not in r.text.lower(), path
+        assert not r.headers.get("content-type", "").startswith("application/json"), path
+
+
+def test_dev_cors_origins_are_not_allowed_by_default(client):
+    r = client.get("/health", headers={"Origin": "http://localhost:5173"})
+    assert "access-control-allow-origin" not in r.headers

@@ -192,3 +192,42 @@ def test_batch_all_invalid_is_not_an_error(client):
     r = _batch(client, [{"nonsense": True}])
     assert r.status_code == 201
     assert r.json()["accepted"] == 0 and r.json()["rejected"] == 1
+
+
+def test_oversized_content_length_is_rejected_before_parsing(client):
+    from app.config import settings
+
+    r = client.post(
+        "/v1/events",
+        content=b"x",
+        headers={"Content-Length": str(settings.MAX_REQUEST_BYTES + 1), "Content-Type": "application/json"},
+    )
+    assert r.status_code == 413
+
+
+def test_oversized_chunked_body_is_rejected(client):
+    from app.config import settings
+
+    def chunks():
+        for _ in range(settings.MAX_REQUEST_BYTES // 65536 + 2):
+            yield b"x" * 65536
+
+    r = client.post("/v1/events", content=chunks(), headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_oversized_gzip_body_is_rejected_before_decompression(client):
+    import gzip
+
+    from app.config import settings
+
+    payload = gzip.compress(b"0" * (settings.MAX_REQUEST_BYTES * 3))
+    # highly compressible, so the compressed size stays small; pad it past the cap with
+    # trailing garbage-free chunks instead of relying on compression ratio
+    big = payload + b"\0" * (settings.MAX_REQUEST_BYTES + 1)
+    r = client.post("/v1/events", content=big, headers={"Content-Encoding": "gzip", "Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_normal_events_still_pass_the_cap(client):
+    assert client.post("/v1/events", json={"trace_id": "cap-ok", "agent_id": "a", "status": "success"}).status_code == 201
