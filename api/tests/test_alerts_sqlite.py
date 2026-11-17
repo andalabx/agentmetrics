@@ -91,6 +91,50 @@ def test_recommendation_status_update_validates_and_404s(client):
     assert client.patch(f"/v1/recommendations/{uuid.uuid4()}", json={"status": "resolved"}).status_code == 404
 
 
+def test_recommendations_get_real_ids_and_dismissal_sticks(client):
+    _post_events(client, n=3, status="failed")
+    recs = client.get("/v1/recommendations").json()
+    failed = [r for r in recs if r["type"] == "error_fix"]
+    assert failed, recs
+    rec = failed[0]
+    assert rec["id"] and rec["status"] == "open"
+
+    # same ids on a refresh: the row is reused, not duplicated
+    assert [r["id"] for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"] == [rec["id"]]
+    assert client.get("/v1/fleet/briefing").json()["stats"]["rec_count"] >= 1
+
+    dashed = str(uuid.UUID(rec["id"]))
+    assert client.patch(f"/v1/recommendations/{dashed}", json={"status": "dismissed"}).status_code == 200
+    assert not [r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"]
+
+
+def test_in_progress_stays_visible_and_keeps_its_status(client):
+    _post_events(client, n=3, status="failed")
+    rec = next(r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix")
+    assert client.patch(f"/v1/recommendations/{rec['id']}", json={"status": "in_progress"}).status_code == 200
+    again = next(r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix")
+    assert again["status"] == "in_progress" and again["id"] == rec["id"]
+
+
+def test_recommendation_clears_when_condition_goes_away_and_reopens(db, org):
+    from app.schemas.agent import Recommendation
+    from app.services.recommendation_service import sync_recommendations
+    from sqlalchemy import text
+
+    def rec():
+        return Recommendation(
+            type="error_fix", title="t", description="d", estimated_savings_usd=1.0, agent_id="a",
+        )
+
+    assert [r.status for r in sync_recommendations(org.id, [rec()], db)] == ["open"]
+    assert sync_recommendations(org.id, [], db) == []
+    status = db.execute(text("SELECT status FROM recommendations")).scalar()
+    assert status == "cleared"
+    reopened = sync_recommendations(org.id, [rec()], db)
+    assert [r.status for r in reopened] == ["open"]
+    assert db.execute(text("SELECT COUNT(*) FROM recommendations")).scalar() == 1
+
+
 def test_recommendations_list_works(client):
     _post_events(client, n=2, status="success")
     assert client.get("/v1/recommendations").status_code == 200

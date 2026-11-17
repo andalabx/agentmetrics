@@ -3,6 +3,7 @@ Rule-based recommendation engine.
 Rules use actual usage data (model, token ratios, cache hit rate) for honest savings estimates.
 """
 import logging
+import uuid
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -267,3 +268,83 @@ def run_basic_rules(agents_data: list) -> list[Recommendation]:
         -(getattr(r, "estimated_savings_usd", 0) or 0),
     ))
     return deduped[:15]
+
+
+_VISIBLE_STATUSES = ("open", "in_progress")
+# Set automatically when the condition behind a recommendation goes away. Not settable by
+# users; a recurrence re-opens it.
+_CLEARED = "cleared"
+
+
+def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> list[Recommendation]:
+    """Persist the live recommendations and return the ones the user should still see.
+
+    Recommendations are computed from current data on every request. This keeps a row per
+    (agent, type) so a user's status survives refreshes: dismissed/resolved ones stay hidden,
+    ones whose condition has cleared are marked "cleared" (and re-open if it returns). Falls
+    back to the unsynced list if the table cannot be used, so the page never breaks.
+    """
+    try:
+        oid = id_param(org_id)
+        rows = db.execute(text("""
+            SELECT id, agent_id, type, status, priority, title, description, estimated_saving_usd, created_at
+            FROM recommendations WHERE org_id = :org_id
+        """), {"org_id": oid}).mappings().all()
+        existing = {(r["agent_id"] or "", r["type"]): dict(r) for r in rows}
+
+        current: set[tuple[str, str]] = set()
+        visible: list[Recommendation] = []
+        for rec in recs:
+            key = (rec.agent_id or "", rec.type)
+            current.add(key)
+            row = existing.get(key)
+            if row is None:
+                new_id = id_param(uuid.uuid4())
+                db.execute(text("""
+                    INSERT INTO recommendations
+                        (id, org_id, agent_id, type, priority, title, description, estimated_saving_usd, status)
+                    VALUES (:id, :org_id, :agent_id, :type, :priority, :title, :description, :saving, 'open')
+                """), {
+                    "id": new_id, "org_id": oid, "agent_id": rec.agent_id, "type": rec.type,
+                    "priority": rec.priority, "title": rec.title, "description": rec.description,
+                    "saving": rec.estimated_savings_usd,
+                })
+                rec.id, rec.status = new_id, "open"
+                visible.append(rec)
+                continue
+
+            status = "open" if row["status"] == _CLEARED else row["status"]
+            changed = (
+                row["status"] != status
+                or row["priority"] != rec.priority or row["title"] != rec.title
+                or row["description"] != rec.description
+                or float(row["estimated_saving_usd"] or 0) != float(rec.estimated_savings_usd or 0)
+            )
+            if changed:
+                db.execute(text("""
+                    UPDATE recommendations
+                    SET priority = :priority, title = :title, description = :description,
+                        estimated_saving_usd = :saving, status = :status, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = :id
+                """), {
+                    "id": row["id"], "priority": rec.priority, "title": rec.title,
+                    "description": rec.description, "saving": rec.estimated_savings_usd, "status": status,
+                })
+            rec.id, rec.status = str(row["id"]), status
+            if row["created_at"] is not None:
+                rec.created_at = row["created_at"]
+            if status in _VISIBLE_STATUSES:
+                visible.append(rec)
+
+        for key, row in existing.items():
+            if key not in current and row["status"] in _VISIBLE_STATUSES:
+                db.execute(text("""
+                    UPDATE recommendations SET status = :cleared, updated_at = CURRENT_TIMESTAMP WHERE id = :id
+                """), {"id": row["id"], "cleared": _CLEARED})
+
+        db.commit()
+        return visible
+    except Exception as exc:
+        db.rollback()
+        logger.warning("[recommendations] sync failed, returning unsynced list: %s", exc)
+        return recs
