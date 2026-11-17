@@ -5,13 +5,16 @@ on:
     types: [published]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build all packages
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
         with:
           python-version: "3.12"
       - run: pip install build
@@ -27,7 +30,7 @@ jobs:
           python -m build packages/integrations/llamaindex
           python -m build packages/integrations/openai-agents
           python -m build packages/integrations/hermes
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: dists
           path: |
@@ -38,140 +41,150 @@ jobs:
 
   publish-agentmetrics:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/python/dist/
           skip-existing: true
 
   publish-server:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/api/dist/
           skip-existing: true
 
   publish-anthropic:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/integrations/anthropic/dist/
           skip-existing: true
 
   publish-autogen:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/integrations/autogen/dist/
           skip-existing: true
 
   publish-crewai:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/integrations/crewai/dist/
           skip-existing: true
 
   publish-langchain:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/integrations/langchain/dist/
           skip-existing: true
 
   publish-llamaindex:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/integrations/llamaindex/dist/
           skip-existing: true
 
   publish-openai-agents:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/integrations/openai-agents/dist/
           skip-existing: true
 
   publish-shared:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/shared/python/dist/
           skip-existing: true
 
   publish-hermes:
     needs: build
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/integrations/hermes/dist/
           skip-existing: true
@@ -179,9 +192,9 @@ jobs:
   build-npm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
@@ -191,7 +204,7 @@ jobs:
       - run: pnpm --filter agentmetrics-anthropic build
       - run: pnpm --filter agentmetrics-langchain build
       - run: npm install --prefix packages/integrations/openclaw && npm run build --prefix packages/integrations/openclaw
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: npm-dists
           path: |
@@ -202,18 +215,19 @@ jobs:
 
   publish-npm-agentmetrics:
     needs: build-npm
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: npm
     permissions:
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
       - run: npm install -g npm@latest
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: npm-dists, path: . }
       - name: Publish agentmetrics
         run: |
@@ -226,18 +240,19 @@ jobs:
 
   publish-npm-anthropic:
     needs: build-npm
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: npm
     permissions:
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
       - run: npm install -g npm@latest
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: npm-dists, path: . }
       - name: Publish agentmetrics-anthropic
         run: |
@@ -250,18 +265,19 @@ jobs:
 
   publish-npm-langchain:
     needs: build-npm
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: npm
     permissions:
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
       - run: npm install -g npm@latest
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: npm-dists, path: . }
       - name: Publish agentmetrics-langchain
         run: |
@@ -274,18 +290,19 @@ jobs:
 
   publish-npm-openclaw:
     needs: build-npm
+    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: npm
     permissions:
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
       - run: npm install -g npm@latest
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with: { name: npm-dists, path: . }
       - name: Publish agentmetrics-openclaw
         run: |
