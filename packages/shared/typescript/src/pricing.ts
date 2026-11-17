@@ -16,10 +16,44 @@
 //   AWS Bedrock: https://aws.amazon.com/bedrock/pricing/
 
 export const MODEL_PRICING: Record<string, [number, number, number?, number?]> = {
+  // Refreshed 2026-11-17 from platform.claude.com/docs/en/about-claude/pricing and
+  // developers.openai.com/api/docs/pricing (standard tier, short context).
+  "claude-fable-5-2": [8.00, 40.00, 0.2, 10.0],
+  "claude-fable-5-1": [10.00, 50.00, 0.25, 12.5],
+  "claude-fable-5": [10.00, 50.00, 1.0, 12.5],
+  "claude-mythos-5-2": [8.00, 40.00, 0.2, 10.0],
+  "claude-mythos-5-1": [10.00, 50.00, 0.25, 12.5],
+  "claude-mythos-5": [10.00, 50.00, 1.0, 12.5],
+  "claude-opus-5-5": [4.00, 20.00, 0.2, 5.0],
+  "claude-opus-5": [5.00, 25.00, 0.5, 6.25],
+  "claude-opus-4-8": [5.00, 25.00, 0.5, 6.25],
+  "claude-opus-4-7": [5.00, 25.00, 0.5, 6.25],
+  "claude-opus-4-6": [5.00, 25.00, 0.5, 6.25],
+  "claude-opus-4-5": [5.00, 25.00, 0.5, 6.25],
+  "claude-opus-4-1": [15.00, 75.00, 1.5, 18.75],
+  "claude-sonnet-5-5": [2.00, 10.00, 0.1, 2.5],
+  "claude-sonnet-5": [2.00, 10.00, 0.2, 2.5],
+  "claude-haiku-5-5": [0.10, 0.50, 0.01, 0.125],
+  "claude-haiku-4-5": [1.00, 5.00, 0.1, 1.25],
+  "gpt-5.6-sol": [4.00, 20.00, 0.4],
+  "gpt-5.6-terra": [2.00, 12.00, 0.2],
+  "gpt-5.6-luna": [0.20, 1.20, 0.02],
+  "gpt-5.5-pro": [30.00, 180.00],
+  "gpt-5.5": [5.00, 30.00, 0.5],
+  "gpt-5.4-mini": [0.75, 4.50, 0.075],
+  "gpt-5.4-nano": [0.20, 1.25, 0.02],
+  "gpt-5.2-pro": [21.00, 168.00],
+  "gpt-5.2": [1.75, 14.00, 0.175],
+  "gpt-5.1": [1.25, 10.00, 0.125],
+  "gpt-5-pro": [15.00, 120.00],
+  "gpt-5-mini": [0.25, 2.00, 0.025],
+  "gpt-5-nano": [0.05, 0.40, 0.005],
+  "gpt-5": [1.25, 10.00, 0.125],
+  "o3-pro": [20.00, 80.00],
   // ── Anthropic ──────────────────────────────────────────────────────────────
   "claude-opus-4":               [15.00, 75.00,  1.50, 18.75],
   "claude-sonnet-4":             [ 3.00, 15.00,  0.30,  3.75],
-  "claude-haiku-4":              [ 0.80,  4.00,  0.08,  1.00],
+  "claude-haiku-4": [1.00, 5.00, 0.1, 1.25],
   "claude-3-7-sonnet":           [ 3.00, 15.00,  0.30,  3.75],
   "claude-3-5-sonnet":           [ 3.00, 15.00,  0.30,  3.75],
   "claude-3-5-haiku":            [ 0.80,  4.00,  0.08,  1.00],
@@ -28,7 +62,7 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   "claude-3-sonnet":             [ 3.00, 15.00],
   // ── OpenAI ─────────────────────────────────────────────────────────────────
   "gpt-5.4-pro":                 [30.00, 180.00],
-  "gpt-5.4":                     [ 2.50, 15.00,  0.25],
+  "gpt-5.4": [2.50, 15.00, 0.25],
   "gpt-4.1-nano":                [ 0.10,  0.40,  0.025],
   "gpt-4.1-mini":                [ 0.40,  1.60,  0.10],
   "gpt-4.1":                     [ 2.00,  8.00,  0.50],
@@ -38,7 +72,7 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   "gpt-4":                       [30.00, 60.00],
   "gpt-3.5-turbo":               [ 0.50,  1.50],
   "o3-mini":                     [ 1.10,  4.40,  0.55],
-  "o3":                          [10.00, 40.00,  2.50],
+  "o3": [2.00, 8.00, 0.5],
   "o1-mini":                     [ 1.10,  4.40,  0.55],
   "o1":                          [15.00, 60.00,  7.50],
   // ── Google Gemini ──────────────────────────────────────────────────────────
@@ -69,6 +103,17 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   "deepseek-v3":                 [ 0.60,  1.25],
   "deepseek-r1":                 [ 3.00,  7.00],
   // ── AWS Bedrock ────────────────────────────────────────────────────────────
+  "anthropic.claude-opus-5-5": [4.00, 20.00],
+  "anthropic.claude-opus-5": [5.00, 25.00],
+  "anthropic.claude-opus-4-8": [5.00, 25.00],
+  "anthropic.claude-opus-4-7": [5.00, 25.00],
+  "anthropic.claude-opus-4-6": [5.00, 25.00],
+  "anthropic.claude-opus-4-5": [5.00, 25.00],
+  "anthropic.claude-opus-4-1": [15.00, 75.00],
+  "anthropic.claude-sonnet-5-5": [2.00, 10.00],
+  "anthropic.claude-sonnet-5": [2.00, 10.00],
+  "anthropic.claude-haiku-5-5": [0.10, 0.50],
+  "anthropic.claude-haiku-4-5": [1.00, 5.00],
   "anthropic.claude-opus-4":     [15.00, 75.00],
   "anthropic.claude-sonnet-4":   [ 3.00, 15.00],
   "anthropic.claude-haiku-4":    [ 0.80,  4.00],
@@ -81,6 +126,20 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
 
 // Pre-sorted longest-first so specific prefixes match before shorter ones.
 const _SORTED_KEYS = Object.keys(MODEL_PRICING).sort((a, b) => b.length - a.length);
+
+// Tier words change the price by a large factor. A model id whose unmatched remainder starts
+// with one of these must not inherit the base model's price (e.g. "gpt-5.5-mini" vs "gpt-5.5").
+const _TIER_WORDS = new Set(["mini", "nano", "micro", "lite", "light", "flash", "pro", "turbo", "plus", "max", "small", "medium", "large", "fast", "preview"]);
+
+function prefixMatches(model: string, key: string): boolean {
+  if (!model.startsWith(key)) return false;
+  // A key only matches at a boundary: "gpt-4" must not price "gpt-4o-nano" or "gpt-4.1-x".
+  if (model.length > key.length && !"-:@/_".includes(model[key.length])) return false;
+  // Skip separators, version digits and dots ("gpt-5" + ".5-mini") to reach the first word.
+  const rest = model.slice(key.length).replace(/^[-:@/_.0-9]+/, "");
+  const first = rest.split(/[-:@/_.0-9]/, 1)[0];
+  return !_TIER_WORDS.has(first);
+}
 
 // ── Runtime registry — platforms register their own catalog ──────────────────
 
@@ -186,12 +245,12 @@ export function estimateCost(
 
   // 1. Runtime registry (registered via registerModelPrices())
   for (const prefix of _sortedRuntime) {
-    if (key.startsWith(prefix)) return compute(_runtimeRegistry[prefix]);
+    if (prefixMatches(key, prefix)) return compute(_runtimeRegistry[prefix]);
   }
 
   // 2. Static table (official docs, pre-sorted by length)
   for (const prefix of _SORTED_KEYS) {
-    if (key.startsWith(prefix)) return compute(MODEL_PRICING[prefix]);
+    if (prefixMatches(key, prefix)) return compute(MODEL_PRICING[prefix]);
   }
 
   // 3. OpenRouter cache (if populated via populateFromOpenRouter())
