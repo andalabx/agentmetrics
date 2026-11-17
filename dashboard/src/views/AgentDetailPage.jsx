@@ -170,7 +170,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
     getRecommendations()
       .then((res) => {
         const recs = (res.data || []).filter(
-          (r) => r.agent_id === agentId && r.status !== "dismissed"
+          (r) => r.agent_id === agentId && (r.status === "open" || r.status === "in_progress")
         );
         const savings = recs.reduce((s, r) => s + (r.estimated_savings_usd || 0), 0);
         setAgentSavings(recs.length > 0 ? { total: savings, count: recs.length } : null);

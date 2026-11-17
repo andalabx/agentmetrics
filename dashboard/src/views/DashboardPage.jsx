@@ -4,7 +4,7 @@ import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RTooltip,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from "recharts";
-import { getAgents, getRecommendations, getAgentNames, getMonthlyStats, getWeekComparison } from "../api/agents";
+import { getAgents, getRecommendations, updateRecommendation, getAgentNames, getMonthlyStats, getWeekComparison } from "../api/agents";
 import { getFleetHealth, getFleetBriefing } from "../api/fleet";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
@@ -436,8 +436,13 @@ const REC_ICONS = {
   reliability:     "🛡️",
 };
 
-function RecCard({ rec }) {
+function RecCard({ rec, onDismiss }) {
+  const [busy, setBusy] = useState(false);
   if (!rec) return null;
+  const dismiss = async () => {
+    setBusy(true);
+    try { await onDismiss(rec); } finally { setBusy(false); }
+  };
   return (
     <div className="rounded-[24px] border border-savings/20 bg-savings/[0.04] p-4">
       <div className="flex items-start gap-3">
@@ -449,6 +454,15 @@ function RecCard({ rec }) {
             <p className="mt-2 text-sm font-bold text-savings">
               {fmtCost(rec.estimated_savings_usd)}<span className="font-normal text-t2 text-xs">/mo potential</span>
             </p>
+          )}
+          {onDismiss && rec.id && (
+            <button
+              onClick={dismiss}
+              disabled={busy}
+              className="mt-3 rounded-lg border border-[var(--border)] px-3 py-1 text-[11px] font-semibold text-t2 transition-colors hover:text-t1 disabled:opacity-50"
+            >
+              {busy ? "Dismissing..." : "Dismiss"}
+            </button>
           )}
         </div>
       </div>
@@ -638,7 +652,14 @@ export default function DashboardPage() {
   const runTrend = weekCmp?.delta?.runs_pct != null
     ? { up: weekCmp.delta.runs_pct > 0, pct: Math.abs(weekCmp.delta.runs_pct).toFixed(0) } : null;
 
-  const topRec = recommendations[0] ?? null;
+  // The API returns every status (the Insights tabs need them); the Overview shows only active ones.
+  const activeRecs = recommendations.filter((r) => r.status === "open" || r.status === "in_progress");
+  const topRec = activeRecs[0] ?? null;
+
+  const dismissRec = async (rec) => {
+    await updateRecommendation(rec.id, "dismissed");
+    setRecs((prev) => prev.map((r) => (r.id === rec.id ? { ...r, status: "dismissed" } : r)));
+  };
   const sortedByActivity = [...agents].sort((a, b) => new Date(b.last_seen ?? 0) - new Date(a.last_seen ?? 0));
   const issueAgents = [
     ...agents.filter((a) => healthOf(a) === "critical"),
@@ -803,9 +824,9 @@ export default function DashboardPage() {
                   <h2 className="mt-1 text-base font-bold text-t1">Recommendation</h2>
                   {topRec ? (
                     <>
-                      <div className="mt-4"><RecCard rec={topRec} /></div>
+                      <div className="mt-4"><RecCard rec={topRec} onDismiss={dismissRec} /></div>
                       <a href="/cost?tab=optimize" className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-accent transition-opacity hover:opacity-75">
-                        {recommendations.length > 1 ? `View all ${recommendations.length} recommendations` : "View recommendations"}
+                        {activeRecs.length > 1 ? `View all ${activeRecs.length} recommendations` : "View recommendations"}
                         <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7"/></svg>
                       </a>
                     </>

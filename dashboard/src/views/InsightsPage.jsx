@@ -341,7 +341,7 @@ function OptimizeTab() {
   };
 
   const filtered = tab === "all" ? recs : recs.filter((r) => r.status === tab);
-  const totalSavings = recs.filter((r) => r.status !== "dismissed").reduce((s, r) => s + (r.estimated_savings_usd || 0), 0);
+  const totalSavings = recs.filter((r) => r.status === "open" || r.status === "in_progress").reduce((s, r) => s + (r.estimated_savings_usd || 0), 0);
 
   if (loading) return (
     <div className="flex min-h-[30vh] items-center justify-center">
