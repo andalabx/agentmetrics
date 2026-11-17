@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { fmtDur, fmtModel, timeSince } from "../lib/helpers";
+import { fmtDur, fmtModel, fmtRunCost, timeSince } from "../lib/helpers";
 
 function StatusPill({ status }) {
   const tone = status === "success"
@@ -67,7 +67,7 @@ export default function RunsTable({ runs, onSelectRun, loadingMore, onLoadMore, 
                   {fmtDur(run.duration_ms)}
                 </td>
                 <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-cost">
-                  ${(run.cost_usd || 0).toFixed(5)}
+                  {fmtRunCost(run, 5)}
                 </td>
                 <td className="hidden lg:table-cell px-4 py-3 text-right font-mono text-xs text-t2">
                   {fmtTok(run.input_tokens)}

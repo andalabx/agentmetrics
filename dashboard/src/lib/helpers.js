@@ -46,3 +46,16 @@ export function fmtModel(model) {
     .replace(/-\d{8}$/, "")
     .replace(/^(anthropic|openai|google|meta|mistral|cohere|deepseek)\./, "");
 }
+
+/**
+ * Cost cell text for a single run. A bare $0 is ambiguous, so say whether the model is
+ * free or just missing from the price table.
+ */
+export function fmtRunCost(run, digits = 5) {
+  const cost = run?.cost_usd || 0;
+  if (cost === 0) {
+    if (run?.price_status === "free") return "free";
+    if (run?.price_status === "unpriced" && (run?.input_tokens || run?.output_tokens)) return "unpriced";
+  }
+  return `$${cost.toFixed(digits)}`;
+}

@@ -7,7 +7,7 @@ import {
   Tooltip as RTooltip, ResponsiveContainer, Cell,
 } from "recharts";
 import { useAgentData, useAgentRename } from "../hooks/useAgentData";
-import { fmtMs, fmtDur, timeSince, agentDisplayName, healthOf } from "../lib/helpers";
+import { fmtMs, fmtDur, fmtRunCost, timeSince, agentDisplayName, healthOf } from "../lib/helpers";
 
 const statusConfig = {
   healthy:  { color: "text-savings", bg: "border-savings/25 bg-savings/[0.06]", dot: "bg-savings",  label: "Healthy" },
@@ -69,7 +69,7 @@ function MiniRunsTable({ runs }) {
               </td>
               <td className="px-3 py-2.5 text-right font-mono text-t2">{fmtDur(run.duration_ms)}</td>
               <td className="px-3 py-2.5 text-right font-mono text-cost">
-                {run.cost_usd != null ? `$${run.cost_usd.toFixed(4)}` : "-"}
+                {run.cost_usd != null ? fmtRunCost(run, 4) : "-"}
               </td>
               <td className="px-3 py-2.5 text-right text-t2">
                 {run.started_at ? timeSince(run.started_at) : "-"}

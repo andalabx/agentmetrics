@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { fmtRunCost } from "../lib/helpers";
 
 function Row({ label, value, valueClass = "text-t1", mono = false }) {
   if (value == null || value === "-") return null;
@@ -104,7 +105,7 @@ export default function RunInspector({ run, onClose }) {
 
           {/* Cost */}
           <Section title="Cost">
-            <Row label="Total cost" value={`$${(run.cost_usd || 0).toFixed(6)}`} mono valueClass="text-cost" />
+            <Row label="Total cost" value={fmtRunCost(run, 6)} mono valueClass="text-cost" />
           </Section>
 
           {/* Tokens */}
