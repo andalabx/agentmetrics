@@ -72,6 +72,7 @@ jobs:
         working-directory: api
         env:
           DATABASE_URL: postgresql://agentmetrics:testpass@localhost:5432/agentmetrics
+          AGENTMETRICS_TEST_DB_RESET: "1"  # the service container is disposable
         run: pytest tests/ -v --tb=short
 
   # ── SDK and integrations ─────────────────────────────────────────────────────

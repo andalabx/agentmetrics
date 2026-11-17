@@ -1,35 +1,69 @@
 import hashlib
 
 import pytest
-from app.database import Base, get_db
+from app.database import IS_SQLITE, Base, get_db
 from app.main import app
 from app.models.organization import Organization
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-
-SQLALCHEMY_DATABASE_URL = "sqlite://"
 
 TEST_API_KEY = "am_test_key_for_ci"
 TEST_API_KEY_HASH = hashlib.sha256(TEST_API_KEY.encode()).hexdigest()
 
-# StaticPool ensures all engine.connect() calls share the same underlying
-# SQLite connection, so tables created in setup_db are visible to every
-# session used during the test (including those spawned by TestClient).
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+if IS_SQLITE:
+    # StaticPool ensures all engine.connect() calls share the same underlying
+    # SQLite connection, so tables created in setup_db are visible to every
+    # session used during the test (including those spawned by TestClient).
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+else:
+    # A PostgreSQL DATABASE_URL means the suite runs against that database, with the schema
+    # built by the real Alembic migrations, so the PostgreSQL SQL paths are actually exercised.
+    from app.database import engine
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _postgres_schema():
+    if IS_SQLITE:
+        yield
+        return
+    import os
+
+    from alembic import command
+    from alembic.config import Config
+
+    # The suite wipes the whole schema, so it must never be pointed at real data by accident.
+    if os.environ.get("AGENTMETRICS_TEST_DB_RESET") != "1":
+        pytest.exit(
+            "Refusing to run against PostgreSQL: the tests drop and recreate the public schema. "
+            "Set AGENTMETRICS_TEST_DB_RESET=1 to confirm DATABASE_URL points at a disposable database.",
+            returncode=2,
+        )
+
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE"))
+        conn.execute(text("CREATE SCHEMA public"))
+    command.upgrade(Config("alembic.ini"), "head")
+    yield
 
 
 @pytest.fixture(autouse=True)
 def setup_db():
-    Base.metadata.create_all(bind=engine)
+    if IS_SQLITE:
+        Base.metadata.create_all(bind=engine)
+        yield
+        Base.metadata.drop_all(bind=engine)
+        return
     yield
-    Base.metadata.drop_all(bind=engine)
+    tables = [t for t in inspect(engine).get_table_names() if t != "alembic_version"]
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE TABLE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE"))
 
 
 @pytest.fixture
