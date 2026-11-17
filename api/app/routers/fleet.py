@@ -98,7 +98,11 @@ def get_fleet_health(
             agents = [{"agent_id": r.agent_id, "total_calls": r.total_calls, "failed": r.failed or 0, "success_rate": float(r.success_rate or 100)} for r in agent_rows]
             cur_cost = float(db.query(func.coalesce(func.sum(Event.cost_usd), 0)).filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d).scalar() or 0)
             cost_delta_pct = None
-            alert_count_24h = 0
+            alert_count_24h = _count_or_zero(
+                db,
+                f"SELECT COUNT(*) FROM alert_events WHERE org_id = :org_id AND fired_at >= {_briefing_sql_parts()[0]}",
+                {"org_id": org_uuid.hex},
+            )
             latency_cv = 0.0
         else:
             agent_rows = db.execute(text("""
@@ -134,7 +138,7 @@ def get_fleet_health(
                 cost_delta_pct = ((cur_cost - prev_cost) / prev_cost) * 100
 
             alert_row = db.execute(text("""
-                SELECT COUNT(*) FROM alert_history
+                SELECT COUNT(*) FROM alert_events
                 WHERE org_id = :org_id AND fired_at >= NOW() - INTERVAL '24 hours'
             """), {"org_id": org_id}).fetchone()
             alert_count_24h = int(alert_row[0] or 0)
@@ -227,7 +231,7 @@ def get_fleet_briefing(
 
         alert_count = _count_or_zero(
             db,
-            f"SELECT COUNT(*) FROM alert_history WHERE org_id = :org_id AND fired_at >= {_SINCE_24H}",
+            f"SELECT COUNT(*) FROM alert_events WHERE org_id = :org_id AND fired_at >= {_SINCE_24H}",
             {"org_id": org_id},
         )
         rec_count = _count_or_zero(

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.db_compat import id_param
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 from app.schemas.agent import Recommendation
@@ -47,13 +48,18 @@ def update_recommendation_status(
         raise HTTPException(status_code=422, detail=f"status must be one of {valid_statuses}")
 
     try:
+        rec_id = id_param(recommendation_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid recommendation id") from None
+
+    try:
         from sqlalchemy import text
         result = db.execute(
             text(
-                "UPDATE recommendations SET status = :status, updated_at = now() "
+                "UPDATE recommendations SET status = :status, updated_at = CURRENT_TIMESTAMP "
                 "WHERE id = :id AND org_id = :org_id"
             ),
-            {"status": body.status, "id": recommendation_id, "org_id": str(org.id)},
+            {"status": body.status, "id": rec_id, "org_id": id_param(org.id)},
         )
         db.commit()
         if result.rowcount == 0:

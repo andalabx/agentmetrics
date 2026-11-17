@@ -1,0 +1,103 @@
+"""Alerts, recommendations and the briefing must work on the default SQLite install."""
+import uuid
+
+
+def _post_events(client, n=3, status="failed"):
+    for i in range(n):
+        r = client.post("/v1/events", json={
+            "trace_id": f"al-{status}-{i}", "agent_id": "agent-a", "status": status, "cost_usd": 0.1,
+        })
+        assert r.status_code == 201
+
+
+def test_default_rules_are_provisioned_and_listed(client):
+    r = client.get("/v1/alerts")
+    assert r.status_code == 200
+    names = {rule["name"] for rule in r.json()}
+    assert {"High error rate", "Cost spike"} <= names
+    assert len(r.json()) == 8
+
+
+def test_alert_rule_crud_roundtrip(client):
+    created = client.post("/v1/alerts", json={
+        "name": "My rule", "metric": "run_count", "operator": "gt", "threshold": 1, "window_minutes": 60,
+    })
+    assert created.status_code == 201
+    rule_id = created.json()["id"]
+
+    # the id the API hands out must be usable again, in the dashed form clients send back
+    dashed = str(uuid.UUID(rule_id))
+    patched = client.patch(f"/v1/alerts/{dashed}", json={"threshold": 5, "enabled": False})
+    assert patched.status_code == 200
+    assert patched.json()["threshold"] == 5
+    assert patched.json()["enabled"] is False
+
+    assert client.delete(f"/v1/alerts/{dashed}").status_code == 204
+    assert client.delete(f"/v1/alerts/{dashed}").status_code == 404
+    assert client.patch("/v1/alerts/not-a-uuid", json={"threshold": 1}).status_code == 422
+    assert client.delete("/v1/alerts/not-a-uuid").status_code == 422
+
+
+def test_alert_fires_and_shows_in_history_and_briefing(client, db, org):
+    from app.services import alert_service
+
+    client.post("/v1/alerts", json={
+        "name": "Any runs", "metric": "run_count", "operator": "gt", "threshold": 1, "window_minutes": 60,
+    })
+    _post_events(client, n=3)
+
+    alert_service._last_realtime_eval.clear()
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+
+    history = client.get("/v1/alerts/history").json()
+    assert any(h["rule_name"] == "Any runs" for h in history)
+    assert all(h["value"] is not None for h in history)
+
+    briefing = client.get("/v1/fleet/briefing").json()
+    assert briefing["stats"]["alert_count"] >= 1
+
+
+def test_alert_does_not_refire_inside_its_window(client, db, org):
+    from app.services import alert_service
+
+    client.post("/v1/alerts", json={
+        "name": "Once", "metric": "run_count", "operator": "gt", "threshold": 1, "window_minutes": 60,
+    })
+    _post_events(client, n=3)
+    for _ in range(2):
+        alert_service._last_realtime_eval.clear()
+        alert_service.evaluate_alerts_for_org(str(org.id), db)
+
+    once = [h for h in client.get("/v1/alerts/history").json() if h["rule_name"] == "Once"]
+    assert len(once) == 1
+
+
+def test_alert_not_fired_below_threshold(client, db, org):
+    from app.services import alert_service
+
+    client.post("/v1/alerts", json={
+        "name": "Quiet", "metric": "run_count", "operator": "gt", "threshold": 1000, "window_minutes": 60,
+    })
+    _post_events(client, n=2, status="success")
+    alert_service._last_realtime_eval.clear()
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+
+    assert not [h for h in client.get("/v1/alerts/history").json() if h["rule_name"] == "Quiet"]
+
+
+def test_recommendation_status_update_validates_and_404s(client):
+    assert client.patch("/v1/recommendations/not-a-uuid", json={"status": "resolved"}).status_code == 422
+    assert client.patch(f"/v1/recommendations/{uuid.uuid4()}", json={"status": "bogus"}).status_code == 422
+    assert client.patch(f"/v1/recommendations/{uuid.uuid4()}", json={"status": "resolved"}).status_code == 404
+
+
+def test_recommendations_list_works(client):
+    _post_events(client, n=2, status="success")
+    assert client.get("/v1/recommendations").status_code == 200
+
+
+def test_postgres_only_endpoints_say_so_on_sqlite(client):
+    for path in ("/v1/slo", "/v1/audit"):
+        r = client.get(path)
+        assert r.status_code == 501
+        assert "PostgreSQL" in r.json()["detail"]

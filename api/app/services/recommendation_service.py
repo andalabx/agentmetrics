@@ -7,6 +7,7 @@ import logging
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.db_compat import IS_SQLITE, id_param, json_sql_not_eq
 from app.schemas.agent import Recommendation
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
     if not agents_data:
         return agents_data
 
+    org_id = id_param(org_id)
     agent_ids = [a["agent_id"] for a in agents_data]
     placeholders = ", ".join(f":id_{i}" for i in range(len(agent_ids)))
     params: dict = {"org_id": org_id}
@@ -58,7 +60,13 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
         params[f"id_{i}"] = aid
 
     try:
-        _nsm = "AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')"
+        _nsm = "AND " + json_sql_not_eq("run_metadata", "event_name", "session_metrics")
+        if IS_SQLITE:
+            cache_read_json = "CAST(json_extract(run_metadata, '$.cache_read_tokens') AS INTEGER)"
+            cache_write_json = "CAST(json_extract(run_metadata, '$.cache_write_tokens') AS INTEGER)"
+        else:
+            cache_read_json = "(run_metadata->>'cache_read_tokens')::numeric::bigint"
+            cache_write_json = "(run_metadata->>'cache_write_tokens')::numeric::bigint"
 
         # Top model per agent (by run count)
         model_rows = db.execute(text(f"""
@@ -84,8 +92,8 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
         cache_rows = db.execute(text(f"""
             SELECT agent_id,
                    SUM(input_tokens) AS input_tokens,
-                   COALESCE(SUM(COALESCE(cache_read_tokens,  (run_metadata->>'cache_read_tokens')::numeric::bigint)), 0) AS cache_read,
-                   COALESCE(SUM(COALESCE(cache_write_tokens, (run_metadata->>'cache_write_tokens')::numeric::bigint)), 0) AS cache_write
+                   COALESCE(SUM(COALESCE(cache_read_tokens,  {cache_read_json})), 0) AS cache_read,
+                   COALESCE(SUM(COALESCE(cache_write_tokens, {cache_write_json})), 0) AS cache_write
             FROM events
             WHERE org_id = :org_id
               AND agent_id IN ({placeholders})

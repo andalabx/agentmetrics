@@ -12,12 +12,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.db_compat import require_postgres
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/audit", tags=["audit"])
+router = APIRouter(prefix="/audit", tags=["audit"], dependencies=[Depends(require_postgres)])
 
 @router.get("")
 def get_audit_stream(

@@ -67,7 +67,10 @@ _DEFAULT_ALERT_RULES = [
 
 def _provision_default_alert_rules(org_id: str, db) -> None:
     """Insert any missing default alert rules for an org (one per metric)."""
+    from app.db_compat import id_param
+
     try:
+        org_id = id_param(org_id)
         existing_names = {
             row[0] for row in db.execute(
                 text("SELECT name FROM alert_rules WHERE org_id = :org_id"),
@@ -84,7 +87,7 @@ def _provision_default_alert_rules(org_id: str, db) -> None:
                 VALUES
                     (:id, :org_id, NULL, :name, :metric, :operator, :threshold, :window_minutes, true, true)
             """), {
-                "id": str(uuid.uuid4()),
+                "id": id_param(uuid.uuid4()),
                 "org_id": org_id,
                 "name": rule["name"],
                 "metric": rule["metric"],

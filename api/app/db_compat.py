@@ -2,6 +2,10 @@
 Cross-dialect SQL helpers. Use these instead of PostgreSQL-specific functions
 so the codebase works on both PostgreSQL (production) and SQLite (local/dev).
 """
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from fastapi import HTTPException
 from sqlalchemy import String, cast, func
 
 from app.database import IS_SQLITE
@@ -71,3 +75,35 @@ def interval_days_ago(days: int) -> str:
     if IS_SQLITE:
         return f"datetime('now', '-{days} days')"
     return f"now() - interval '{days} days'"
+
+
+def id_param(value) -> str:
+    """UUID as a raw-SQL bind parameter in the form the database stores it.
+
+    SQLite's Uuid type stores dashless hex; PostgreSQL takes the dashed form. Raw SQL that
+    compares against an id column must use the matching form. Raises ValueError if invalid.
+    """
+    parsed = uuid.UUID(str(value))
+    return parsed.hex if IS_SQLITE else str(parsed)
+
+
+def timestamp_cutoff(*, hours: float = 0, minutes: float = 0):
+    """Bind parameter for "newer than N ago" against events.timestamp / alert_events.fired_at.
+
+    SQLite stores these as "YYYY-MM-DD HH:MM:SS" text, so the cutoff must use that exact
+    format to compare correctly; PostgreSQL takes a datetime.
+    """
+    cutoff = datetime.now(UTC) - timedelta(hours=hours, minutes=minutes)
+    return cutoff.strftime("%Y-%m-%d %H:%M:%S") if IS_SQLITE else cutoff
+
+
+def hour_cutoff(hours: float):
+    """Same as timestamp_cutoff but for metrics_hourly.hour, which SQLite stores as ISO text."""
+    cutoff = (datetime.now(UTC) - timedelta(hours=hours)).replace(minute=0, second=0, microsecond=0)
+    return cutoff.isoformat() if IS_SQLITE else cutoff
+
+
+def require_postgres() -> None:
+    """Router dependency for endpoints whose SQL is PostgreSQL-only (FILTER, EXTRACT(EPOCH), ...)."""
+    if IS_SQLITE:
+        raise HTTPException(status_code=501, detail="This endpoint requires PostgreSQL; it is not available on SQLite.")

@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.db_compat import id_param
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 from app.schemas.agent import AlertRule, AlertRuleCreate, AlertRulePatch
@@ -26,7 +27,7 @@ def list_alert_rules(
 
     rows = db.execute(
         text("SELECT * FROM alert_rules WHERE org_id = :org_id ORDER BY created_at ASC"),
-        {"org_id": str(org.id)},
+        {"org_id": id_param(org.id)},
     ).mappings().all()
     return [AlertRule(**dict(r)) for r in rows]
 
@@ -44,7 +45,7 @@ def create_alert_rule(
     if body.operator not in valid_operators:
         raise HTTPException(status_code=422, detail=f"operator must be one of {valid_operators}")
 
-    rule_id = str(uuid.uuid4())
+    rule_id = id_param(uuid.uuid4())
     db.execute(
         text("""
             INSERT INTO alert_rules
@@ -56,7 +57,7 @@ def create_alert_rule(
         """),
         {
             "id": rule_id,
-            "org_id": str(org.id),
+            "org_id": id_param(org.id),
             "agent_id": body.agent_id,
             "name": body.name,
             "metric": body.metric,
@@ -84,7 +85,7 @@ def update_alert_rule(
     db: Session = Depends(get_db),
 ):
     try:
-        uuid.UUID(rule_id)
+        rule_id = id_param(rule_id)
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid rule_id") from None
 
@@ -97,7 +98,7 @@ def update_alert_rule(
     set_clause = ", ".join(f"{k} = :{k}" for k in updates if k in _SAFE_COLS)
     params = {k: v for k, v in updates.items() if k in _SAFE_COLS}
     params["rule_id"] = rule_id
-    params["org_id"] = str(org.id)
+    params["org_id"] = id_param(org.id)
 
     result = db.execute(
         text(f"UPDATE alert_rules SET {set_clause} WHERE id = :rule_id AND org_id = :org_id"),
@@ -120,9 +121,13 @@ def delete_alert_rule(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ):
+    try:
+        rule_id = id_param(rule_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid rule_id") from None
     result = db.execute(
         text("DELETE FROM alert_rules WHERE id = :id AND org_id = :org_id"),
-        {"id": rule_id, "org_id": str(org.id)},
+        {"id": rule_id, "org_id": id_param(org.id)},
     )
     db.commit()
     if result.rowcount == 0:
@@ -156,7 +161,7 @@ def get_alert_history(
             WHERE ae.org_id = :org_id
             ORDER BY ae.fired_at DESC
             LIMIT :limit OFFSET :offset
-        """), {"org_id": str(org.id), "limit": limit, "offset": offset}).mappings().all()
+        """), {"org_id": id_param(org.id), "limit": limit, "offset": offset}).mappings().all()
 
         return [dict(r) for r in rows]
     except Exception:
