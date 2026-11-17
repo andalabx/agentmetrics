@@ -21,6 +21,7 @@ import sys
 import textwrap
 import urllib.request
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 logger = logging.getLogger("agentmetrics")
 
@@ -107,6 +108,56 @@ def _default_db_url() -> str:
     return f"sqlite:///{_data_dir() / 'agentmetrics.db'}"
 
 
+# ── Credentials handling ─────────────────────────────────────────────────────
+
+def mask_db_url(url: str) -> str:
+    """The URL with any password replaced, safe to print or log."""
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url)
+    if parts.password is None:
+        return url
+    host = parts.hostname or ""
+    if parts.port:
+        host = f"{host}:{parts.port}"
+    user = f"{parts.username}:***@" if parts.username else ":***@"
+    return parts._replace(netloc=f"{user}{host}").geturl()
+
+
+def _has_secret(db_url: str) -> bool:
+    from urllib.parse import urlsplit
+
+    return urlsplit(db_url).password is not None
+
+
+def _write_private(path: Path, content: str, *, secret: bool) -> None:
+    """Write a file only the current user can read, with no window where it is more open.
+
+    POSIX: the file is created 0600 from the start. Windows: it is created empty and its ACL
+    restricted before the content goes in. If the ACL cannot be restricted and the content is
+    a secret, nothing is written.
+    """
+    if os.name != "nt":
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        path.chmod(0o600)
+        return
+
+    path.touch()
+    try:
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{os.environ.get('USERNAME', 'Users')}:(F)"],
+            check=True, capture_output=True,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        if secret:
+            path.unlink(missing_ok=True)
+            raise SystemExit(f"agentmetrics: could not restrict permissions on {path}; refusing to store the database password there") from None
+        logger.warning("agentmetrics: could not restrict permissions on %s", path)
+    path.write_text(content, encoding="utf-8")
+
+
 # ── Service definition generators ────────────────────────────────────────────
 
 def _systemd_unit(exe: str, port: int, env_file: Path) -> str:
@@ -123,7 +174,7 @@ def _systemd_unit(exe: str, port: int, env_file: Path) -> str:
         [Service]
         Type=simple
         {user_line}EnvironmentFile={env_file}
-        ExecStart={exe} --port {port}
+        ExecStart="{exe}" --port {port}
         Restart=always
         RestartSec=5
         StandardOutput=journal
@@ -134,13 +185,12 @@ def _systemd_unit(exe: str, port: int, env_file: Path) -> str:
     """).strip()
 
 
-def _launchd_plist(exe: str, port: int, db_url: str) -> str:
-    # SDK-18/19: Pass --database-url as a CLI argument rather than via
-    # EnvironmentVariables in the plist.  launchd plists must be 644
-    # so they cannot safely hold credentials; the caller writes the DB URL
-    # into a 0o600 env file and passes it here as a CLI arg instead.
-    args = [*shlex.split(exe), "--port", str(port), "--database-url", db_url]
-    args_xml = "\n".join(f"        <string>{a}</string>" for a in args)
+def _launchd_plist(exe: str, port: int, env_file: Path) -> str:
+    # launchd plists are world-readable, so the database URL lives in a 0600 env file that a
+    # shell sources just before starting the server; the plist itself holds no credentials.
+    command = f"set -a; . {shlex.quote(str(env_file))}; exec {shlex.quote(exe)} --port {port}"
+    args = ["/bin/sh", "-c", command]
+    args_xml = "\n".join(f"        <string>{xml_escape(a)}</string>" for a in args)
     logs = _log_dir()
     return textwrap.dedent(f"""\
         <?xml version="1.0" encoding="UTF-8"?>
@@ -172,8 +222,7 @@ def _launchd_plist(exe: str, port: int, db_url: str) -> str:
 def _install_linux(exe: str, port: int, db_url: str) -> None:
     # SDK-18/19: Write credentials to a 0o600 env file; reference via EnvironmentFile=
     env_file = _data_dir() / "server.env"
-    env_file.write_text(f"DATABASE_URL={db_url}\n")
-    env_file.chmod(0o600)
+    _write_private(env_file, f"DATABASE_URL={db_url}\n", secret=_has_secret(db_url))
 
     unit_content = _systemd_unit(exe, port, env_file)
     is_root = os.geteuid() == 0
@@ -190,11 +239,13 @@ def _install_linux(exe: str, port: int, db_url: str) -> None:
     print(f"AgentMetrics installed as {tier} systemd service and started.")
     print(f"  Service file : {service_path}")
     print(f"  Logs         : journalctl {' '.join(scope)} -u {_SERVICE_NAME} -f")
-    print(f"  Database     : {db_url}")
+    print(f"  Database     : {mask_db_url(db_url)}")
 
 
 def _install_macos(exe: str, port: int, db_url: str) -> None:
-    plist_content = _launchd_plist(exe, port, db_url)
+    env_file = _data_dir() / "server.env"
+    _write_private(env_file, f"DATABASE_URL={db_url}\n", secret=_has_secret(db_url))
+    plist_content = _launchd_plist(exe, port, env_file)
     plist = _plist_path()
     plist.parent.mkdir(parents=True, exist_ok=True)
     plist.write_text(plist_content)
@@ -205,26 +256,17 @@ def _install_macos(exe: str, port: int, db_url: str) -> None:
     print("AgentMetrics installed as launchd agent and started.")
     print(f"  Plist file : {plist}")
     print(f"  Logs       : {logs}/stdout.log")
-    print(f"  Database   : {db_url}")
+    print(f"  Database   : {mask_db_url(db_url)}")
 
 
 def _install_windows(exe: str, port: int, db_url: str) -> None:
-    import subprocess as _sp
     data = _data_dir()
     bat = data / "run.bat"
-    bat.write_text(
+    _write_private(
+        bat,
         f"@echo off\nset DATABASE_URL={db_url}\n\"{exe}\" --port {port}\n",
-        encoding="utf-8",
+        secret=_has_secret(db_url),
     )
-    # SDK-18/19: Restrict bat file permissions so only the current user can read it
-    try:
-        _sp.run(
-            ["icacls", str(bat), "/inheritance:r",
-             "/grant:r", f"{os.environ.get('USERNAME', 'Users')}:(F)"],
-            check=True, capture_output=True,
-        )
-    except (FileNotFoundError, _sp.CalledProcessError):
-        logger.warning("agentmetrics: could not restrict permissions on %s", bat)
     result = subprocess.run(
         ["schtasks", "/create", "/tn", "AgentMetrics", "/tr", str(bat),
          "/sc", "ONLOGON", "/rl", "HIGHEST", "/f"],
@@ -237,7 +279,7 @@ def _install_windows(exe: str, port: int, db_url: str) -> None:
     subprocess.run(["schtasks", "/run", "/tn", "AgentMetrics"], capture_output=True)
     print("AgentMetrics installed as a Windows Scheduled Task (runs at logon).")
     print(f"  Wrapper script : {bat}")
-    print(f"  Database       : {db_url}")
+    print(f"  Database       : {mask_db_url(db_url)}")
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
