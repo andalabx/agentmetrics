@@ -5,7 +5,6 @@ so the codebase works on both PostgreSQL (production) and SQLite (local/dev).
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy import String, cast, func
 
 from app.database import IS_SQLITE
@@ -102,8 +101,3 @@ def hour_cutoff(hours: float):
     cutoff = (datetime.now(UTC) - timedelta(hours=hours)).replace(minute=0, second=0, microsecond=0)
     return cutoff.isoformat() if IS_SQLITE else cutoff
 
-
-def require_postgres() -> None:
-    """Router dependency for endpoints whose SQL is PostgreSQL-only (FILTER, EXTRACT(EPOCH), ...)."""
-    if IS_SQLITE:
-        raise HTTPException(status_code=501, detail="This endpoint requires PostgreSQL; it is not available on SQLite.")

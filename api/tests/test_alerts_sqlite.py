@@ -103,9 +103,16 @@ def test_recommendations_get_real_ids_and_dismissal_sticks(client):
     assert [r["id"] for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"] == [rec["id"]]
     assert client.get("/v1/fleet/briefing").json()["stats"]["rec_count"] >= 1
 
+    # dismissal sticks, and the item is still returned (with its status) so the Insights
+    # "Dismissed" tab and "Reopen" button have something to show
     dashed = str(uuid.UUID(rec["id"]))
     assert client.patch(f"/v1/recommendations/{dashed}", json={"status": "dismissed"}).status_code == 200
-    assert not [r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"]
+    after = [r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"]
+    assert [(r["id"], r["status"]) for r in after] == [(rec["id"], "dismissed")]
+    assert client.get("/v1/fleet/briefing").json()["stats"]["rec_count"] == 0
+
+    assert client.patch(f"/v1/recommendations/{rec['id']}", json={"status": "open"}).status_code == 200
+    assert [r["status"] for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"] == ["open"]
 
 
 def test_in_progress_stays_visible_and_keeps_its_status(client):
@@ -127,7 +134,7 @@ def test_recommendation_clears_when_condition_goes_away_and_reopens(db, org):
         )
 
     assert [r.status for r in sync_recommendations(org.id, [rec()], db)] == ["open"]
-    assert sync_recommendations(org.id, [], db) == []
+    assert sync_recommendations(org.id, [], db) == []  # cleared ones are not returned
     status = db.execute(text("SELECT status FROM recommendations")).scalar()
     assert status == "cleared"
     reopened = sync_recommendations(org.id, [rec()], db)
@@ -138,10 +145,3 @@ def test_recommendation_clears_when_condition_goes_away_and_reopens(db, org):
 def test_recommendations_list_works(client):
     _post_events(client, n=2, status="success")
     assert client.get("/v1/recommendations").status_code == 200
-
-
-def test_postgres_only_endpoints_say_so_on_sqlite(client):
-    for path in ("/v1/slo", "/v1/audit"):
-        r = client.get(path)
-        assert r.status_code == 501
-        assert "PostgreSQL" in r.json()["detail"]

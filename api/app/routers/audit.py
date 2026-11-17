@@ -12,13 +12,21 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_compat import require_postgres
+from app.db_compat import id_param, json_sql_extract, timestamp_cutoff
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/audit", tags=["audit"], dependencies=[Depends(require_postgres)])
+router = APIRouter(prefix="/audit", tags=["audit"])
+
+
+def _iso(value) -> str | None:
+    """Timestamps are datetimes on PostgreSQL and text on SQLite."""
+    if value is None:
+        return None
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
 
 @router.get("")
 def get_audit_stream(
@@ -39,22 +47,26 @@ def get_audit_stream(
     agent_id    - filter to a specific agent (optional).
     limit       - max number of flagged events to return (1-1000, default 100).
     """
-    org_id = str(org.id)
+    org_id = id_param(org.id)
     try:
         # agent_filter interpolates only the hardcoded string "AND agent_id = :agent_id"
         # or "". The actual agent_id value always travels through a bind parameter.
         agent_filter     = "AND agent_id = :agent_id" if agent_id else ""
-        agent_params: dict = {"org_id": org_id, "wh": window_hours}
+        agent_params: dict = {"org_id": org_id, "cutoff": timestamp_cutoff(hours=window_hours)}
         if agent_id:
             agent_params["agent_id"] = agent_id
 
+        policy = json_sql_extract("run_metadata", "redaction_policy_version")
+        platform = json_sql_extract("run_metadata", "platform")
+        event_name = json_sql_extract("run_metadata", "event_name")
+
         policy_rows = db.execute(text(f"""
             SELECT
-                COALESCE(run_metadata->>'redaction_policy_version', 'unknown') AS policy_version,
-                COUNT(*)                                                        AS cnt
+                COALESCE({policy}, 'unknown') AS policy_version,
+                COUNT(*)                      AS cnt
             FROM events
             WHERE org_id   = :org_id
-              AND timestamp >= now() - (:wh * INTERVAL '1 hour')
+              AND timestamp >= :cutoff
               {agent_filter}
             GROUP BY policy_version
             ORDER BY cnt DESC
@@ -62,11 +74,11 @@ def get_audit_stream(
 
         platform_rows = db.execute(text(f"""
             SELECT
-                COALESCE(run_metadata->>'platform', 'unknown') AS platform,
-                COUNT(*)                                        AS cnt
+                COALESCE({platform}, 'unknown') AS platform,
+                COUNT(*)                        AS cnt
             FROM events
             WHERE org_id   = :org_id
-              AND timestamp >= now() - (:wh * INTERVAL '1 hour')
+              AND timestamp >= :cutoff
               {agent_filter}
             GROUP BY platform
             ORDER BY cnt DESC
@@ -79,24 +91,24 @@ def get_audit_stream(
                 trace_id,
                 agent_id,
                 timestamp,
-                run_metadata->>'redaction_policy_version' AS policy_version,
-                run_metadata->>'platform'                 AS platform,
-                run_metadata->>'event_name'               AS event_name,
+                {policy}     AS policy_version,
+                {platform}   AS platform,
+                {event_name} AS event_name,
                 CASE
-                    WHEN run_metadata->>'redaction_policy_version' LIKE '%-debug'
+                    WHEN {policy} LIKE '%-debug'
                         THEN 'debug_mode'
-                    WHEN run_metadata->>'redaction_policy_version' IS NULL
+                    WHEN {policy} IS NULL
                         THEN 'no_policy_version'
                     ELSE 'unknown_platform'
                 END AS flag_reason
             FROM events
             WHERE org_id   = :org_id
-              AND timestamp >= now() - (:wh * INTERVAL '1 hour')
+              AND timestamp >= :cutoff
               {agent_filter}
               AND (
-                  run_metadata->>'redaction_policy_version' LIKE '%-debug'
-                  OR run_metadata->>'redaction_policy_version' IS NULL
-                  OR run_metadata->>'platform' IS NULL
+                  {policy} LIKE '%-debug'
+                  OR {policy} IS NULL
+                  OR {platform} IS NULL
               )
             ORDER BY timestamp DESC
             LIMIT :limit
@@ -104,13 +116,13 @@ def get_audit_stream(
 
         totals_row = db.execute(text(f"""
             SELECT
-                COUNT(*)                                                                            AS total,
-                COUNT(*) FILTER (WHERE run_metadata->>'redaction_policy_version' LIKE '%-debug')   AS debug_count,
-                COUNT(*) FILTER (WHERE run_metadata->>'redaction_policy_version' IS NULL)           AS no_policy_count,
-                COUNT(DISTINCT agent_id)                                                            AS agent_count
+                COUNT(*)                                                                      AS total,
+                SUM(CASE WHEN {policy} LIKE '%-debug' THEN 1 ELSE 0 END)                      AS debug_count,
+                SUM(CASE WHEN {policy} IS NULL THEN 1 ELSE 0 END)                             AS no_policy_count,
+                COUNT(DISTINCT agent_id)                                                      AS agent_count
             FROM events
             WHERE org_id   = :org_id
-              AND timestamp >= now() - (:wh * INTERVAL '1 hour')
+              AND timestamp >= :cutoff
               {agent_filter}
         """), agent_params).fetchone()
 
@@ -133,7 +145,7 @@ def get_audit_stream(
                 {
                     "trace_id":       row[0],
                     "agent_id":       row[1],
-                    "timestamp":      row[2].isoformat() if row[2] else None,
+                    "timestamp":      _iso(row[2]),
                     "policy_version": row[3],
                     "platform":       row[4],
                     "event_name":     row[5],

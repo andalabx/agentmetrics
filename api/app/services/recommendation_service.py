@@ -270,19 +270,20 @@ def run_basic_rules(agents_data: list) -> list[Recommendation]:
     return deduped[:15]
 
 
-_VISIBLE_STATUSES = ("open", "in_progress")
+_ACTIVE_STATUSES = ("open", "in_progress")
 # Set automatically when the condition behind a recommendation goes away. Not settable by
 # users; a recurrence re-opens it.
 _CLEARED = "cleared"
 
 
 def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> list[Recommendation]:
-    """Persist the live recommendations and return the ones the user should still see.
+    """Persist the live recommendations and return them all, each with its real id and status.
 
     Recommendations are computed from current data on every request. This keeps a row per
-    (agent, type) so a user's status survives refreshes: dismissed/resolved ones stay hidden,
-    ones whose condition has cleared are marked "cleared" (and re-open if it returns). Falls
-    back to the unsynced list if the table cannot be used, so the page never breaks.
+    (agent, type) so a user's status survives refreshes. Callers decide what to show: the
+    Insights tabs list every status, the Overview only the active ones. Ones whose condition
+    has cleared are marked "cleared" (not returned) and re-open if it returns. Falls back to
+    the unsynced list if the table cannot be used, so the page never breaks.
     """
     try:
         oid = id_param(org_id)
@@ -293,7 +294,7 @@ def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> lis
         existing = {(r["agent_id"] or "", r["type"]): dict(r) for r in rows}
 
         current: set[tuple[str, str]] = set()
-        visible: list[Recommendation] = []
+        synced: list[Recommendation] = []
         for rec in recs:
             key = (rec.agent_id or "", rec.type)
             current.add(key)
@@ -310,7 +311,7 @@ def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> lis
                     "saving": rec.estimated_savings_usd,
                 })
                 rec.id, rec.status = new_id, "open"
-                visible.append(rec)
+                synced.append(rec)
                 continue
 
             status = "open" if row["status"] == _CLEARED else row["status"]
@@ -333,17 +334,16 @@ def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> lis
             rec.id, rec.status = str(row["id"]), status
             if row["created_at"] is not None:
                 rec.created_at = row["created_at"]
-            if status in _VISIBLE_STATUSES:
-                visible.append(rec)
+            synced.append(rec)
 
         for key, row in existing.items():
-            if key not in current and row["status"] in _VISIBLE_STATUSES:
+            if key not in current and row["status"] in _ACTIVE_STATUSES:
                 db.execute(text("""
                     UPDATE recommendations SET status = :cleared, updated_at = CURRENT_TIMESTAMP WHERE id = :id
                 """), {"id": row["id"], "cleared": _CLEARED})
 
         db.commit()
-        return visible
+        return synced
     except Exception as exc:
         db.rollback()
         logger.warning("[recommendations] sync failed, returning unsynced list: %s", exc)
