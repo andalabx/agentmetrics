@@ -244,8 +244,7 @@ def test_oversized_gzip_body_is_rejected_before_decompression(client):
     from app.config import settings
 
     payload = gzip.compress(b"0" * (settings.MAX_REQUEST_BYTES * 3))
-    # highly compressible, so the compressed size stays small; pad it past the cap with
-    # trailing garbage-free chunks instead of relying on compression ratio
+    # The payload compresses well, so pad it past the cap to test the compressed size.
     big = payload + b"\0" * (settings.MAX_REQUEST_BYTES + 1)
     r = client.post(
         "/v1/events",

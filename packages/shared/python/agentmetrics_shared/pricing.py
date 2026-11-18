@@ -26,7 +26,7 @@ _T = tuple[float, float, float | None, float | None]
 #   AWS Bedrock: https://aws.amazon.com/bedrock/pricing/
 
 MODEL_PRICING: dict[str, _T] = {
-    # Refreshed 2026-11-17 from platform.claude.com/docs/en/about-claude/pricing and
+    # Prices follow platform.claude.com/docs/en/about-claude/pricing and
     # developers.openai.com/api/docs/pricing (standard tier, short context).
     "claude-fable-5-2": (8.00, 40.00, 0.2, 10.00),
     "claude-fable-5-1": (10.00, 50.00, 0.25, 12.50),

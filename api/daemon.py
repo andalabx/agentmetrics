@@ -117,9 +117,6 @@ def _default_db_url() -> str:
     return f"sqlite:///{_data_dir() / 'agentmetrics.db'}"
 
 
-# ── Credentials handling ─────────────────────────────────────────────────────
-
-
 def mask_db_url(url: str) -> str:
     """The URL with any password replaced, safe to print or log."""
     from urllib.parse import urlsplit

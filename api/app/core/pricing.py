@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 # Only Claude models currently publish cache token prices.
 # Unmapped models fall back to _fuzzy_lookup; unknown models return None.
 MODEL_PRICES: dict[str, dict[str, float]] = {
-    # Anthropic. Source: platform.claude.com/docs/en/about-claude/pricing (2026-11-17).
+    # Anthropic. Source: platform.claude.com/docs/en/about-claude/pricing.
     # cache_write is the 5-minute rate. Haiku 5.5 is tiered by prompt size; the <=100k rate is used.
     "claude-fable-5-2": {"input": 8.00, "output": 40.00, "cache_read": 0.20, "cache_write": 10.00},
     "claude-fable-5-1": {"input": 10.00, "output": 50.00, "cache_read": 0.25, "cache_write": 12.50},
@@ -105,7 +105,7 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
     "o4-mini": {"input": 1.10, "output": 4.40},
     "gpt-5": {"input": 1.25, "output": 10.00},
     "gpt-5.4": {"input": 2.50, "output": 15.00},
-    # OpenAI GPT-5 family. Source: developers.openai.com/api/docs/pricing (2026-11-17), standard tier, short context.
+    # OpenAI GPT-5 family. Source: developers.openai.com/api/docs/pricing, standard tier, short context.
     "gpt-5.6-sol": {"input": 4.00, "output": 20.00},
     "gpt-5.6-terra": {"input": 2.00, "output": 12.00},
     "gpt-5.6-luna": {"input": 0.20, "output": 1.20},

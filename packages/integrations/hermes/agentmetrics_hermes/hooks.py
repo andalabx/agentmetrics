@@ -699,7 +699,7 @@ class AgentMetricsHooks:
         if session:
             session.resets += 1
 
-    # ── Adapters for the hooks Hermes actually defines ───────────────────────
+    # Adapters for the hooks Hermes actually defines.
     # The handlers above use AgentMetrics's own kwarg names. Hermes fires differently named
     # hooks with different kwargs, so these translate and delegate. Registered under the
     # Hermes hook names in _HOOK_NAMES.

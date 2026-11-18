@@ -25,7 +25,7 @@ def test_small_call():
 
 
 def test_short_key_does_not_match_inside_unrelated_id():
-    # "o1" used to match any id containing it
+    # a short key must not match inside an unrelated id
     assert (
         calculate_cost("ollama-custom-o1x", input_tokens=1_000_000, output_tokens=1_000_000) == 0.0
     )
