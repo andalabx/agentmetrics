@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { getAlertRules, createAlertRule, updateAlertRule, deleteAlertRule, getAlertHistory } from "../api/alerts";
-import { getMe, updateSettings } from "../api/auth";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
+import Channels from "../components/Channels";
 import { PageHeader, Card, Button, Dot, Empty, Skeleton, th } from "../components/ui";
 
 const METRIC_CONFIG = {
@@ -21,7 +21,7 @@ const OPERATORS = [
   { value: "lte", label: "at most (≤)" },
 ];
 const OP_SYMBOL = { gt: ">", gte: "≥", lt: "<", lte: "≤" };
-const EMPTY_FORM = { name: "", metric: "error_rate", operator: "gt", threshold: "", window_minutes: 60, notify_email: true };
+const EMPTY_FORM = { name: "", metric: "error_rate", operator: "gt", threshold: "", window_minutes: 60, notify_email: false };
 
 const input = "h-9 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 text-[13px] text-t1 placeholder:text-t3 focus:border-accent focus:outline-none";
 
@@ -101,55 +101,6 @@ function RuleRow({ rule, onToggle, onDelete, onThresholdSave }) {
         </div>
       </td>
     </tr>
-  );
-}
-
-function SlackRow() {
-  const [webhook, setWebhook] = useState("");
-  const [saved, setSaved] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    getMe()
-      .then((res) => {
-        const url = res?.data?.slack_webhook ?? "";
-        setWebhook(url);
-        setSaved(url || null);
-      })
-      .catch(() => {})
-      .finally(() => setLoaded(true));
-  }, []);
-
-  const save = async (value) => {
-    setSaving(true);
-    try {
-      await updateSettings({ slack_webhook: value });
-      setSaved(value || null);
-      setWebhook(value);
-    } catch {
-      // The field keeps the typed value so the user can retry.
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!loaded) return null;
-
-  return (
-    <Card title="Slack">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          type="url"
-          value={webhook}
-          onChange={(e) => setWebhook(e.target.value)}
-          placeholder="https://hooks.slack.com/services/…"
-          className={`${input} font-mono text-xs`}
-        />
-        <Button variant="primary" onClick={() => save(webhook)} disabled={saving || !webhook}>{saved ? "Update" : "Save"}</Button>
-        {saved && <Button onClick={() => save("")}>Remove</Button>}
-      </div>
-    </Card>
   );
 }
 
@@ -247,10 +198,6 @@ export default function AlertsPage() {
                 Window (min)
                 <input type="number" min="5" required value={form.window_minutes} onChange={(e) => field("window_minutes", e.target.value)} className={`${input} mt-1`} />
               </label>
-              <label className="flex items-center gap-2 text-[13px] text-t2 sm:col-span-2 lg:col-span-4">
-                <input type="checkbox" checked={form.notify_email} onChange={(e) => field("notify_email", e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
-                Email me
-              </label>
               {formError && <p className="text-[13px] text-danger sm:col-span-2 lg:col-span-4">{formError}</p>}
               <div className="sm:col-span-2 lg:col-span-4">
                 <Button variant="primary" type="submit" disabled={saving}>{saving ? "Creating…" : "Create rule"}</Button>
@@ -291,6 +238,8 @@ export default function AlertsPage() {
           )}
         </Card>
 
+        <Channels />
+
         {!loading && history.length > 0 && (
           <Card title="History" pad={false}>
             <div className="mt-2 overflow-x-auto">
@@ -320,7 +269,6 @@ export default function AlertsPage() {
           </Card>
         )}
 
-        <SlackRow />
       </div>
     </AppLayout>
   );

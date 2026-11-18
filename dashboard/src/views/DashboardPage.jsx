@@ -327,7 +327,7 @@ export default function DashboardPage() {
               <Stat
                 label="Runs"
                 value={totalRuns.toLocaleString()}
-                delta={weekCmp?.delta?.runs_pct != null ? `${weekCmp.delta.runs_pct >= 0 ? "+" : "−"}${Math.abs(weekCmp.delta.runs_pct).toFixed(0)}% this week` : null}
+                delta={weekCmp?.runs?.pct_change != null ? `${weekCmp.runs.pct_change >= 0 ? "+" : "−"}${Math.abs(weekCmp.runs.pct_change).toFixed(0)}% vs last week` : null}
               />
               <Stat
                 label="Success rate"
