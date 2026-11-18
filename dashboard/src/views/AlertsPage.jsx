@@ -1,18 +1,12 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { parseTime } from "../lib/helpers";
+import { METRIC_CONFIG, OP_SYMBOL, fmtValue } from "../lib/alerts";
 import { getAlertRules, createAlertRule, updateAlertRule, deleteAlertRule, getAlertHistory } from "../api/alerts";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import Channels from "../components/Channels";
 import { PageHeader, Card, Button, Dot, Empty, Skeleton, th } from "../components/ui";
-
-const METRIC_CONFIG = {
-  error_rate: { label: "Error rate", fmt: (v) => `${(v * 100).toFixed(0)}%`, hint: "0–1, e.g. 0.1 = 10% of runs failing" },
-  cost_usd: { label: "Cost per hour", fmt: (v) => `$${Number(v).toFixed(2)}`, hint: "USD within the window" },
-  duration_ms: { label: "Latency p95", fmt: (v) => `${Number(v).toLocaleString()} ms`, hint: "milliseconds" },
-  run_count: { label: "Run count", fmt: (v) => Number(v).toLocaleString(), hint: "runs within the window" },
-  loop_count: { label: "Loops / retries", fmt: (v) => Number(v).toLocaleString(), hint: "iterations within the window" },
-};
 
 const METRICS = Object.entries(METRIC_CONFIG).map(([value, c]) => ({ value, label: c.label, hint: c.hint }));
 const OPERATORS = [
@@ -21,12 +15,9 @@ const OPERATORS = [
   { value: "lt", label: "less than (<)" },
   { value: "lte", label: "at most (≤)" },
 ];
-const OP_SYMBOL = { gt: ">", gte: "≥", lt: "<", lte: "≤" };
 const EMPTY_FORM = { name: "", metric: "error_rate", operator: "gt", threshold: "", window_minutes: 60, notify_email: false };
 
 const input = "h-9 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 text-[13px] text-t1 placeholder:text-t3 focus:border-accent focus:outline-none";
-
-const fmtValue = (metric, value) => (value == null ? "—" : METRIC_CONFIG[metric]?.fmt(value) ?? Number(value).toLocaleString());
 
 function ago(dateStr) {
   const secs = Math.floor((Date.now() - parseTime(dateStr)) / 1000);
@@ -106,6 +97,7 @@ function RuleRow({ rule, onToggle, onDelete, onThresholdSave }) {
 }
 
 export default function AlertsPage() {
+  const navigate = useNavigate();
   const [rules, setRules] = useState([]);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -255,7 +247,11 @@ export default function AlertsPage() {
                 </thead>
                 <tbody>
                   {history.map((e) => (
-                    <tr key={e.id} className="border-b border-[var(--border-muted)] last:border-0">
+                    <tr
+                      key={e.id}
+                      onClick={() => navigate(`/alerts/${e.id}`)}
+                      className="cursor-pointer border-b border-[var(--border-muted)] last:border-0 hover:bg-[var(--surface-2)]"
+                    >
                       <td className="px-4 py-2.5 text-[13px] text-t1">
                         <span className="inline-flex items-center gap-2"><Dot tone="bad" />{e.rule_name || "Unnamed rule"}</span>
                       </td>

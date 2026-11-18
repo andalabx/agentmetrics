@@ -1,5 +1,7 @@
-"""Runs, steps and notes: only runs are counted, and a run shows the steps that made it up."""
+# Runs, steps and notes: only runs are counted, and a run shows the steps that made it up.
 
+import csv
+import io
 import json
 import sqlite3
 
@@ -24,8 +26,8 @@ def _ev(client, trace, name=None, **kw):
     assert r.status_code == 201, r.text
 
 
+# The sequence the Hermes plugin sends for one run, tokens repeated like the real data.
 def _hermes_run(client, trace, tokens=(1_000_000, 100_000), **kw):
-    """The sequence the Hermes plugin sends for one run, tokens repeated like the real data."""
     model = "claude-sonnet-4-5"
     _ev(client, trace, "session_start", **kw)
     _ev(client, trace, "llm_input", model=model, **kw)
@@ -116,7 +118,7 @@ def test_notes_alone_do_not_create_an_agent_or_a_run(client):
 def test_fleet_run_list_has_step_counts_and_filters(client):
     _hermes_run(client, "a")
     _hermes_run(client, "b", status="failed")
-    _ev(client, "c", agent_id="solo")  # an SDK run: no event name at all
+    _ev(client, "c", agent_id="solo")
     body = client.get("/v1/runs").json()
     assert body["total"] == 3 and len(body["runs"]) == 3
     by_trace = {r["trace_id"]: r for r in body["runs"]}
@@ -126,6 +128,10 @@ def test_fleet_run_list_has_step_counts_and_filters(client):
     assert client.get("/v1/runs?status=failed").json()["total"] == 1
     assert client.get("/v1/runs?limit=1&offset=2").json()["runs"][0]["trace_id"] in {"a", "b", "c"}
     assert client.get("/v1/runs?limit=0").status_code == 422
+    # An alert's evidence is the runs inside its window.
+    assert client.get("/v1/runs?since=2000-01-01T00:00:00Z").json()["total"] == 3
+    assert client.get("/v1/runs?since=2999-01-01T00:00:00Z").json()["total"] == 0
+    assert client.get("/v1/runs?until=2000-01-01T00:00:00Z").json()["total"] == 0
 
 
 def test_run_detail_lists_its_steps_in_order(client):
@@ -139,7 +145,7 @@ def test_run_detail_lists_its_steps_in_order(client):
         "session_metrics",
     ]
     assert [s["kind"] for s in run["steps"]] == ["note", "span", "span", "note"]
-    assert run["steps"][2]["input_tokens"] == 1_000_000  # the llm_output step
+    assert run["steps"][2]["input_tokens"] == 1_000_000
     assert client.get("/v1/runs/d1?agent_id=nobody").status_code == 404
 
 
@@ -175,3 +181,25 @@ def test_backfill_classifies_old_rows_the_same_way_as_ingest():
     expr = sql_case_for_backfill("json_extract(run_metadata, '$.event_name')")
     got = [r[0] for r in db.execute(f"SELECT {expr} FROM events")]
     assert got == [classify(n) for n in names]
+
+
+def test_export_gives_runs_with_their_steps(client):
+    _hermes_run(client, "a")
+    _hermes_run(client, "b", status="failed")
+    res = client.get("/v1/runs/export?format=jsonl")
+    assert res.status_code == 200 and "attachment" in res.headers["content-disposition"]
+    lines = [json.loads(line) for line in res.text.splitlines()]
+    by_trace = {r["trace_id"]: r for r in lines}
+    steps = by_trace["a"]["steps"]
+    assert sum(s["kind"] == "span" for s in steps) == 2
+    assert all(s["kind"] != "run" for s in steps)
+    only_failed = client.get("/v1/runs/export?format=jsonl&status=failed").text.splitlines()
+    assert [json.loads(line)["trace_id"] for line in only_failed] == ["b"]
+
+
+def test_export_csv_has_one_row_per_run_and_neutralises_formulas(client):
+    _ev(client, "c", agent_id="solo", status="failed", error="=HYPERLINK(1)")
+    rows = list(csv.DictReader(io.StringIO(client.get("/v1/runs/export?format=csv").text)))
+    assert [r["trace_id"] for r in rows] == ["c"]
+    assert rows[0]["error_message"] == "'=HYPERLINK(1)"
+    assert client.get("/v1/runs/export?format=xml").status_code == 422

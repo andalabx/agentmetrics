@@ -1,60 +1,56 @@
-"""
-Rule-based recommendation engine.
-Rules use actual usage data (model, token ratios, cache hit rate) for honest savings estimates.
-"""
+# Rule-based recommendation engine.
+# Rules use actual usage data (model, token ratios, cache hit rate) for honest savings estimates.
 
 import logging
+import re
 import uuid
 from typing import Any
+from urllib.parse import quote, urlencode
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.pricing import calculate_cost, get_price, price_status
 from app.database import IS_SQLITE
 from app.db_compat import id_param
-from app.schemas.agent import Recommendation
+from app.schemas.agent import Recommendation, RecommendationAction
 
 logger = logging.getLogger(__name__)
 
-# Cheaper alternatives for common expensive models
-# Format: { expensive_model_substring: (suggested_model, typical_cost_reduction_pct) }
-_CHEAPER_ALTERNATIVES = {
-    "gpt-4o": ("gpt-4o-mini", 0.97),  # 97% cheaper
-    "gpt-4-turbo": ("gpt-4o-mini", 0.92),
-    "gpt-4": ("gpt-4o-mini", 0.90),
-    "claude-opus": ("claude-sonnet", 0.80),
-    "claude-3-opus": ("claude-3-5-sonnet", 0.80),
-    "claude-sonnet": ("claude-haiku", 0.75),
-    "claude-3-sonnet": ("claude-3-haiku", 0.75),
-    "gemini-1.5-pro": ("gemini-1.5-flash", 0.87),
-    "gemini-pro": ("gemini-flash", 0.80),
-    "o1": ("gpt-4o", 0.80),
-    "o3": ("o1-mini", 0.85),
-}
+# A cheaper model in the same family for the models people most often over-use. Each target is
+# in the price table, so a saving is always computed from real prices, never assumed. Order
+# matters: the first matching pattern wins.
+_CHEAPER_ALTERNATIVES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(p), alt)
+    for p, alt in [
+        (r"claude.*opus", "claude-sonnet-4-5"),
+        (r"claude.*sonnet-5", "claude-haiku-5-5"),
+        (r"claude.*sonnet", "claude-haiku-4-5"),
+        (r"gpt-4o(?!-mini)", "gpt-4o-mini"),
+        (r"gpt-4-turbo|gpt-4$", "gpt-4o-mini"),
+        (r"gemini-1\.5-pro", "gemini-1.5-flash"),
+    ]
+]
 
 
+# The cheaper model to try instead of `model`, or None. The float is kept for callers.
 def _find_cheaper_alternative(model: str) -> tuple[str, float] | None:
-    """Return (cheaper_model_name, reduction_fraction) or None."""
-    if not model:
-        return None
-    model_lower = model.lower()
-    for key, (alt, reduction) in _CHEAPER_ALTERNATIVES.items():
-        if key in model_lower:
-            return alt, reduction
+    name = (model or "").lower()
+    for pattern, alt in _CHEAPER_ALTERNATIVES:
+        if pattern.search(name):
+            return alt, 0.0
     return None
 
 
+# Adds per-agent enrichment fields to agents_data dicts:
+# - top_model: the model used in the most runs
+# - cache_read_tokens: total cache read tokens
+# - total_input_tokens: total input tokens
+# - already_caching: bool - cache_read_tokens > 0
+# - cache_savings_possible: estimated monthly savings from caching if not already caching
 def enrich_agents_data(
     org_id: uuid.UUID | str, agents_data: list[dict[str, Any]], db: Session
 ) -> list[dict[str, Any]]:
-    """
-    Adds per-agent enrichment fields to agents_data dicts:
-    - top_model: the model used in the most runs
-    - cache_read_tokens: total cache read tokens
-    - total_input_tokens: total input tokens
-    - already_caching: bool - cache_read_tokens > 0
-    - cache_savings_possible: estimated monthly savings from caching if not already caching
-    """
     if not agents_data:
         return agents_data
 
@@ -74,12 +70,13 @@ def enrich_agents_data(
             cache_read_json = "(run_metadata->>'cache_read_tokens')::numeric::bigint"
             cache_write_json = "(run_metadata->>'cache_write_tokens')::numeric::bigint"
 
-        # Top model per agent (by run count)
         model_rows = db.execute(
             text(f"""
             SELECT agent_id, model,
                    COUNT(*) AS cnt,
-                   SUM(cost_usd) AS model_cost
+                   SUM(cost_usd) AS model_cost,
+                   COALESCE(SUM(input_tokens), 0) AS in_tok,
+                   COALESCE(SUM(output_tokens), 0) AS out_tok
             FROM events
             WHERE org_id = :org_id
               AND agent_id IN ({placeholders})
@@ -95,9 +92,13 @@ def enrich_agents_data(
         for row in model_rows:
             aid = row[0]
             if aid not in top_models:
-                top_models[aid] = {"model": row[1], "model_cost": float(row[3] or 0)}
+                top_models[aid] = {
+                    "model": row[1],
+                    "model_cost": float(row[3] or 0),
+                    "input_tokens": int(row[4] or 0),
+                    "output_tokens": int(row[5] or 0),
+                }
 
-        # Cache token data per agent (use promoted columns with JSONB fallback)
         cache_rows = db.execute(
             text(f"""
             SELECT agent_id,
@@ -122,6 +123,25 @@ def enrich_agents_data(
             for row in cache_rows
         }
 
+        error_rows = db.execute(
+            text(f"""
+            SELECT agent_id, SUBSTR(error_message, 1, 120) AS msg, COUNT(*) AS cnt
+            FROM events
+            WHERE org_id = :org_id
+              AND agent_id IN ({placeholders})
+              AND status = 'failed'
+              AND error_message IS NOT NULL AND error_message != ''
+              {_nsm}
+            GROUP BY agent_id, SUBSTR(error_message, 1, 120)
+            ORDER BY agent_id, cnt DESC
+        """),
+            params,
+        ).fetchall()
+        errors: dict[str, list[tuple[str, int]]] = {}
+        for row in error_rows:
+            if len(errors.setdefault(row[0], [])) < 3:
+                errors[row[0]].append((row[1], int(row[2])))
+
         for agent in agents_data:
             aid = agent["agent_id"]
             model_info = top_models.get(aid, {})
@@ -129,6 +149,9 @@ def enrich_agents_data(
 
             agent["top_model"] = model_info.get("model")
             agent["top_model_cost"] = model_info.get("model_cost", 0.0)
+            agent["top_model_input_tokens"] = model_info.get("input_tokens", 0)
+            agent["top_model_output_tokens"] = model_info.get("output_tokens", 0)
+            agent["top_errors"] = errors.get(aid, [])
             agent["cache_read_tokens"] = cache_info.get("cache_read", 0)
             agent["cache_write_tokens"] = cache_info.get("cache_write", 0)
             agent["total_input_tokens"] = cache_info.get("input_tokens", 0)
@@ -140,11 +163,21 @@ def enrich_agents_data(
     return agents_data
 
 
+def _money(value: float) -> str:
+    return f"${value:,.2f}" if value >= 0.01 else f"${value:.4f}"
+
+
+def _agent_link(agent_id: str, **query: str) -> str:
+    return f"/traces?{urlencode({'agent': agent_id, **query}, quote_via=quote)}"
+
+
+# Advice drawn only from what an agent's runs show: its failures, models and cache use.
+#
+# Every recommendation carries the evidence it rests on and a button to the page where the
+# problem can be seen. Savings are computed from the agent's real token counts at the real
+# list prices, or left at zero when they cannot be known. Each one clears itself once the
+# data stops showing the problem.
 def run_basic_rules(agents_data: list[Any]) -> list[Recommendation]:
-    """
-    Deterministic rules based on actual per-agent metrics.
-    Savings estimates are derived from real usage data, not magic percentages.
-    """
     recommendations = []
 
     for agent in agents_data:
@@ -154,147 +187,147 @@ def run_basic_rules(agents_data: list[Any]) -> list[Recommendation]:
         total_cost = agent.get("total_cost", 0.0)
         avg_cost = agent.get("avg_cost", 0.0)
         success_rate = agent.get("success_rate", 100.0)
-
-        # Enriched fields (may be absent if enrich failed)
         top_model = agent.get("top_model")
-        already_caching = agent.get("already_caching", False)
-        agent.get("cache_read_tokens", 0)
         total_input_tokens = agent.get("total_input_tokens", 0)
 
         if total_calls == 0:
             continue
 
         failure_rate = failed / total_calls
+        wasted = round(failed * avg_cost, 4)
+        errors = [f"{n}\u00d7 {msg}" for msg, n in agent.get("top_errors", [])]
+        wasted_line = [f"{_money(wasted)} spent on failed runs"] if wasted > 0.0001 else []
+        see_failures = RecommendationAction(
+            label="See the failed runs", to=_agent_link(agent_id, status="failed")
+        )
 
-        if failed > 0:
-            # Savings = actual cost of failed runs (they're wasted spend)
-            wasted = round(failed * avg_cost, 6)
-            severity = (
-                "high" if failure_rate > 0.20 else ("medium" if failure_rate > 0.05 else "low")
+        if total_calls >= 5 and success_rate < 80 and failed > 0:
+            recommendations.append(
+                Recommendation(
+                    type="reliability",
+                    priority="high",
+                    title=f"'{agent_id}' fails {failure_rate:.0%} of its runs",
+                    description=(
+                        "Fix the most common error first: it is the quickest way to bring the "
+                        "success rate back above 95%."
+                    ),
+                    evidence=[f"{failed} of {total_calls} runs failed", *errors, *wasted_line],
+                    action=see_failures,
+                    estimated_savings_usd=wasted,
+                    agent_id=agent_id,
+                )
             )
+        elif failed >= 3:
             recommendations.append(
                 Recommendation(
                     type="error_fix",
-                    priority=severity,
-                    title=f"Failed runs on '{agent_id}'",
-                    description=(
-                        f"{failed} of {total_calls} runs failed ({failure_rate:.0%} failure rate). "
-                        + (
-                            f"Failed runs still consume tokens - ${wasted:.4f} in wasted spend at current volume. "
-                            f"Review the Top Errors section in the agent detail page."
-                            if wasted > 0.0001
-                            else "Investigate error logs in the agent detail page to find the root cause."
-                        )
-                    ),
+                    priority="medium" if failure_rate > 0.05 else "low",
+                    title=f"'{agent_id}' has {failed} failed runs",
+                    description="Open a failed run to see which step broke and why.",
+                    evidence=[
+                        f"{failed} of {total_calls} runs failed ({failure_rate:.0%})",
+                        *errors,
+                        *wasted_line,
+                    ],
+                    action=see_failures,
                     estimated_savings_usd=wasted,
                     agent_id=agent_id,
                 )
             )
 
-        # Only fire if we know the model and there's a concrete cheaper alternative
-        if avg_cost > 0.05 and top_model:
-            alt = _find_cheaper_alternative(top_model)
-            if alt:
-                alt_name, reduction = alt
-                # Savings based on actual cost, not a guess
-                potential_saving = round(total_cost * reduction, 4)
+        alt = _find_cheaper_alternative(top_model or "")
+        if alt and avg_cost > 0.05 and top_model:
+            alt_name, _ = alt
+            in_tok = agent.get("top_model_input_tokens", 0)
+            out_tok = agent.get("top_model_output_tokens", 0)
+            # What the same tokens would have cost on the alternative, at published prices.
+            current = agent.get("top_model_cost", 0.0)
+            cheaper = calculate_cost(alt_name, in_tok, out_tok) if get_price(alt_name) else None
+            if cheaper is not None and current > cheaper:
                 recommendations.append(
                     Recommendation(
                         type="model_switch",
-                        priority="medium" if avg_cost > 0.05 else "low",
-                        title=f"Switch '{agent_id}' from {top_model} to {alt_name}",
+                        priority="medium",
+                        title=f"Try {alt_name} for '{agent_id}'",
                         description=(
-                            f"This agent uses {top_model} at ${avg_cost:.4f}/run. "
-                            f"{alt_name} handles most tasks with similar quality at {int(reduction * 100)}% lower cost. "
-                            f"Based on {total_calls} runs, switching could save ~${potential_saving:.4f} at current volume."
+                            f"The same tokens would have cost {_money(cheaper)} on {alt_name}. Run a "
+                            "few real tasks on it first: a cheaper model only saves money if the "
+                            "answers hold up."
                         ),
-                        estimated_savings_usd=potential_saving,
+                        evidence=[
+                            f"{_money(current)} spent on {top_model} ({_money(avg_cost)} per run)",
+                            f"{in_tok:,} input and {out_tok:,} output tokens over {total_calls} runs",
+                        ],
+                        action=RecommendationAction(
+                            label="Review its runs", to=_agent_link(agent_id)
+                        ),
+                        estimated_savings_usd=round(current - cheaper, 4),
                         agent_id=agent_id,
                     )
                 )
 
-        # Only suggest if NOT already caching; skip if caching is active
-        if total_calls >= 10 and avg_cost > 0 and not already_caching:
-            # Estimate: if system prompt is ~20% of input tokens, caching it
-            # saves ~90% of that portion (cache read is ~10x cheaper than input)
-            if total_input_tokens > 0:
-                # Rough: assume 15% of input is repetitive system prompt
-                cacheable_fraction = 0.15
-                total_input_tokens * cacheable_fraction * 0.90
-                # Estimate cost saved: proportional to input token fraction
-                input_cost_fraction = 0.5  # rough: input tokens ~50% of cost
-                cache_saving = round(
-                    total_cost * input_cost_fraction * cacheable_fraction * 0.90, 6
-                )
-            else:
-                cache_saving = round(total_cost * 0.08, 6)  # conservative 8% if no token data
-
+        # Only Claude needs caching switched on (OpenAI caches long prompts by itself), and there
+        # has to be enough input for it to matter.
+        if (
+            top_model
+            and "claude" in top_model.lower()
+            and total_input_tokens >= 50_000
+            and not agent.get("already_caching", False)
+        ):
             recommendations.append(
                 Recommendation(
                     type="caching",
                     priority="low",
-                    title=f"Enable prompt caching for '{agent_id}'",
+                    title=f"'{agent_id}' never reads from the prompt cache",
                     description=(
-                        f"'{agent_id}' has run {total_calls} times with no prompt cache hits detected. "
-                        f"If your system prompt or instructions are repeated across runs, enabling caching "
-                        f"(supported on Claude and GPT-4o) could reduce input token costs by ~8-15%, "
-                        f"saving ~${cache_saving:.4f} at current volume."
+                        "If the system prompt or tool list repeats between runs, mark it with "
+                        "cache_control so repeats are billed at the cache-read rate. This is "
+                        "listed until cache reads show up in its runs."
                     ),
-                    estimated_savings_usd=cache_saving,
-                    agent_id=agent_id,
-                )
-            )
-
-        if total_calls >= 3 and total_cost == 0.0:
-            recommendations.append(
-                Recommendation(
-                    type="instrumentation",
-                    priority="medium",
-                    title=f"Cost tracking not active for '{agent_id}'",
-                    description=(
-                        f"'{agent_id}' has {total_calls} recorded runs but $0 tracked cost. "
-                        f"This usually means the model name isn't being sent or isn't in the "
-                        f"pricing table. Ensure the `model` field is set in your agent's SDK config."
+                    evidence=[
+                        f"{total_input_tokens:,} input tokens across {total_calls} runs",
+                        "0 cache-read tokens",
+                    ],
+                    action=RecommendationAction(
+                        label="How prompt caching works",
+                        to="https://docs.claude.com/en/docs/build-with-claude/prompt-caching",
                     ),
                     estimated_savings_usd=0.0,
                     agent_id=agent_id,
                 )
             )
 
-        if total_calls >= 5 and success_rate < 80 and failed > 0:
-            # Don't double-fire with rule 1 if already there; this is a higher-level rec
-            wasted = round(failed * avg_cost, 4)
+        # A model that is genuinely free (priced at zero) is not a problem; a missing or unknown
+        # model is, because spend cannot be worked out.
+        if total_calls >= 3 and total_cost == 0.0 and price_status(top_model) != "free":
+            why = (
+                f"'{top_model}' is not in the price table"
+                if top_model
+                else "no model name was sent with these runs"
+            )
             recommendations.append(
                 Recommendation(
-                    type="reliability",
-                    priority="high",
-                    title=f"Reliability issue on '{agent_id}'",
+                    type="instrumentation",
+                    priority="medium",
+                    title=f"No cost is being recorded for '{agent_id}'",
                     description=(
-                        f"Success rate is {success_rate:.1f}% over {total_calls} runs - "
-                        f"below the 80% healthy threshold. "
-                        f"Check the Top Errors section in the agent detail page for recurring patterns."
+                        "Spend is worked out from the model name and token counts on each run. "
+                        "Send both so this agent's cost shows up."
                     ),
-                    estimated_savings_usd=wasted,
+                    evidence=[f"{total_calls} runs, $0 tracked", why],
+                    action=RecommendationAction(label="Setup instructions", to="/connect"),
+                    estimated_savings_usd=0.0,
                     agent_id=agent_id,
                 )
             )
 
-    # Deduplicate same type per agent, sort by priority then savings
-    seen: set[str] = set()
-    deduped = []
-    for rec in recommendations:
-        key = f"{rec.agent_id}:{rec.type}"
-        if key not in seen:
-            seen.add(key)
-            deduped.append(rec)
-
-    deduped.sort(
+    recommendations.sort(
         key=lambda r: (
-            {"high": 0, "medium": 1, "low": 2}.get(getattr(r, "priority", "low"), 3),
-            -(getattr(r, "estimated_savings_usd", 0) or 0),
+            {"high": 0, "medium": 1, "low": 2}.get(r.priority, 3),
+            -(r.estimated_savings_usd or 0),
         )
     )
-    return deduped[:15]
+    return recommendations[:15]
 
 
 _ACTIVE_STATUSES = ("open", "in_progress")
@@ -303,17 +336,16 @@ _ACTIVE_STATUSES = ("open", "in_progress")
 _CLEARED = "cleared"
 
 
+# Persist the live recommendations and return them all, each with its real id and status.
+#
+# Recommendations are computed from current data on every request. This keeps a row per
+# (agent, type) so a user's status survives refreshes. Callers decide what to show: the
+# Insights tabs list every status, the Overview only the active ones. Ones whose condition
+# has cleared are marked "cleared" (not returned) and re-open if it returns. Falls back to
+# the unsynced list if the table cannot be used, so the page never breaks.
 def sync_recommendations(
     org_id: uuid.UUID | str, recs: list[Recommendation], db: Session
 ) -> list[Recommendation]:
-    """Persist the live recommendations and return them all, each with its real id and status.
-
-    Recommendations are computed from current data on every request. This keeps a row per
-    (agent, type) so a user's status survives refreshes. Callers decide what to show: the
-    Insights tabs list every status, the Overview only the active ones. Ones whose condition
-    has cleared are marked "cleared" (not returned) and re-open if it returns. Falls back to
-    the unsynced list if the table cannot be used, so the page never breaks.
-    """
     try:
         oid = id_param(org_id)
         rows = (

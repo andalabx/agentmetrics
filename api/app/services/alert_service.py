@@ -1,8 +1,6 @@
-"""
-Alert rule evaluation service.
-Reads enabled alert_rules, checks metrics_hourly data,
-fires alert_events when thresholds are crossed.
-"""
+# Alert rule evaluation service.
+# Reads enabled alert_rules, checks metrics_hourly data,
+# fires alert_events when thresholds are crossed.
 
 import logging
 import time
@@ -24,12 +22,12 @@ logger = logging.getLogger(__name__)
 # Replace with a Redis-backed counter for multi-replica setups.
 _last_realtime_eval: dict[str, float] = {}
 _debounce_lock = Lock()
-_DEBOUNCE_SECONDS = 60  # 1 minute
+_DEBOUNCE_SECONDS = 60
 
 # Map frontend metric names → metrics_hourly column names (migration 007)
 _METRIC_COLUMN = {
     "error_rate": "error_rate",  # 0.0-1.0 fraction
-    "cost_usd": "total_cost_usd",  # total cost in window
+    "cost_usd": "total_cost_usd",
     "duration_ms": "p95_duration_ms",  # p95 latency as proxy for "duration"
     "loop_count": "loop_count",
     "run_count": "run_count",
@@ -37,7 +35,6 @@ _METRIC_COLUMN = {
     "p95_latency": "p95_duration_ms",
     "p99_latency": "p99_duration_ms",
     "total_cost": "total_cost_usd",
-    # phase 3 pipeline counters
     "duplicate_count": "duplicate_count",
     "wal_recovered_count": "wal_recovered_count",
     "access_denied_count": "access_denied_count",
@@ -64,11 +61,9 @@ def _check_threshold(op: str, actual: float, threshold: float) -> bool:
     return False
 
 
+# Evaluate all enabled alert rules against recent metrics_hourly data.
+# Falls back to querying raw events directly when metrics_hourly has no data.
 def evaluate_alerts(db: Session) -> None:
-    """
-    Evaluate all enabled alert rules against recent metrics_hourly data.
-    Falls back to querying raw events directly when metrics_hourly has no data.
-    """
     try:
         rules = _load_rules(db)
         if not rules:
@@ -110,14 +105,13 @@ def _load_rules(db: Session) -> list[dict[str, Any]]:
         raise
 
 
+# Record that a rule fired and tell the org's channels.
+#
+# The firing is committed before any network call. An open write transaction would otherwise
+# block event ingestion on SQLite for as long as a slow webhook takes to answer.
 def _fire_alert(
     db: Session, rule: dict[str, Any], actual_value: float, threshold: float, source: str
 ) -> None:
-    """Record that a rule fired and tell the org's channels.
-
-    The firing is committed before any network call. An open write transaction would otherwise
-    block event ingestion on SQLite for as long as a slow webhook takes to answer.
-    """
     event_id = id_param(uuid.uuid4())
     db.execute(
         text("""
@@ -143,10 +137,46 @@ def _fire_alert(
         actual_value,
     )
 
-    # Only mark notified if a channel actually accepted it
     if _send_alert_notification(db, rule, actual_value, threshold):
         db.execute(text("UPDATE alert_events SET notified = true WHERE id = :id"), {"id": event_id})
     db.commit()
+
+
+_RAW_METRICS = frozenset(
+    {"error_rate", "cost_usd", "run_count", "loop_count", "duration_ms", "secrets_blocked_count"}
+)
+
+# A rate or percentile over a handful of runs is noise: one failure out of one run is a 100% error
+# rate. These metrics wait for this many runs in the window before they can fire.
+_MIN_RUNS_FOR_RATE = 5
+_RATE_METRICS = frozenset({"error_rate", "duration_ms"})
+
+
+def _window_params(rule: dict[str, Any]) -> dict[str, Any]:
+    minutes = max(5, int(rule["window_minutes"] or 60))
+    return {
+        "org_id": str(rule["org_id"]),
+        "agent_id": rule.get("agent_id"),
+        "cutoff": timestamp_cutoff(minutes=minutes),
+    }
+
+
+def _enough_runs(db: Session, params: dict[str, Any]) -> bool:
+    count = db.execute(
+        text("""
+        SELECT COUNT(*) FROM events
+        WHERE org_id = :org_id
+          AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+          AND timestamp >= :cutoff
+          AND kind = 'run'
+    """),
+        {
+            "org_id": params["org_id"],
+            "agent_id_filter": params.get("agent_id"),
+            "cutoff": params["cutoff"],
+        },
+    ).scalar()
+    return int(count or 0) >= _MIN_RUNS_FOR_RATE
 
 
 def _evaluate_rule(db: Session, rule: dict[str, Any]) -> None:
@@ -158,26 +188,15 @@ def _evaluate_rule(db: Session, rule: dict[str, Any]) -> None:
         return
 
     window_hours = max(1, (rule["window_minutes"] or 60) // 60)
-    params: dict[str, Any] = {
-        "org_id": str(rule["org_id"]),
-        "window_hours": window_hours,
-        "agent_id": rule.get("agent_id"),
-        "cutoff": timestamp_cutoff(hours=window_hours),
-        "hour_cutoff": hour_cutoff(window_hours),
-    }
+    params = _window_params(rule)
+    params["hour_cutoff"] = hour_cutoff(window_hours)
 
-    # Try metrics_hourly first
-    actual_value = _query_metrics_hourly(db, metric_col, params, window_hours)
-
-    # Fall back to raw events if metrics_hourly is empty
-    if actual_value is None and rule["metric"] in (
-        "error_rate",
-        "cost_usd",
-        "run_count",
-        "loop_count",
-        "secrets_blocked_count",
-    ):
+    if rule["metric"] in _RAW_METRICS:
+        # Measured over exactly the rule's window and across every agent the rule covers. The
+        # hourly rollups are whole-hour buckets for a single agent, so they cannot answer this.
         actual_value = _query_events_fallback(db, rule["metric"], params, window_hours)
+    else:
+        actual_value = _query_metrics_hourly(db, metric_col, params, window_hours)
 
     if actual_value is None:
         return
@@ -186,7 +205,6 @@ def _evaluate_rule(db: Session, rule: dict[str, Any]) -> None:
     if not _check_threshold(rule["operator"], actual_value, threshold):
         return
 
-    # Dedup: don't re-fire within the same window
     already_fired = db.execute(
         text("""
         SELECT id FROM alert_events
@@ -234,7 +252,6 @@ def _query_metrics_hourly(
 
 
 def _p95_duration(db: Session, params: dict[str, Any]) -> float | None:
-    """95th-percentile run duration over the window, from raw events."""
     where = """
         WHERE org_id = :org_id
           AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
@@ -266,7 +283,6 @@ def _p95_duration(db: Session, params: dict[str, Any]) -> float | None:
 def _query_events_fallback(
     db: Session, metric: str, params: dict[str, Any], window_hours: int
 ) -> float | None:
-    """Direct query on raw events - used when metrics_hourly has no data yet."""
     agent_id_filter = params.get("agent_id")
     base_params = {
         "org_id": params["org_id"],
@@ -274,6 +290,8 @@ def _query_events_fallback(
         "agent_id_filter": agent_id_filter,
     }
     try:
+        if metric in _RATE_METRICS and not _enough_runs(db, base_params):
+            return None
         _nsm = "AND kind = 'run'"
         if metric == "error_rate":
             row = db.execute(
@@ -348,18 +366,15 @@ def _query_events_fallback(
 def _send_alert_notification(
     db: Session, rule: dict[str, Any], actual_value: float, threshold: float
 ) -> bool:
-    """Deliver a fired alert to the org's notification channels. True if any accepted it."""
     from app.services.notification_service import dispatch_alert
 
     return dispatch_alert(db, rule["org_id"], rule, actual_value, threshold) > 0
 
 
+# Real-time alert evaluation triggered on event ingestion.
+# Uses raw events directly (metrics_hourly isn't updated yet).
+# Debounced to at most once per 5 minutes per org to avoid evaluation on every event.
 def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
-    """
-    Real-time alert evaluation triggered on event ingestion.
-    Uses raw events directly (metrics_hourly isn't updated yet).
-    Debounced to at most once per 5 minutes per org to avoid evaluation on every event.
-    """
     org_id = id_param(org_id)
     now = time.monotonic()
     with _debounce_lock:
@@ -369,7 +384,6 @@ def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
         _last_realtime_eval[org_id] = now
 
     try:
-        # Load rules for this org only
         rows = db.execute(
             text("""
             SELECT r.id, r.org_id, r.agent_id, r.metric, r.operator, r.threshold,
@@ -402,19 +416,14 @@ def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
         logger.error("[alerts:realtime] evaluate_alerts_for_org failed for %s: %s", org_id, exc)
 
 
+# Evaluate a single rule using raw events only (no metrics_hourly).
 def _evaluate_rule_realtime(db: Session, rule: dict[str, Any]) -> None:
-    """Evaluate a single rule using raw events only (no metrics_hourly)."""
     metric = rule["metric"]
     if rule["operator"] not in _OP_NORMALIZE:
         return
 
     window_hours = max(1, (rule["window_minutes"] or 60) // 60)
-    params: dict[str, Any] = {
-        "org_id": str(rule["org_id"]),
-        "window_hours": window_hours,
-        "agent_id": rule.get("agent_id"),
-        "cutoff": timestamp_cutoff(hours=window_hours),
-    }
+    params = _window_params(rule)
 
     actual_value = _query_events_fallback(db, metric, params, window_hours)
     if actual_value is None:
@@ -424,7 +433,6 @@ def _evaluate_rule_realtime(db: Session, rule: dict[str, Any]) -> None:
     if not _check_threshold(rule["operator"], actual_value, threshold):
         return
 
-    # Dedup: don't re-fire within the window
     already_fired = db.execute(
         text("""
         SELECT id FROM alert_events

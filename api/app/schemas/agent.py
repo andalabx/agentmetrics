@@ -25,7 +25,6 @@ class RecentRun(BaseModel):
     model: str | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
-    # Per-run detail fields
     step_count: int | None = None
     tool_calls: int | None = None
     loop_count: int | None = None
@@ -79,16 +78,12 @@ class AgentDetail(BaseModel):
     avg_cost: float
     success_rate: float
     last_seen: datetime | None = None
-    # Performance
     latency: LatencyPercentiles = LatencyPercentiles()
     avg_duration_ms: float | None = None
-    # Cost breakdown
     cost_by_day: list[CostByDay] = []
     cost_by_model: list[CostByModel] = []
-    # Reliability
     mttr_ms: float | None = None
     loop_count: int = 0
-    # Token detail (from run_metadata JSONB)
     total_input_tokens: int = 0
     total_output_tokens: int = 0
     total_cache_read_tokens: int = 0
@@ -99,15 +94,22 @@ class AgentDetail(BaseModel):
     total_subagents_spawned: int = 0
     total_compactions: int = 0
     total_resets: int = 0
-    top_tools: list[str] = []  # most used tool names across all runs
-    # Recent activity
+    top_tools: list[str] = []
     recent_runs: list[RecentRun] = []
     top_errors: list[ErrorSummary] = []
 
 
+class RecommendationAction(BaseModel):
+    label: str
+    to: str  # an in-app path, or an https docs link
+
+
 class Recommendation(BaseModel):
     id: str | None = None
-    type: str  # "model_switch" | "caching" | "error_fix" | "cost_spike"
+    type: str  # "model_switch" | "caching" | "error_fix" | "reliability" | "instrumentation"
+    # The measured facts the advice rests on, one short line each. Never estimates.
+    evidence: list[str] = []
+    action: RecommendationAction | None = None
     priority: str = "medium"
     title: str
     description: str

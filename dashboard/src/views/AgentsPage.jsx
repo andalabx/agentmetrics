@@ -130,7 +130,8 @@ export default function AgentsPage() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState("cost_desc");
-  const [status, setStatus] = useState("all");
+  // Overview links arrive with ?status=critical so the list opens already filtered.
+  const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get("status") || "all");
 
   const fetchAgents = useCallback(async () => {
     try {

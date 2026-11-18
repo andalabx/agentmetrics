@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
-import { PageHeader, Card } from "../components/ui";
+import { PageHeader, Card, Tabs } from "../components/ui";
 
 function CopyButton({ text, className = "" }) {
   const [state, setState] = useState("idle");
@@ -121,15 +121,9 @@ const PLATFORMS = [
     icon: <img src="/logos/openai.svg" className="h-4 w-4 dark:invert" alt="" />,
   },
   {
-    id: "anthropic-py",
+    id: "anthropic",
     label: "Anthropic",
-    badge: "pip",
-    icon: <img src="/logos/anthropic.svg" className="h-4 w-4 dark:invert" alt="Anthropic" />,
-  },
-  {
-    id: "anthropic-js",
-    label: "Anthropic JS",
-    badge: "npm",
+    badge: "pip · npm",
     icon: <img src="/logos/anthropic.svg" className="h-4 w-4 dark:invert" alt="Anthropic" />,
   },
   {
@@ -545,6 +539,19 @@ await tracker.track(client, "sess_...", async (stream) => {
   );
 }
 
+// One tab for Anthropic: the two SDKs differ only in language, so the language is a switch inside it.
+function AnthropicContent() {
+  const [lang, setLang] = useState("py");
+  return (
+    <div>
+      <div className="mb-5">
+        <Tabs value={lang} onChange={setLang} items={[{ id: "py", label: "Python" }, { id: "js", label: "JavaScript" }]} />
+      </div>
+      {lang === "py" ? <AnthropicPyContent /> : <AnthropicJsContent />}
+    </div>
+  );
+}
+
 function HermesContent() {
   const install = `# from a checkout of the AgentMetrics repo
 mkdir -p ~/.hermes/plugins
@@ -623,8 +630,7 @@ export default function IntegrationsPage() {
             {platform === "llamaindex" && <LlamaIndexContent />}
             {platform === "autogen" && <AutoGenContent />}
             {platform === "openai-agents" && <OpenAIAgentsContent />}
-            {platform === "anthropic-py" && <AnthropicPyContent />}
-            {platform === "anthropic-js" && <AnthropicJsContent />}
+            {platform === "anthropic" && <AnthropicContent />}
             {platform === "hermes" && <HermesContent />}
           </div>
         </Card>

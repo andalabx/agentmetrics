@@ -7,6 +7,7 @@ import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
 import OnboardingOverlay from "../components/OnboardingOverlay";
+import { RecAction, RecEvidence } from "../components/RecParts";
 import { PageHeader, Card, Dot, Stat, StatStrip, Button, Tabs, Empty, Skeleton, th } from "../components/ui";
 import { fmtDur, fmtRunCost, timeSince, parseTime, shortId } from "../lib/helpers";
 
@@ -146,7 +147,9 @@ function useFleetActivity(active) {
 }
 
 function RecentRuns({ runs, namesMap }) {
+  const navigate = useNavigate();
   if (runs.length === 0) return <Empty>No runs yet</Empty>;
+  const href = (r) => `/traces/${encodeURIComponent(r.trace_id)}?agent=${encodeURIComponent(r.agent_id)}`;
   return (
     <div className="overflow-x-auto">
       <table className="w-full">
@@ -162,11 +165,17 @@ function RecentRuns({ runs, namesMap }) {
         </thead>
         <tbody>
           {runs.map((r) => (
-            <tr key={`${r.agent_id}-${r.trace_id}-${r.timestamp}`} className="border-b border-[var(--border-muted)] last:border-0 hover:bg-[var(--surface-2)]">
+            <tr
+              key={`${r.agent_id}-${r.trace_id}-${r.timestamp}`}
+              onClick={() => r.trace_id && navigate(href(r))}
+              className={`border-b border-[var(--border-muted)] last:border-0 hover:bg-[var(--surface-2)] ${r.trace_id ? "cursor-pointer" : ""}`}
+            >
               <td className="px-4 py-2.5">
                 <span className="inline-flex items-center gap-2">
                   <Dot tone={r.status === "success" ? "ok" : "bad"} />
-                  <Link to={`/traces/${encodeURIComponent(r.trace_id)}?agent=${encodeURIComponent(r.agent_id)}`} className="font-mono text-xs text-t1 hover:underline">{r.trace_id ? shortId(r.trace_id) : "—"}</Link>
+                  {r.trace_id ? (
+                    <Link to={href(r)} className="font-mono text-xs text-t1 no-underline">{shortId(r.trace_id)}</Link>
+                  ) : <span className="font-mono text-xs text-t1">—</span>}
                 </span>
               </td>
               <td className="px-4 py-2.5 text-[13px] text-t2">{displayName(r.agent_id, namesMap)}</td>
@@ -190,12 +199,17 @@ function RecentAlerts({ alerts }) {
       ) : (
         <ul className="mt-2">
           {alerts.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-3 border-b border-[var(--border-muted)] px-4 py-2.5 last:border-0">
-              <span className="inline-flex min-w-0 items-center gap-2 text-[13px] text-t1">
-                <Dot tone="bad" />
-                <span className="truncate">{e.rule_name || "Alert"}</span>
-              </span>
-              <span className="shrink-0 font-mono text-xs text-t3">{ago(e.fired_at)}</span>
+            <li key={e.id} className="border-b border-[var(--border-muted)] last:border-0">
+              <Link
+                to={`/alerts/${e.id}`}
+                className="flex items-center justify-between gap-3 px-4 py-2.5 no-underline transition-colors hover:bg-[var(--surface-2)]"
+              >
+                <span className="inline-flex min-w-0 items-center gap-2 text-[13px] text-t1">
+                  <Dot tone="bad" />
+                  <span className="truncate">{e.rule_name || "Alert"}</span>
+                </span>
+                <span className="shrink-0 font-mono text-xs text-t3">{ago(e.fired_at)}</span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -204,15 +218,10 @@ function RecentAlerts({ alerts }) {
   );
 }
 
-// The primary action moves the recommendation forward; dismissing is the quiet alternative.
-const NEXT_STEP = {
-  open: { label: "Start", status: "in_progress" },
-  in_progress: { label: "Mark resolved", status: "resolved" },
-};
-
+// The primary button goes to where the problem can be seen or fixed; dismissing is the quiet
+// alternative. A recommendation is never "resolved" by hand: it clears when the data improves.
 function Recommendation({ rec, onChange }) {
   const [busy, setBusy] = useState(false);
-  const next = NEXT_STEP[rec.status] ?? NEXT_STEP.open;
 
   const move = async (status) => {
     setBusy(true);
@@ -222,19 +231,18 @@ function Recommendation({ rec, onChange }) {
   return (
     <Card
       title={rec.status === "in_progress" ? "In progress" : "Recommended action"}
-      action={<Link to="/cost?tab=optimize" className="text-xs text-t2 hover:text-t1">Details</Link>}
+      action={<Link to="/cost?tab=optimize" className="text-xs text-t2 hover:text-t1">All</Link>}
     >
       <p className="text-sm font-medium text-t1">{rec.title}</p>
       <p className="mt-1 line-clamp-3 text-[13px] text-t2">{rec.description}</p>
+      <RecEvidence rec={rec} />
       {rec.estimated_savings_usd > 0 && (
-        <p className="mt-2 font-mono text-sm text-t1">Save {fmtCost(rec.estimated_savings_usd)}<span className="text-t3">/mo</span></p>
+        <p className="mt-3 font-mono text-sm text-t1">{fmtCost(rec.estimated_savings_usd)}<span className="text-t3"> on spend so far</span></p>
       )}
-      {rec.id && (
-        <div className="mt-3 flex items-center gap-2">
-          <Button variant="primary" onClick={() => move(next.status)} disabled={busy}>{next.label}</Button>
-          <Button onClick={() => move("dismissed")} disabled={busy}>Dismiss</Button>
-        </div>
-      )}
+      <div className="mt-3 flex items-center gap-2">
+        <RecAction rec={rec} onFollow={(r) => r.id && move("in_progress")} />
+        {rec.id && <Button onClick={() => move("dismissed")} disabled={busy}>Dismiss</Button>}
+      </div>
     </Card>
   );
 }
@@ -325,22 +333,26 @@ export default function DashboardPage() {
             <StatStrip>
               <Stat
                 label="Runs"
+                to="/traces"
                 value={totalRuns.toLocaleString()}
                 delta={weekCmp?.runs?.pct_change != null ? `${weekCmp.runs.pct_change >= 0 ? "+" : "−"}${Math.abs(weekCmp.runs.pct_change).toFixed(0)}% vs last week` : null}
               />
               <Stat
                 label="Success rate"
+                to={totalFailed > 0 ? "/traces?status=failed" : "/traces"}
                 value={`${success.toFixed(1)}%`}
                 tone={success < 80 ? "bad" : success < 95 ? "warn" : undefined}
                 delta={totalFailed > 0 ? `${totalFailed} failed` : null}
               />
               <Stat
                 label="Spend this month"
+                to="/cost"
                 value={fmtCost(thisMonth)}
                 delta={pctDelta(thisMonth, monthly?.last_month?.total_cost_usd)}
               />
               <Stat
                 label="Need attention"
+                to={attention === 0 ? "/agents" : agents.some((a) => healthOf(a) === "critical") ? "/agents?status=critical" : "/agents?status=degraded"}
                 value={attention}
                 tone={attention > 0 ? "bad" : undefined}
               />

@@ -9,6 +9,7 @@ const RunDetailPage      = lazy(() => import("./views/RunDetailPage"));
 const TracesPage         = lazy(() => import("./views/TracesPage"));
 const InsightsPage       = lazy(() => import("./views/InsightsPage"));
 const AlertsPage         = lazy(() => import("./views/AlertsPage"));
+const AlertDetailPage    = lazy(() => import("./views/AlertDetailPage"));
 const IntegrationsPage   = lazy(() => import("./views/IntegrationsPage"));
 const AccountPage        = lazy(() => import("./views/AccountPage"));
 const SetupPage          = lazy(() => import("./views/SetupPage"));
@@ -84,6 +85,7 @@ export default function App() {
               <Route path="/live"                 element={<Navigate to="/traces" replace />} />
               <Route path="/cost"                 element={<RequireKey><InsightsPage /></RequireKey>} />
               <Route path="/alerts"               element={<RequireKey><AlertsPage /></RequireKey>} />
+              <Route path="/alerts/:eventId"      element={<RequireKey><AlertDetailPage /></RequireKey>} />
               <Route path="/connect"              element={<RequireKey><IntegrationsPage /></RequireKey>} />
               <Route path="/account"              element={<RequireKey><AccountPage /></RequireKey>} />
 

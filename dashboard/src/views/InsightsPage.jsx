@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip as RTooltip, AreaChart, Area } from "recharts";
+import { RecAction, RecEvidence } from "../components/RecParts";
 import { getAgents, getAgentNames, getRecommendations, updateRecommendation, getDailyCost } from "../api/agents";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
@@ -122,8 +123,8 @@ function CostTab({ agents, namesMap, onAgent }) {
 }
 
 const ACTIONS = {
-  open: [["Start", "in_progress"], ["Dismiss", "dismissed"]],
-  in_progress: [["Resolve", "resolved"], ["Dismiss", "dismissed"]],
+  open: [["Dismiss", "dismissed"]],
+  in_progress: [["Dismiss", "dismissed"]],
   resolved: [["Reopen", "open"]],
   dismissed: [["Reopen", "open"]],
 };
@@ -144,11 +145,13 @@ function RecRow({ rec, onStatusChange }) {
           <span className={`ml-2 text-xs font-normal ${PRIORITY_TEXT[rec.priority] ?? "text-t3"}`}>{rec.priority}</span>
         </p>
         {rec.description && <p className="mt-1 text-[13px] text-t2">{rec.description}</p>}
+        <RecEvidence rec={rec} />
         {rec.estimated_savings_usd > 0 && (
-          <p className="mt-1.5 font-mono text-xs text-t1">{fmtCost(rec.estimated_savings_usd)}<span className="text-t3">/mo</span></p>
+          <p className="mt-1.5 font-mono text-xs text-t1">{fmtCost(rec.estimated_savings_usd)}<span className="text-t3"> on spend so far</span></p>
         )}
       </div>
       <div className="flex shrink-0 gap-2">
+        {(rec.status === "open" || rec.status === "in_progress") && <RecAction rec={rec} onFollow={() => go("in_progress")} />}
         {(ACTIONS[rec.status] || []).map(([label, next]) => (
           <Button key={next} onClick={() => go(next)} disabled={busy}>{label}</Button>
         ))}

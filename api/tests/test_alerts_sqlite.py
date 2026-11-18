@@ -1,4 +1,4 @@
-"""Alerts, recommendations and the briefing must work on the default SQLite install."""
+# Alerts, recommendations and the briefing must work on the default SQLite install.
 
 import uuid
 
@@ -205,3 +205,36 @@ def test_recommendation_clears_when_condition_goes_away_and_reopens(db, org):
 def test_recommendations_list_works(client):
     _post_events(client, n=2, status="success")
     assert client.get("/v1/recommendations").status_code == 200
+
+
+def _fire_check(client, org, db, metric, threshold, n, status="failed"):
+    from app.services import alert_service
+
+    _post_events(client, n=n, status=status)
+    client.post(
+        "/v1/alerts",
+        json={
+            "name": "probe",
+            "metric": metric,
+            "operator": "gt",
+            "threshold": threshold,
+            "window_minutes": 60,
+        },
+    )
+    alert_service._last_realtime_eval.clear()
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+    return [e for e in client.get("/v1/alerts/history").json() if e["rule_name"] == "probe"]
+
+
+def test_error_rate_ignores_a_handful_of_runs(client, org, db):
+    # One failure out of three runs is 100% on paper but not evidence of a problem.
+    assert _fire_check(client, org, db, "error_rate", 0.1, n=3) == []
+
+
+def test_error_rate_fires_once_there_are_enough_runs(client, org, db):
+    fired = _fire_check(client, org, db, "error_rate", 0.1, n=5)
+    assert len(fired) == 1 and fired[0]["value"] == 1.0
+
+
+def test_run_count_needs_no_minimum(client, org, db):
+    assert len(_fire_check(client, org, db, "run_count", 1, n=3, status="success")) == 1

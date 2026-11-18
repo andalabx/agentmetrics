@@ -1,13 +1,15 @@
-"""
-Runs: a list of them, and one run with the steps that make it up.
-"""
+# Runs: a list of them, and one run with the steps that make it up.
 
+import csv
+import io
 import json
 import logging
-from datetime import UTC
+from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -22,9 +24,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/runs", tags=["runs"])
 
 
+# ISO time marked as UTC. Raw SQL yields a datetime on PostgreSQL but unmarked text on
+# SQLite, and a browser reads an unmarked time as local.
 def _iso(value: Any) -> str | None:
-    """ISO time marked as UTC. Raw SQL yields a datetime on PostgreSQL but unmarked text on
-    SQLite, and a browser reads an unmarked time as local."""
     if value is None:
         return None
     if isinstance(value, str):
@@ -38,8 +40,8 @@ def _iso(value: Any) -> str | None:
     return str(aware.isoformat())
 
 
+# A JSON column as a dict; SQLite hands it back as text from raw SQL.
 def _json(value: Any) -> dict[str, Any]:
-    """A JSON column as a dict; SQLite hands it back as text from raw SQL."""
     if isinstance(value, str):
         try:
             value = json.loads(value)
@@ -62,17 +64,41 @@ _RUN_COLUMNS = """
 """
 
 
-@router.get("")
-def list_runs(
-    agent_id: str | None = None,
-    status: str | None = Query(default=None, max_length=50),
-    limit: int = Query(default=50, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
-    org: Organization = Depends(get_current_org_from_jwt),
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
-    """Runs across all agents, newest first. Steps and notes are not runs and are left out."""
-    params: dict[str, Any] = {"org_id": id_param(org.id), "limit": limit, "offset": offset}
+# A request time as a bind parameter comparable with events.timestamp.
+#
+# SQLite keeps naive-UTC "YYYY-MM-DD HH:MM:SS" text, so the string form must match exactly.
+def _bound(value: datetime) -> str | datetime:
+    utc = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+    return utc.strftime("%Y-%m-%d %H:%M:%S") if IS_SQLITE else utc
+
+
+def _run_summary(r: Any) -> dict[str, Any]:
+    return {
+        "trace_id": r["trace_id"],
+        "agent_id": r["agent_id"],
+        "status": r["status"],
+        "duration_ms": r["duration_ms"],
+        "cost_usd": float(r["cost_usd"] or 0),
+        "price_status": price_status(r["model"]),
+        "model": r["model"],
+        "input_tokens": r["input_tokens"],
+        "output_tokens": r["output_tokens"],
+        "error_message": r["error_message"],
+        "step_count": r["step_count"],
+        "tool_calls": r["tool_calls"],
+        "span_count": int(r["span_count"] or 0),
+        "timestamp": _iso(r["timestamp"]),
+    }
+
+
+def _run_filter(
+    org: Organization,
+    agent_id: str | None,
+    status: str | None,
+    since: datetime | None,
+    until: datetime | None,
+) -> tuple[str, dict[str, Any]]:
+    params: dict[str, Any] = {"org_id": id_param(org.id)}
     where = "e.org_id = :org_id AND e.kind = 'run'"
     if agent_id:
         where += " AND e.agent_id = :agent_id"
@@ -80,6 +106,29 @@ def list_runs(
     if status:
         where += " AND e.status = :status"
         params["status"] = status
+    if since:
+        where += " AND e.timestamp >= :since"
+        params["since"] = _bound(since)
+    if until:
+        where += " AND e.timestamp <= :until"
+        params["until"] = _bound(until)
+    return where, params
+
+
+@router.get("")
+def list_runs(
+    agent_id: str | None = None,
+    status: str | None = Query(default=None, max_length=50),
+    since: datetime | None = None,
+    until: datetime | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    org: Organization = Depends(get_current_org_from_jwt),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Runs across all agents, newest first. Steps and notes are not runs and are left out."""
+    where, params = _run_filter(org, agent_id, status, since, until)
+    params.update(limit=limit, offset=offset)
     total = db.execute(text(f"SELECT COUNT(*) FROM events e WHERE {where}"), params).scalar() or 0
     rows = (
         db.execute(
@@ -98,28 +147,7 @@ def list_runs(
         .mappings()
         .all()
     )
-    return {
-        "total": int(total),
-        "runs": [
-            {
-                "trace_id": r["trace_id"],
-                "agent_id": r["agent_id"],
-                "status": r["status"],
-                "duration_ms": r["duration_ms"],
-                "cost_usd": float(r["cost_usd"] or 0),
-                "price_status": price_status(r["model"]),
-                "model": r["model"],
-                "input_tokens": r["input_tokens"],
-                "output_tokens": r["output_tokens"],
-                "error_message": r["error_message"],
-                "step_count": r["step_count"],
-                "tool_calls": r["tool_calls"],
-                "span_count": int(r["span_count"] or 0),
-                "timestamp": _iso(r["timestamp"]),
-            }
-            for r in rows
-        ],
-    }
+    return {"total": int(total), "runs": [_run_summary(r) for r in rows]}
 
 
 def _step(row: Any) -> dict[str, Any]:
@@ -156,6 +184,107 @@ def _step(row: Any) -> dict[str, Any]:
             if meta.get(k) is not None
         },
     }
+
+
+_EXPORT_MAX_RUNS = 10_000
+_CSV_FIELDS = (
+    "timestamp", "agent_id", "trace_id", "status", "model", "duration_ms", "cost_usd",
+    "input_tokens", "output_tokens", "step_count", "span_count", "tool_calls", "error_message",
+)  # fmt: skip
+
+
+# Stop a spreadsheet from running a cell as a formula: agent text is not trusted.
+def _csv_cell(value: Any) -> Any:
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+@router.get("/export")
+def export_runs(
+    format: str = Query(default="jsonl", pattern="^(jsonl|csv)$"),
+    agent_id: str | None = None,
+    status: str | None = Query(default=None, max_length=50),
+    since: datetime | None = None,
+    until: datetime | None = None,
+    org: Organization = Depends(get_current_org_from_jwt),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Download runs, newest first, as CSV (one row per run) or JSON Lines (a run with its steps).
+
+    At most 10,000 runs per download; narrow with agent, status or dates for more.
+    """
+    where, params = _run_filter(org, agent_id, status, since, until)
+    params["limit"] = _EXPORT_MAX_RUNS
+    rows = (
+        db.execute(
+            text(f"""
+        SELECT {_RUN_COLUMNS},
+               (SELECT COUNT(*) FROM events s
+                 WHERE s.org_id = e.org_id AND s.trace_id = e.trace_id
+                   AND s.agent_id = e.agent_id AND s.kind = 'span') AS span_count
+        FROM events e WHERE {where} ORDER BY e.timestamp DESC LIMIT :limit
+    """),
+            params,
+        )
+        .mappings()
+        .all()
+    )
+    runs = [_run_summary(r) for r in rows]
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+
+    if format == "csv":
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=_CSV_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        for run in runs:
+            writer.writerow({k: _csv_cell(run.get(k)) for k in _CSV_FIELDS})
+        body: Iterator[str] = iter([buffer.getvalue()])
+        media = "text/csv"
+    else:
+        # Built now, not while streaming: the database session closes when this handler returns.
+        body = iter(list(_jsonl_with_steps(db, org, runs)))
+        media = "application/x-ndjson"
+
+    return StreamingResponse(
+        body,
+        media_type=media,
+        headers={
+            "Content-Disposition": f'attachment; filename="agentmetrics-runs-{stamp}.{format}"'
+        },
+    )
+
+
+def _jsonl_with_steps(db: Session, org: Organization, runs: list[dict[str, Any]]) -> Iterator[str]:
+    org_id = id_param(org.id)
+    for start in range(0, len(runs), 200):
+        chunk = runs[start : start + 200]
+        marks = ", ".join(f":t{i}" for i in range(len(chunk)))
+        binds: dict[str, Any] = {"org_id": org_id} | {
+            f"t{i}": r["trace_id"] for i, r in enumerate(chunk)
+        }
+        steps: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for row in (
+            db.execute(
+                text(f"""
+            SELECT id, kind, trace_id, agent_id, span_id, parent_span_id, timestamp, status,
+                   duration_ms, model, input_tokens, output_tokens, cost_usd, tool_calls,
+                   error_message, run_metadata
+            FROM events
+            WHERE org_id = :org_id AND kind != 'run' AND trace_id IN ({marks})
+            ORDER BY timestamp, {_CLIENT_TS}
+        """),
+                binds,
+            )
+            .mappings()
+            .all()
+        ):
+            steps.setdefault((row["agent_id"], row["trace_id"]), []).append(_step(row))
+        for run in chunk:
+            yield (
+                json.dumps({**run, "steps": steps.get((run["agent_id"], run["trace_id"]), [])})
+                + "\n"
+            )
 
 
 @router.get("/{trace_id}")
@@ -209,7 +338,6 @@ def get_run(
     parent_trace_id = metadata.get("parent_trace_id")
     llm_calls_meta = metadata.get("llm_calls") or r.get("llm_calls")
 
-    # Fields promoted from JSONB to top-level in v2 schema
     _promoted = {
         "parent_trace_id",
         "cache_read_tokens",
@@ -249,7 +377,6 @@ def get_run(
         "environment": r["environment"],
         "version": r["version"],
         "timestamp": _iso(r["timestamp"]),
-        # v2 promoted columns (fall back to JSONB for events before migration 012)
         "loop_count": r.get("loop_count"),
         "cache_read_tokens": r.get("cache_read_tokens") or metadata.get("cache_read_tokens"),
         "cache_write_tokens": r.get("cache_write_tokens") or metadata.get("cache_write_tokens"),
@@ -262,7 +389,6 @@ def get_run(
         "images_count": r.get("images_count") or metadata.get("images_count"),
         "tool_errors": r.get("tool_errors") or metadata.get("tool_errors"),
         "parent_trace_id": parent_trace_id,
-        # v2 schema fields still in JSONB only
         "platform": metadata.get("platform"),
         "tool_names": metadata.get("tool_names"),
         "redaction_policy_version": metadata.get("redaction_policy_version"),

@@ -1,5 +1,6 @@
 // Shared primitives. Every page builds from these so spacing, radius and type stay consistent.
 import PropTypes from "prop-types";
+import { Link } from "react-router-dom";
 
 export function PageHeader({ title, children }) {
   return (
@@ -47,19 +48,24 @@ export function Dot({ tone = "ok", pulse = false }) {
 }
 Dot.propTypes = { tone: PropTypes.string, pulse: PropTypes.bool };
 
-export function Stat({ label, value, delta, tone }) {
+export function Stat({ label, value, delta, tone, to }) {
   const color = tone === "bad" ? "text-danger" : tone === "warn" ? "text-cost" : "text-t1";
-  return (
-    <div className="min-w-0 px-4 py-3.5">
+  const body = (
+    <>
       <p className="text-xs text-t2">{label}</p>
       <p className={`mt-1 font-mono text-2xl font-medium tabular-nums tracking-tight ${color}`}>{value}</p>
       {delta != null && <p className="mt-0.5 font-mono text-[11px] tabular-nums text-t3">{delta}</p>}
-    </div>
+    </>
   );
+  // A stat with a destination is a whole-tile link: a hover tint shows it is clickable, never an underline.
+  if (to) {
+    return <Link to={to} className="block min-w-0 px-4 py-3.5 no-underline transition-colors hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)] focus-visible:outline-none">{body}</Link>;
+  }
+  return <div className="min-w-0 px-4 py-3.5">{body}</div>;
 }
 Stat.propTypes = {
   label: PropTypes.string.isRequired, value: PropTypes.node.isRequired,
-  delta: PropTypes.node, tone: PropTypes.string,
+  delta: PropTypes.node, tone: PropTypes.string, to: PropTypes.string,
 };
 
 export function StatStrip({ children }) {

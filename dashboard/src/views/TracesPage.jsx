@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getRuns } from "../api/runs";
+import { getRuns, downloadRuns } from "../api/runs";
 import { getAgents, getAgentNames } from "../api/agents";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
@@ -16,10 +16,12 @@ export default function TracesPage() {
   const [total, setTotal] = useState(0);
   const [agents, setAgents] = useState([]);
   const [names, setNames] = useState({});
-  const [agent, setAgent] = useState("");
-  const [status, setStatus] = useState("all");
+  const [agent, setAgent] = useState(() => new URLSearchParams(window.location.search).get("agent") || "");
+  // Overview links arrive with ?status=failed so the list opens already filtered.
+  const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get("status") || "all");
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
+  const [exporting, setExporting] = useState("");
   const [error, setError] = useState(null);
 
   const params = useCallback(
@@ -67,6 +69,18 @@ export default function TracesPage() {
     }
   };
 
+  const exportAs = async (format) => {
+    setExporting(format);
+    try {
+      const { limit: _l, offset: _o, ...filters } = params(0);
+      await downloadRuns(filters, format);
+    } catch {
+      setError("The export failed. Try again.");
+    } finally {
+      setExporting("");
+    }
+  };
+
   const open = (r) => navigate(`/traces/${encodeURIComponent(r.trace_id)}?agent=${encodeURIComponent(r.agent_id)}`);
 
   return (
@@ -93,6 +107,9 @@ export default function TracesPage() {
               <option key={a.agent_id} value={a.agent_id}>{agentDisplayName(a.agent_id, names)}</option>
             ))}
           </select>
+          {/* Exports what the filters above select, up to 10,000 runs. JSON includes each run's steps. */}
+          <Button onClick={() => exportAs("csv")} disabled={!!exporting || total === 0}>{exporting === "csv" ? "Preparing…" : "Export CSV"}</Button>
+          <Button onClick={() => exportAs("jsonl")} disabled={!!exporting || total === 0}>{exporting === "jsonl" ? "Preparing…" : "Export JSON"}</Button>
         </div>
 
         {error && <p className="rounded-lg border border-danger/30 px-3 py-2 text-[13px] text-danger">{error}</p>}

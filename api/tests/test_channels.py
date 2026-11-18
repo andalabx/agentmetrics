@@ -1,4 +1,4 @@
-"""Notification channels: CRUD, validation, delivery to each service, and alert dispatch."""
+# Notification channels: CRUD, validation, delivery to each service, and alert dispatch.
 
 import smtplib
 from typing import ClassVar
@@ -23,9 +23,8 @@ RULE = {
 }
 
 
+# Stands in for httpx.post and records what would have been sent.
 class Recorder:
-    """Stands in for httpx.post and records what would have been sent."""
-
     def __init__(self, status=200, body=None):
         self.calls = []
         self.status = status
@@ -45,9 +44,6 @@ def http(monkeypatch):
 
 def _create(client, kind, config, name="Chan"):
     return client.post("/v1/channels", json={"type": kind, "name": name, "config": config})
-
-
-# ── CRUD and validation ───────────────────────────────────────────────────────────────────
 
 
 def test_create_list_and_secrets_are_masked(client):
@@ -106,9 +102,6 @@ def test_channel_limit(client):
     assert _create(client, "slack", {"webhook_url": SLACK}, "one too many").status_code == 409
 
 
-# ── delivery per service ────────────────────────────────────────────────────────────────────
-
-
 def test_slack_message_shape(client, http):
     cid = _create(client, "slack", {"webhook_url": SLACK}).json()["id"]
     r = client.post(f"/v1/channels/{cid}/test")
@@ -156,9 +149,6 @@ def test_failures_are_reported_without_leaking_the_secret(client, monkeypatch):
     assert r["ok"] is False and "SECRET" not in r["error"] and "ConnectError" in r["error"]
     ch = client.get("/v1/channels").json()["channels"][0]
     assert ch["last_status"] == "error" and ch["last_error"]
-
-
-# ── email ───────────────────────────────────────────────────────────────────────────────────
 
 
 def test_email_requires_smtp_on_the_server(client):
@@ -224,9 +214,6 @@ def test_email_validation_and_header_injection(client, monkeypatch):
     assert "\n" not in FakeSMTP.sent[0]["Subject"] and FakeSMTP.sent[0]["Bcc"] is None
 
 
-# ── alert dispatch ────────────────────────────────────────────────────────────────────────────
-
-
 def test_fired_alert_reaches_every_enabled_channel_and_records_failures(
     client, org, db, monkeypatch
 ):
@@ -256,7 +243,7 @@ def test_fired_alert_reaches_every_enabled_channel_and_records_failures(
 def test_alert_event_is_marked_notified_when_a_channel_accepts(client, org, db, monkeypatch):
     monkeypatch.setattr(httpx, "post", Recorder())
     _create(client, "slack", {"webhook_url": SLACK})
-    for i in range(4):
+    for i in range(5):
         client.post("/v1/events", json={"trace_id": f"e{i}", "agent_id": "a", "status": "failed"})
     client.post(
         "/v1/alerts",
@@ -286,11 +273,8 @@ def test_legacy_slack_webhook_is_moved_into_a_channel(db, org):
     assert db.query(Organization).count() == 1
 
 
-# ── audit: secrets, escaping, limits, failure isolation ────────────────────────────────────────────
-
-
+# httpx logs each request URL at INFO, and for Slack, Discord and Telegram the URL is the secret.
 def test_request_urls_do_not_reach_the_logs(caplog):
-    """httpx logs each request URL at INFO, and for Slack, Discord and Telegram the URL is the secret."""
     import logging
 
     from app.main import _configure_logging
@@ -367,14 +351,14 @@ def test_channels_are_contacted_in_parallel(client, org, db, monkeypatch):
     assert time.monotonic() - started < 1.2  # four sequential sends would take 1.6s
 
 
+# A slow webhook must not keep a write transaction open (it would stall ingestion on SQLite).
 def test_firing_is_committed_before_any_network_call(client, org, db, monkeypatch):
-    """A slow webhook must not keep a write transaction open (it would stall ingestion on SQLite)."""
     order = []
     real_commit = db.commit
     monkeypatch.setattr(db, "commit", lambda: (order.append("commit"), real_commit())[1])
     monkeypatch.setattr(notifiers, "send", lambda *a, **k: order.append("send"))
     _create(client, "slack", {"webhook_url": SLACK})
-    for i in range(4):
+    for i in range(5):
         client.post("/v1/events", json={"trace_id": f"o{i}", "agent_id": "a", "status": "failed"})
     client.post(
         "/v1/alerts",
