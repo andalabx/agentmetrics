@@ -104,7 +104,7 @@ def get_fleet_health(
                         / func.nullif(func.count(Event.id), 0)
                     ).label("success_rate"),
                 )
-                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d)
+                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d, Event.kind == "run")
                 .group_by(Event.agent_id)
                 .all()
             )
@@ -119,7 +119,7 @@ def get_fleet_health(
             ]
             cur_cost = float(
                 db.query(func.coalesce(func.sum(Event.cost_usd), 0))
-                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d)
+                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d, Event.kind == "run")
                 .scalar()
                 or 0
             )
@@ -146,7 +146,7 @@ def get_fleet_health(
                 FROM events
                 WHERE org_id = :org_id
                   AND timestamp >= NOW() - INTERVAL '7 days'
-                  AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
+                  AND kind = 'run'
                 GROUP BY agent_id
             """),
                     {"org_id": org_id},
@@ -164,7 +164,7 @@ def get_fleet_health(
                         WHERE timestamp >= NOW() - INTERVAL '14 days'
                           AND timestamp <  NOW() - INTERVAL '7 days'), 0) AS prev_cost
                 FROM events WHERE org_id = :org_id
-                  AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
+                  AND kind = 'run'
             """),
                 {"org_id": org_id},
             ).one()
@@ -189,7 +189,7 @@ def get_fleet_health(
                 WHERE org_id = :org_id
                   AND duration_ms IS NOT NULL
                   AND timestamp >= NOW() - INTERVAL '7 days'
-                  AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
+                  AND kind = 'run'
             """),
                 {"org_id": org_id},
             ).one()
@@ -245,9 +245,9 @@ def _count_or_zero(db: Session, sql: str, params: dict[str, Any]) -> int:
 
 
 def _briefing_sql_parts() -> tuple[str, str]:
-    from app.db_compat import interval_hours_ago, json_sql_not_eq
+    from app.db_compat import interval_hours_ago
 
-    return interval_hours_ago(24), json_sql_not_eq("run_metadata", "event_name", "session_metrics")
+    return interval_hours_ago(24), "kind = 'run'"
 
 
 @router.get("/briefing")

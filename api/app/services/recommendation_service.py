@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import IS_SQLITE
-from app.db_compat import id_param, json_sql_not_eq
+from app.db_compat import id_param
 from app.schemas.agent import Recommendation
 
 logger = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ def enrich_agents_data(
         params[f"id_{i}"] = aid
 
     try:
-        _nsm = "AND " + json_sql_not_eq("run_metadata", "event_name", "session_metrics")
+        _nsm = "AND kind = 'run'"
         if IS_SQLITE:
             cache_read_json = "CAST(json_extract(run_metadata, '$.cache_read_tokens') AS INTEGER)"
             cache_write_json = "CAST(json_extract(run_metadata, '$.cache_write_tokens') AS INTEGER)"

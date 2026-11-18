@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.activity_store import store
+from app.core.event_kinds import classify
 from app.core.rate_limit import check_rate_limit
 from app.database import IS_SQLITE, get_db
 from app.deps import get_current_org_from_api_key
@@ -95,6 +96,9 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
         toolset=body.toolset,
         secrets_blocked_count=body.secrets_blocked_count,
         pii_detected_count=body.pii_detected_count,
+        kind=classify(body.event_name, body.kind),
+        span_id=body.span_id,
+        parent_span_id=body.parent_span_id,
     )
 
 

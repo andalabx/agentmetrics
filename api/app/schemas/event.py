@@ -69,6 +69,11 @@ class EventCreate(BaseModel):
     # Security audit fields (from Hermes plugin agent_end)
     secrets_blocked_count: int | None = Field(None, ge=0, le=1_000_000)
     pii_detected_count: int | None = Field(None, ge=0, le=1_000_000)
+    # What this event is. Omit it and the server infers it from event_name.
+    kind: Literal["run", "span", "note"] | None = None
+    # Tree position, so a trace can be drawn as nested steps.
+    span_id: str | None = Field(None, max_length=64)
+    parent_span_id: str | None = Field(None, max_length=64)
     # Catch-all for future fields
     metadata: dict[str, Any] | None = None
 

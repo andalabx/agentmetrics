@@ -68,9 +68,18 @@ class Event(Base):
     toolset: Mapped[str | None] = mapped_column(String(100), nullable=True)
     secrets_blocked_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pii_detected_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # run | span | note. Only runs are counted; see app.core.event_kinds.
+    kind: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="run", server_default="run"
+    )
+    # Position of a span in its trace's tree. A root has no parent.
+    span_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    parent_span_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     __table_args__ = (
         Index("ix_events_org_agent_ts", "org_id", "agent_id", "timestamp"),
+        Index("ix_events_org_kind_ts", "org_id", "kind", "timestamp"),
+        Index("ix_events_org_trace", "org_id", "trace_id"),
         Index("ix_events_org_id", "org_id"),
         # Idempotency: event_id is the key when the client sends one; otherwise one event
         # per (trace_id, agent_id). One trace can legitimately hold many events that differ

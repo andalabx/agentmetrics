@@ -15,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import IS_SQLITE, get_db
-from app.db_compat import hour_cutoff, id_param, json_sql_extract, json_sql_not_eq, timestamp_cutoff
+from app.db_compat import hour_cutoff, id_param, json_sql_extract, timestamp_cutoff
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 
@@ -67,7 +67,7 @@ def get_slo(
         "trend_cutoff": timestamp_cutoff(hours=trend_hours),
         "hour_cutoff": hour_cutoff(window_hours),
     }
-    not_summary = json_sql_not_eq("run_metadata", "event_name", "session_metrics")
+    not_summary = "kind = 'run'"
     event_name = json_sql_extract("run_metadata", "event_name")
 
     try:
@@ -126,7 +126,7 @@ def get_slo(
 
         agents_total_row = db.execute(
             text("""
-            SELECT COUNT(DISTINCT agent_id) FROM events WHERE org_id = :org_id
+            SELECT COUNT(DISTINCT agent_id) FROM events WHERE org_id = :org_id AND kind = 'run'
         """),
             {"org_id": org_id},
         ).fetchone()

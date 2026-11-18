@@ -66,6 +66,7 @@ def get_hourly_runs(
             FROM events
             WHERE org_id = :org_id AND agent_id = :agent_id
               AND timestamp >= {since_expr}
+              AND kind = 'run'
             GROUP BY hour ORDER BY hour
         """),
                 {"org_id": id_param(org.id), "agent_id": agent_id},
@@ -85,8 +86,7 @@ def get_hourly_runs(
             FROM events
             WHERE org_id = :org_id AND agent_id = :agent_id
               AND timestamp >= {since_expr}
-              AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL
-                   OR run_metadata->>'event_name' != 'session_metrics')
+              AND kind = 'run'
             GROUP BY hour ORDER BY hour
         """),
                 {"org_id": id_param(org.id), "agent_id": agent_id},

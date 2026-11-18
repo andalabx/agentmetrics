@@ -73,6 +73,7 @@ def get_audit_stream(
             FROM events
             WHERE org_id   = :org_id
               AND timestamp >= :cutoff
+              AND kind = 'run'
               {agent_filter}
             GROUP BY policy_version
             ORDER BY cnt DESC
@@ -88,6 +89,7 @@ def get_audit_stream(
             FROM events
             WHERE org_id   = :org_id
               AND timestamp >= :cutoff
+              AND kind = 'run'
               {agent_filter}
             GROUP BY platform
             ORDER BY cnt DESC
@@ -116,6 +118,7 @@ def get_audit_stream(
             FROM events
             WHERE org_id   = :org_id
               AND timestamp >= :cutoff
+              AND kind = 'run'
               {agent_filter}
               AND (
                   {policy} LIKE '%-debug'
@@ -138,6 +141,7 @@ def get_audit_stream(
             FROM events
             WHERE org_id   = :org_id
               AND timestamp >= :cutoff
+              AND kind = 'run'
               {agent_filter}
         """),
             agent_params,

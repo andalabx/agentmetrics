@@ -1,17 +1,18 @@
 """
-Individual run detail endpoint - exposes a single event by trace_id.
+Runs: a list of them, and one run with the steps that make it up.
 """
 
 import json
 import logging
+from datetime import UTC
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.pricing import price_status
-from app.database import get_db
+from app.database import IS_SQLITE, get_db
 from app.db_compat import id_param
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
@@ -22,17 +23,145 @@ router = APIRouter(prefix="/runs", tags=["runs"])
 
 
 def _iso(value: Any) -> str | None:
-    """ISO timestamp; raw SQL yields a datetime on PostgreSQL but plain text on SQLite."""
+    """ISO time marked as UTC. Raw SQL yields a datetime on PostgreSQL but unmarked text on
+    SQLite, and a browser reads an unmarked time as local."""
     if value is None:
         return None
     if isinstance(value, str):
-        return value.replace(" ", "T", 1)
-    return str(value.isoformat())
+        text_value = value.replace(" ", "T", 1)
+        return (
+            text_value
+            if ("+" in text_value[10:] or text_value.endswith("Z"))
+            else text_value + "+00:00"
+        )
+    aware = value if value.tzinfo else value.replace(tzinfo=UTC)
+    return str(aware.isoformat())
+
+
+def _json(value: Any) -> dict[str, Any]:
+    """A JSON column as a dict; SQLite hands it back as text from raw SQL."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return {}
+    return value if isinstance(value, dict) else {}
+
+
+# Stored timestamps have one-second resolution, so steps that happen within the same second are
+# ordered by the collector's own millisecond clock.
+_CLIENT_TS = (
+    "json_extract(run_metadata, '$.ts')"
+    if IS_SQLITE
+    else "CASE WHEN run_metadata->>'ts' ~ '^[0-9]{1,15}$' THEN (run_metadata->>'ts')::bigint END"
+)
+
+_RUN_COLUMNS = """
+    e.trace_id, e.agent_id, e.status, e.duration_ms, e.cost_usd, e.model, e.input_tokens,
+    e.output_tokens, e.error_message, e.step_count, e.tool_calls, e.timestamp
+"""
+
+
+@router.get("")
+def list_runs(
+    agent_id: str | None = None,
+    status: str | None = Query(default=None, max_length=50),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    org: Organization = Depends(get_current_org_from_jwt),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Runs across all agents, newest first. Steps and notes are not runs and are left out."""
+    params: dict[str, Any] = {"org_id": id_param(org.id), "limit": limit, "offset": offset}
+    where = "e.org_id = :org_id AND e.kind = 'run'"
+    if agent_id:
+        where += " AND e.agent_id = :agent_id"
+        params["agent_id"] = agent_id
+    if status:
+        where += " AND e.status = :status"
+        params["status"] = status
+    total = db.execute(text(f"SELECT COUNT(*) FROM events e WHERE {where}"), params).scalar() or 0
+    rows = (
+        db.execute(
+            text(f"""
+        SELECT {_RUN_COLUMNS},
+               (SELECT COUNT(*) FROM events s
+                 WHERE s.org_id = e.org_id AND s.trace_id = e.trace_id
+                   AND s.agent_id = e.agent_id AND s.kind = 'span') AS span_count
+        FROM events e
+        WHERE {where}
+        ORDER BY e.timestamp DESC
+        LIMIT :limit OFFSET :offset
+    """),
+            params,
+        )
+        .mappings()
+        .all()
+    )
+    return {
+        "total": int(total),
+        "runs": [
+            {
+                "trace_id": r["trace_id"],
+                "agent_id": r["agent_id"],
+                "status": r["status"],
+                "duration_ms": r["duration_ms"],
+                "cost_usd": float(r["cost_usd"] or 0),
+                "price_status": price_status(r["model"]),
+                "model": r["model"],
+                "input_tokens": r["input_tokens"],
+                "output_tokens": r["output_tokens"],
+                "error_message": r["error_message"],
+                "step_count": r["step_count"],
+                "tool_calls": r["tool_calls"],
+                "span_count": int(r["span_count"] or 0),
+                "timestamp": _iso(r["timestamp"]),
+            }
+            for r in rows
+        ],
+    }
+
+
+def _step(row: Any) -> dict[str, Any]:
+    meta = _json(row["run_metadata"])
+    return {
+        "id": str(row["id"]),
+        "kind": row["kind"],
+        "name": meta.get("event_name"),
+        "span_id": row["span_id"],
+        "parent_span_id": row["parent_span_id"],
+        "timestamp": _iso(row["timestamp"]),
+        "status": row["status"],
+        "duration_ms": row["duration_ms"],
+        "model": row["model"],
+        "input_tokens": row["input_tokens"],
+        "output_tokens": row["output_tokens"],
+        "cost_usd": float(row["cost_usd"] or 0),
+        "tool_calls": row["tool_calls"],
+        "tool_names": meta.get("tool_names"),
+        "error_message": row["error_message"],
+        "started_at_ms": meta.get("started_at_ms"),
+        "ts": meta.get("ts"),
+        "details": {
+            k: meta[k]
+            for k in (
+                "finish_reason",
+                "response_model",
+                "first_chunk_ms",
+                "aux_task",
+                "status_code",
+                "outcome",
+                "child_role",
+            )
+            if meta.get(k) is not None
+        },
+    }
 
 
 @router.get("/{trace_id}")
 def get_run(
     trace_id: str,
+    agent_id: str | None = None,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -50,13 +179,14 @@ def get_run(
             run_metadata,
             loop_count, cache_read_tokens, cache_write_tokens,
             llm_calls, subagents_spawned, subagent_errors,
-            compactions, resets, images_count, tool_errors, total_tokens
+            compactions, resets, images_count, tool_errors, total_tokens, kind
         FROM events
         WHERE org_id = :org_id AND trace_id = :trace_id
-        ORDER BY timestamp DESC
+          AND (:agent_id IS NULL OR agent_id = :agent_id)
+        ORDER BY CASE WHEN kind = 'run' THEN 0 ELSE 1 END, timestamp DESC
         LIMIT 1
     """),
-            {"org_id": org_id, "trace_id": trace_id},
+            {"org_id": org_id, "trace_id": trace_id, "agent_id": agent_id},
         )
         .mappings()
         .fetchone()
@@ -143,5 +273,23 @@ def get_run(
         if metadata.get("estimated_cost_usd") is not None
         else None,
         "metadata": {k: v for k, v in metadata.items() if k not in _promoted},
+        "kind": r["kind"],
     }
+    steps = (
+        db.execute(
+            text(f"""
+        SELECT id, kind, span_id, parent_span_id, timestamp, status, duration_ms, model,
+               input_tokens, output_tokens, cost_usd, tool_calls, error_message, run_metadata
+        FROM events
+        WHERE org_id = :org_id AND trace_id = :trace_id AND agent_id = :agent_id
+          AND kind IN ('span', 'note')
+        ORDER BY timestamp ASC, {_CLIENT_TS} ASC, id ASC
+        LIMIT 500
+    """),
+            {"org_id": org_id, "trace_id": trace_id, "agent_id": r["agent_id"]},
+        )
+        .mappings()
+        .all()
+    )
+    result["steps"] = [_step(row) for row in steps]
     return result

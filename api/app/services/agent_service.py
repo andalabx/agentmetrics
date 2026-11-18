@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import case, func, or_, text
+from sqlalchemy import case, func, text
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,6 @@ from app.db_compat import (
     id_param,
     json_extract_text,
     json_sql_extract,
-    json_sql_not_eq,
     trunc_day,
 )
 from app.models.event import Event
@@ -31,13 +30,10 @@ from app.schemas.agent import (
 
 _EXCLUDED_AGENTS = {"openclaw-gateway"}
 
-# Exclude session_metrics events from run-level queries — they are session-boundary
-# aggregates emitted by the plugin, not individual agent runs.
-_NOT_SESSION_METRICS = or_(
-    Event.run_metadata.is_(None),
-    json_extract_text(Event.run_metadata, "event_name").is_(None),
-    json_extract_text(Event.run_metadata, "event_name") != "session_metrics",
-)
+# Only runs are counted. Lifecycle hooks, LLM and tool calls are steps of a run, and session
+# summaries are notes; see app.core.event_kinds.
+_RUNS_ONLY = Event.kind == "run"
+_RUNS_ONLY_SQL = "kind = 'run'"
 
 
 def _use_sqlite(db: Session) -> bool:
@@ -48,10 +44,6 @@ def _use_sqlite(db: Session) -> bool:
         return db.connection().dialect.name == "sqlite"
     except Exception:
         return False
-
-
-def _sm_sql(is_sqlite: bool) -> str:
-    return json_sql_not_eq("run_metadata", "event_name", "session_metrics", is_sqlite=is_sqlite)
 
 
 def _retention_since(org_id: uuid.UUID | str, db: Session) -> datetime:
@@ -70,7 +62,7 @@ def get_agents_summary(
         Event.org_id == org_id,
         ~Event.agent_id.in_(_EXCLUDED_AGENTS),
         Event.timestamp >= since,
-        _NOT_SESSION_METRICS,
+        _RUNS_ONLY,
     ]
     if platform:
         filters.append(json_extract_text(Event.run_metadata, "platform") == platform)
@@ -159,7 +151,7 @@ def get_agent_runs(
         Event.org_id == org_id,
         Event.agent_id == agent_id,
         Event.timestamp >= since,
-        _NOT_SESSION_METRICS,
+        _RUNS_ONLY,
     ]
     if platform:
         filters.append(json_extract_text(Event.run_metadata, "platform") == platform)
@@ -182,7 +174,7 @@ def _percentiles(
 ) -> tuple[Any, ...]:
     """Compute p50/p95/p99 latency percentiles, cross-dialect."""
     is_sqlite = _use_sqlite(db)
-    sm = _sm_sql(is_sqlite)
+    sm = _RUNS_ONLY_SQL
     if is_sqlite:
         rows = db.execute(
             text(
@@ -229,7 +221,7 @@ def _meta_aggregates(
 ) -> Row[Any] | None:
     """Aggregate promoted + JSONB-fallback columns, cross-dialect."""
     is_sqlite = _use_sqlite(db)
-    sm = _sm_sql(is_sqlite)
+    sm = _RUNS_ONLY_SQL
 
     def jx(col: str, key: str) -> str:
         return json_sql_extract(col, key, is_sqlite=is_sqlite)
@@ -278,7 +270,7 @@ def _meta_aggregates(
 def _mttr(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) -> float | None:
     """Mean time to recovery — cross-dialect."""
     is_sqlite = _use_sqlite(db)
-    sm = _sm_sql(is_sqlite)
+    sm = _RUNS_ONLY_SQL
     diff_expr = epoch_diff_ms("timestamp", "prev_ts", is_sqlite=is_sqlite)
     sql = text(f"""
         WITH ordered AS (
@@ -361,7 +353,7 @@ def get_agent_detail(org_id: uuid.UUID | str, agent_id: str, db: Session) -> Age
             Event.org_id == org_id,
             Event.agent_id == agent_id,
             Event.timestamp >= since,
-            _NOT_SESSION_METRICS,
+            _RUNS_ONLY,
         )
         .first()
     )
@@ -392,7 +384,7 @@ def get_agent_detail(org_id: uuid.UUID | str, agent_id: str, db: Session) -> Age
             Event.org_id == org_id,
             Event.agent_id == agent_id,
             Event.timestamp >= cost_since,
-            _NOT_SESSION_METRICS,
+            _RUNS_ONLY,
         )
         .group_by(trunc_day(Event.timestamp, is_sqlite=is_sqlite))
         .order_by(text("day"))
@@ -416,7 +408,7 @@ def get_agent_detail(org_id: uuid.UUID | str, agent_id: str, db: Session) -> Age
             Event.agent_id == agent_id,
             Event.model.isnot(None),
             Event.timestamp >= since,
-            _NOT_SESSION_METRICS,
+            _RUNS_ONLY,
         )
         .group_by(Event.model)
         .order_by(func.sum(Event.cost_usd).desc())
@@ -441,7 +433,7 @@ def get_agent_detail(org_id: uuid.UUID | str, agent_id: str, db: Session) -> Age
             Event.org_id == org_id,
             Event.agent_id == agent_id,
             Event.timestamp >= since,
-            _NOT_SESSION_METRICS,
+            _RUNS_ONLY,
         )
         .order_by(Event.timestamp.desc())
         .limit(20)
@@ -457,7 +449,7 @@ def get_agent_detail(org_id: uuid.UUID | str, agent_id: str, db: Session) -> Age
             Event.status == "failed",
             Event.error_message.isnot(None),
             Event.timestamp >= since,
-            _NOT_SESSION_METRICS,
+            _RUNS_ONLY,
         )
         .group_by(Event.error_message)
         .order_by(func.count(Event.id).desc())

@@ -48,7 +48,7 @@ def get_monthly_stats(
                     func.count(Event.id).label("event_count"),
                     func.coalesce(func.sum(Event.cost_usd), 0).label("total_cost"),
                 )
-                .filter(Event.org_id == org_uuid)
+                .filter(Event.org_id == org_uuid, Event.kind == "run")
                 .one()
             )
             result: dict[str, Any] = {
@@ -109,7 +109,7 @@ def get_monthly_stats(
             SELECT COUNT(*) AS event_count, COALESCE(SUM(cost_usd), 0) AS total_cost
             FROM events
             WHERE org_id = :org_id
-              AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
+              AND kind = 'run'
         """),
             {"org_id": org_id},
         ).fetchone()
@@ -179,7 +179,7 @@ def get_daily_cost(
                     func.coalesce(func.sum(Event.cost_usd), 0).label("cost"),
                     func.count(Event.id).label("runs"),
                 )
-                .filter(Event.org_id == org.id, Event.timestamp >= cutoff)
+                .filter(Event.org_id == org.id, Event.timestamp >= cutoff, Event.kind == "run")
                 .group_by(day)
                 .order_by(day)
                 .all()
@@ -201,6 +201,7 @@ def get_daily_cost(
             FROM events
             WHERE org_id = :org_id
               AND timestamp >= NOW() - (:days || ' days')::interval
+              AND kind = 'run'
             GROUP BY day
             ORDER BY day ASC
         """),
@@ -241,7 +242,7 @@ def get_week_comparison(
                     func.avg(Event.duration_ms).label("duration_ms"),
                     func.avg(case((Event.status == "failed", 1.0), else_=0.0)).label("error_rate"),
                 )
-                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d)
+                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d, Event.kind == "run")
                 .one()
             )
             prev = (
@@ -255,6 +256,7 @@ def get_week_comparison(
                     Event.org_id == org_uuid,
                     Event.timestamp >= cutoff_14d,
                     Event.timestamp < cutoff_7d,
+                    Event.kind == "run",
                 )
                 .one()
             )
@@ -312,7 +314,7 @@ def get_week_comparison(
                                            AND timestamp <  now() - INTERVAL '7 days')                            AS prev_duration_ms
             FROM events
             WHERE org_id = :org_id
-              AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
+              AND kind = 'run'
         """),
             {"org_id": org_id},
         ).one()
@@ -382,7 +384,12 @@ def _stats_by_dimension(
                     func.avg(_Event.duration_ms).label("avg_duration_ms"),
                     func.sum(case((_Event.status == "failed", 1), else_=0)).label("failed_runs"),
                 )
-                .filter(_Event.org_id == org_uuid, _Event.timestamp >= cutoff, dim_col.isnot(None))
+                .filter(
+                    _Event.org_id == org_uuid,
+                    _Event.timestamp >= cutoff,
+                    _Event.kind == "run",
+                    dim_col.isnot(None),
+                )
                 .group_by(dim_col)
                 .order_by(func.coalesce(func.sum(_Event.cost_usd), 0).desc())
                 .limit(100)
@@ -412,6 +419,7 @@ def _stats_by_dimension(
                 WHERE org_id=:org_id
                   AND timestamp >= now() - (:wh * INTERVAL '1 hour')
                   AND {field} IS NOT NULL
+                  AND kind = 'run'
                 GROUP BY {field} ORDER BY cost_usd DESC LIMIT 100
             """),
                 {"org_id": org_id, "wh": window_hours},

@@ -124,6 +124,41 @@ def _configure_logging() -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
+def _ensure_sqlite_event_kinds() -> None:
+    """create_all() never alters existing tables. Add the kind and span columns that migration
+    020 adds on PostgreSQL, and classify the rows already stored."""
+    from sqlalchemy import text
+
+    from app.core.event_kinds import sql_case_for_backfill
+    from app.database import engine
+
+    try:
+        with engine.begin() as conn:
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(events)"))}
+            if "kind" not in cols:
+                conn.execute(
+                    text("ALTER TABLE events ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'run'")
+                )
+                name = "json_extract(run_metadata, '$.event_name')"
+                conn.execute(text(f"UPDATE events SET kind = {sql_case_for_backfill(name)}"))
+                logger.info("[startup] Classified existing events as runs, steps and notes")
+            if "span_id" not in cols:
+                conn.execute(text("ALTER TABLE events ADD COLUMN span_id VARCHAR(64)"))
+            if "parent_span_id" not in cols:
+                conn.execute(text("ALTER TABLE events ADD COLUMN parent_span_id VARCHAR(64)"))
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_events_org_kind_ts ON events (org_id, kind, timestamp)"
+                )
+            )
+            conn.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_events_org_trace ON events (org_id, trace_id)")
+            )
+    except Exception:
+        logger.exception("[startup] Could not upgrade the events table for event kinds")
+        raise
+
+
 def _ensure_sqlite_event_idempotency_schema() -> None:
     """create_all() never alters existing tables, so older SQLite DBs lack the event_id
     column and unique indexes that migration 017 adds on PostgreSQL. Mirror that migration."""
@@ -192,6 +227,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         import app.models.organization  # noqa: F401 — the import registers the table on Base.metadata for create_all
 
         Base.metadata.create_all(bind=engine)
+        _ensure_sqlite_event_kinds()
         _ensure_sqlite_event_idempotency_schema()
         logger.info("[startup] SQLite schema ready")
     else:

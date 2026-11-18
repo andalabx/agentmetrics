@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import IS_SQLITE
-from app.db_compat import hour_cutoff, id_param, json_sql_not_eq, timestamp_cutoff
+from app.db_compat import hour_cutoff, id_param, timestamp_cutoff
 
 logger = logging.getLogger(__name__)
 
@@ -240,6 +240,7 @@ def _p95_duration(db: Session, params: dict[str, Any]) -> float | None:
           AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
           AND timestamp >= :cutoff
           AND duration_ms IS NOT NULL
+          AND kind = 'run'
     """
     if not IS_SQLITE:
         row = db.execute(
@@ -273,7 +274,7 @@ def _query_events_fallback(
         "agent_id_filter": agent_id_filter,
     }
     try:
-        _nsm = "AND " + json_sql_not_eq("run_metadata", "event_name", "session_metrics")
+        _nsm = "AND kind = 'run'"
         if metric == "error_rate":
             row = db.execute(
                 text(f"""

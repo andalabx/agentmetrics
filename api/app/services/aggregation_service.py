@@ -140,11 +140,7 @@ def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime
         FROM events
         WHERE timestamp >= :h_start
           AND timestamp <  :h_end
-          AND (
-            run_metadata IS NULL
-            OR json_extract(run_metadata, '$.event_name') IS NULL
-            OR json_extract(run_metadata, '$.event_name') != 'session_metrics'
-          )
+          AND kind = 'run'
     """),
         {"h_start": hour_start, "h_end": hour_end},
     ).fetchall()
@@ -243,11 +239,7 @@ def _aggregate_monthly_usage_sqlite(db: Session) -> None:
             SUM(cost_usd)   AS total_cost_usd
         FROM events
         WHERE strftime('%Y-%m', timestamp) = strftime('%Y-%m', 'now')
-          AND (
-            run_metadata IS NULL
-            OR json_extract(run_metadata, '$.event_name') IS NULL
-            OR json_extract(run_metadata, '$.event_name') != 'session_metrics'
-          )
+          AND kind = 'run'
         GROUP BY org_id, strftime('%Y-%m', timestamp)
     """)
     ).fetchall()
@@ -314,9 +306,7 @@ def _aggregate_metrics_hourly_postgres(db: Session, hour_start_sql: str, hour_en
             FROM events
             WHERE timestamp >= {hour_start_sql}
               AND timestamp <  {hour_end_sql}
-              AND (run_metadata IS NULL
-                   OR run_metadata->>'event_name' IS NULL
-                   OR run_metadata->>'event_name' != 'session_metrics')
+              AND kind = 'run'
         ) sub
         GROUP BY org_id, agent_id
         ON CONFLICT (org_id, agent_id, hour) DO UPDATE SET
@@ -355,9 +345,7 @@ def _aggregate_monthly_usage_postgres(db: Session) -> None:
             now()
         FROM events
         WHERE timestamp >= date_trunc('month', now())
-          AND (run_metadata IS NULL
-               OR run_metadata->>'event_name' IS NULL
-               OR run_metadata->>'event_name' != 'session_metrics')
+          AND kind = 'run'
         GROUP BY org_id
         ON CONFLICT (org_id, year_month) DO UPDATE SET
             event_count    = EXCLUDED.event_count,
