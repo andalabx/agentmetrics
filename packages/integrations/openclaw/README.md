@@ -1,118 +1,80 @@
 # agentmetrics-openclaw
 
-[![npm](https://img.shields.io/npm/v/agentmetrics-openclaw?color=6366f1&label=npm&logo=npm&logoColor=white)](https://www.npmjs.com/package/agentmetrics-openclaw)
-[![License: MIT](https://img.shields.io/badge/license-MIT-6366f1)](../LICENSE)
-
-AgentMetrics integration for [OpenClaw](https://openclaw.dev). Install the plugin, point it at your server, and every agent session reports back to your dashboard automatically showing tokens, cost, tools, subagents, context health, and reliability, all without changing your agent code.
-
----
-
-## Requirements
-
-- OpenClaw 2026.3.2 or later
-- Node.js 22 or later
-- A running AgentMetrics server (see the [main README](../../../README.md) for setup)
-
----
+Traces every OpenClaw run on your own AgentMetrics server: one run with its totals, and a step for each model call, tool call and subagent.
 
 ## Install
 
-```bash
-openclaw plugins install agentmetrics-openclaw
-```
-
----
-
-## Setup
-
-**1. Start AgentMetrics** (if not already running)
+From a checkout of the AgentMetrics repo (the plugin is plain JavaScript: no build step, no dependencies):
 
 ```bash
-# Docker
-docker compose up
-
-# Or Python CLI
-pip install agentmetrics
-agentmetrics dashboard
+openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities
 ```
 
-**2. Set the server URL** (if not running on localhost)
-
-```bash
-# macOS / Linux, permanent
-echo 'export AGENTMETRICS_BASE_URL=http://your-server:8099' >> ~/.bashrc && source ~/.bashrc
-
-# Windows (PowerShell)
-$Env:AGENTMETRICS_BASE_URL = "http://your-server:8099"
-```
-
-Omit this step if your server runs on `http://localhost:8099` (the default).
-
-**3. Trust the plugin** (silences the security scan advisory)
-
-```bash
-openclaw config set plugins.allow '["agentmetrics"]'
-```
-
-**4. Restart the gateway**
-
-```bash
-openclaw gateway restart
-```
-
-**5. Verify**
-
-```bash
-openclaw plugins list
-# agentmetrics   loaded
-```
-
-**6. Set your agent name** (recommended)
-
-In your agent's `openclaw.json`:
+Enable it in `~/.openclaw/openclaw.json`:
 
 ```json
 {
-  "name": "my-agent"
+  "plugins": {
+    "entries": {
+      "agentmetrics": {
+        "enabled": true,
+        "hooks": { "allowConversationAccess": true },
+        "config": {
+          "endpoint": "http://localhost:8099",
+          "apiKey": "am_your_key",
+          "agentId": "my-agent"
+        }
+      }
+    }
+  }
 }
 ```
 
-The `name` field becomes the agent ID in your dashboard. Give each agent a distinct name.
+`allowConversationAccess` is required. OpenClaw only delivers `agent_end` and the token usage (`llm_output`) to plugins that have it. Without it the plugin loads but sees nothing.
 
----
+Restart the gateway (`openclaw gateway restart`), run an agent, and the run appears under **Traces**.
 
-## What gets tracked
+## Settings
 
-Every agent session reports automatically:
+| Setting | Default | |
+| --- | --- | --- |
+| `endpoint` | `http://localhost:8099` | Your AgentMetrics server |
+| `apiKey` | none | Required. `AGENTMETRICS_API_KEY` overrides it |
+| `agentId` | the OpenClaw agent's own id | Name shown in AgentMetrics |
+| `environment` | none | Optional label such as `production` |
+| `captureContent` | `false` | Also send prompts, answers and tool arguments or results (secrets scrubbed, cut to a few thousand characters) |
+| `flushIntervalSeconds`, `maxBatchSize`, `maxQueueSize` | 2, 50, 5000 | Delivery tuning |
+| `enabled` | `true` | Set `false` to stop sending without uninstalling |
 
-| Signal | Detail |
-|---|---|
-| **Cost** | Computed from token counts and model pricing |
-| **Latency** | Wall-clock duration per run |
-| **Tokens** | Input, output, cache read, cache write |
-| **Tools** | Call count, errors, per-tool duration |
-| **Subagents** | Spawned count, error count |
-| **Context health** | Compaction count, reset count |
-| **Reliability** | Success/failure, full error message |
+`AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the config.
 
----
+## What it sends
 
-## Troubleshooting
+| OpenClaw hook | Becomes |
+| --- | --- |
+| `agent_end` | the run: duration, status, tokens, steps |
+| `model_call_started` / `model_call_ended` | a `chat` step: model, duration, time to first byte, outcome |
+| `after_tool_call` | an `execute_tool` step: tool, duration, error |
+| `subagent_spawned` / `subagent_ended` | an `invoke_agent` step; the child's own steps nest under it and its usage rolls up |
+| `llm_input` / `llm_output` | the run's token usage (input, output, cache read/write), billed cost and finish reason |
 
-**"dangerous code patterns" warning on install**  
-Safe to ignore. The plugin reads `AGENTMETRICS_BASE_URL` and makes network calls to the AgentMetrics API. Add `agentmetrics` to `plugins.allow` to suppress it permanently.
+OpenClaw reports token usage once per run, after the run ends, so tokens and cost are on the run, not on each model-call step. The plugin waits up to three seconds after a run ends for that usage.
 
-**"manifest id does not match package name" warning**  
-Not an error. The plugin's internal manifest id is `agentmetrics`; the npm package name is `agentmetrics-openclaw`. Use `agentmetrics` (not the npm name) in `plugins.allow`.
+A run is `success`, or `failed` when OpenClaw says so or when every model call in it failed (OpenClaw can report a run as successful when it delivered an error message as the reply).
 
-**Runs not appearing in the dashboard**  
-1. Verify the plugin loads: `openclaw plugins list`
-2. Check the server is reachable: `openclaw agentmetrics test`
-3. Restart the gateway after any env var change
-4. Confirm your `openclaw.json` has a `name` field
+## Privacy
 
----
+By default only metadata leaves the machine: names, ids, token counts, timings, outcomes and short error text, scrubbed for credentials. Turn on `captureContent` only for agents whose content you are willing to store.
 
-## License
+## Delivery
 
-[MIT](../LICENSE)
+Events are queued in memory and sent in batches, so a slow or unreachable server never slows the agent. Failed batches retry with backoff and are dropped after the last retry; a rejected API key drops without retrying. Event ids are stable, so the server ignores any repeat. When a run ends the plugin sends at once, so short-lived commands such as `openclaw agent --local` still report.
+
+## Development
+
+```bash
+cd packages/integrations/openclaw
+node --test "tests/*.test.js"
+```
+
+Tests replay hook events in the order a live gateway produces them. If you change what the plugin sends, regenerate `tests/golden-events.json` with `node tests/make-golden.mjs`; the API tests post that file to a real server.

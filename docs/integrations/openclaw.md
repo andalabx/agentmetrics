@@ -1,83 +1,80 @@
-# OpenClaw Integration
+# OpenClaw
 
-Track cost, latency, token usage, and errors for agents built with OpenClaw (Claude Code plugin system).
-
-## Overview
-
-OpenClaw is a Claude Code plugin framework. The AgentMetrics OpenClaw integration instruments the Claude Code agent runtime, tracking each agent session as a run.
+Traces every OpenClaw run on your own AgentMetrics server: one run with its totals, and a step for each model call, tool call and subagent.
 
 ## Install
 
+From a checkout of the AgentMetrics repo (the plugin is plain JavaScript: no build step, no dependencies):
+
 ```bash
-npm install agentmetrics-openclaw
+openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities
 ```
 
-Then add to your Claude Code settings:
+Enable it in `~/.openclaw/openclaw.json`:
 
 ```json
 {
-  "plugins": ["agentmetrics-openclaw"]
+  "plugins": {
+    "entries": {
+      "agentmetrics": {
+        "enabled": true,
+        "hooks": { "allowConversationAccess": true },
+        "config": {
+          "endpoint": "http://localhost:8099",
+          "apiKey": "am_your_key",
+          "agentId": "my-agent"
+        }
+      }
+    }
+  }
 }
 ```
 
-## Configuration
+`allowConversationAccess` is required. OpenClaw only delivers `agent_end` and the token usage (`llm_output`) to plugins that have it. Without it the plugin loads but sees nothing.
 
-Set environment variables or add to `CLAUDE.md`:
+Restart the gateway (`openclaw gateway restart`), run an agent, and the run appears under **Traces**.
 
-```
-AGENTMETRICS_API_KEY=am_your_key
-AGENTMETRICS_SERVER_URL=http://localhost:4000
-AGENTMETRICS_AGENT_ID=claude-code-agent
-```
+## Settings
 
-Or configure in code:
+| Setting | Default | |
+| --- | --- | --- |
+| `endpoint` | `http://localhost:8099` | Your AgentMetrics server |
+| `apiKey` | none | Required. `AGENTMETRICS_API_KEY` overrides it |
+| `agentId` | the OpenClaw agent's own id | Name shown in AgentMetrics |
+| `environment` | none | Optional label such as `production` |
+| `captureContent` | `false` | Also send prompts, answers and tool arguments or results (secrets scrubbed, cut to a few thousand characters) |
+| `flushIntervalSeconds`, `maxBatchSize`, `maxQueueSize` | 2, 50, 5000 | Delivery tuning |
+| `enabled` | `true` | Set `false` to stop sending without uninstalling |
 
-```typescript
-import { configure } from "agentmetrics-openclaw";
+`AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the config.
 
-configure({
-  apiKey: "am_your_key",
-  serverUrl: "http://localhost:4000",
-  agentId: "claude-code-agent",
-  environment: "local",
-});
-```
+## What it sends
 
-## What Gets Tracked
+| OpenClaw hook | Becomes |
+| --- | --- |
+| `agent_end` | the run: duration, status, tokens, steps |
+| `model_call_started` / `model_call_ended` | a `chat` step: model, duration, time to first byte, outcome |
+| `after_tool_call` | an `execute_tool` step: tool, duration, error |
+| `subagent_spawned` / `subagent_ended` | an `invoke_agent` step; the child's own steps nest under it and its usage rolls up |
+| `llm_input` / `llm_output` | the run's token usage (input, output, cache read/write), billed cost and finish reason |
 
-| Metric | Source |
-|---|---|
-| Input / output tokens | Claude API usage |
-| Cache read / write tokens | Prompt cache statistics |
-| Cost (USD) | Computed from Claude model pricing |
-| Latency (ms) | Session start → end |
-| Tool calls | Tool use blocks |
-| Compactions | Context window compaction events |
-| Resets | Session resets |
-| Subagents spawned | Subagent invocations |
+OpenClaw reports token usage once per run, after the run ends, so tokens and cost are on the run, not on each model-call step. The plugin waits up to three seconds after a run ends for that usage.
 
-## Custom Model Pricing
+A run is `success`, or `failed` when OpenClaw says so or when every model call in it failed (OpenClaw can report a run as successful when it delivered an error message as the reply).
 
-If you're running proprietary or custom-hosted models through OpenClaw, you can register their pricing at plugin startup using `_registerModelPrices`. This takes priority over the built-in pricing table.
+## Privacy
 
-```typescript
-import { _registerModelPrices } from "agentmetrics-openclaw";
+By default only metadata leaves the machine: names, ids, token counts, timings, outcomes and short error text, scrubbed for credentials. Turn on `captureContent` only for agents whose content you are willing to store.
 
-// Format: model-name-prefix → [input, output, cacheRead?, cacheWrite?] ($ per 1M tokens)
-_registerModelPrices({
-  "my-fine-tuned-claude": [8.00, 24.00, 0.80, 10.00],
-  "my-internal-model":    [2.00,  6.00],
-});
+## Delivery
+
+Events are queued in memory and sent in batches, so a slow or unreachable server never slows the agent. Failed batches retry with backoff and are dropped after the last retry; a rejected API key drops without retrying. Event ids are stable, so the server ignores any repeat. When a run ends the plugin sends at once, so short-lived commands such as `openclaw agent --local` still report.
+
+## Development
+
+```bash
+cd packages/integrations/openclaw
+node --test "tests/*.test.js"
 ```
 
-**Key behaviours:**
-- Keys are matched as prefix — `"my-fine-tuned-claude"` matches `"my-fine-tuned-claude-v2"` and `"my-fine-tuned-claude-20260101"`.
-- Longer prefixes are checked first (more specific wins over generic).
-- Provider namespace is stripped before lookup — `"openai/gpt-4o"` matches the key `"gpt-4o"`.
-- Call `_registerModelPrices` as early as possible (before the first session starts).
-
-## Notes
-
-- Each Claude Code agent session maps to one run in the dashboard.
-- Compaction and reset counts are unique metrics available only through the OpenClaw integration.
-- The OpenClaw plugin includes built-in pricing for 30+ OpenClaw-hosted models (Trinity, Llama-4, DeepSeek, Kimi, GLM, Qwen3, Claude 4.x, etc.). Use `_registerModelPrices` only for models not already in the catalog.
+Tests replay hook events in the order a live gateway produces them. If you change what the plugin sends, regenerate `tests/golden-events.json` with `node tests/make-golden.mjs`; the API tests post that file to a real server.
