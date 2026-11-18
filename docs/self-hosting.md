@@ -178,6 +178,9 @@ server {
 - [ ] Restrict firewall access to ports 8099 (API) and 3099 (dashboard)
 - [ ] Rotate the API key after any suspected compromise (`POST /v1/auth/rotate-key`)
 - [ ] Review WAL file permissions (see below)
+- [ ] Review `GET /v1/audit-log` after any suspected misuse: it records agent deletions and renames, alert-rule changes, org setting changes and key rotations (never secret values)
+
+Ten failed API-key attempts from one address within a minute earn a `429` until the window passes, and any request body over 10 MB (`MAX_REQUEST_BYTES`) is refused with a `413`.
 
 ## WAL File Security (Hermes / OpenClaw)
 

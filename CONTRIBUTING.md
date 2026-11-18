@@ -54,7 +54,19 @@ cd api
 pytest tests/ -v
 ```
 
-Tests use SQLite - no database setup needed.
+Tests use SQLite by default - no database setup needed. Set `ENVIRONMENT=development` in `api/.env.local` if you want the interactive API docs at `/docs` while developing.
+
+To run the suite against PostgreSQL, as CI's PostgreSQL job does, point `DATABASE_URL` at a **disposable** database and confirm the reset. The tests drop the `public` schema and rebuild it from the Alembic migrations, which also runs the migration tests:
+
+```bash
+AGENTMETRICS_TEST_DB_RESET=1 DATABASE_URL=postgresql://user:pass@localhost:5432/amtest pytest tests/
+```
+
+---
+
+## Releases
+
+Package publishing is switched off. The publish workflow only runs its publish jobs when the repository variable `ALLOW_PUBLISH` is set to `true`, so creating a release or dispatching the workflow publishes nothing until a maintainer sets it.
 
 ---
 
