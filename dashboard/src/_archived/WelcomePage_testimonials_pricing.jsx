@@ -12,7 +12,7 @@
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <Reveal type="stamp">
               <div className="mb-14 text-center">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-t2 mb-3">What developers say</p>
+                <p className="text-[11px] uppercase tracking-wide text-t2 mb-3">What developers say</p>
                 <h2 className="text-3xl font-bold tracking-tight text-t1 sm:text-4xl">
                   From the people using it every day.
                 </h2>
@@ -72,8 +72,8 @@
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {/* Free *\/}
               <Reveal type="up" delay={0}>
-              <div className="flex flex-col rounded-[28px] border border-[var(--border)] bg-bg p-5 sm:p-7">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-t2">Free SDK</p>
+              <div className="flex flex-col rounded-xl border border-[var(--border)] bg-bg p-5 sm:p-7">
+                <p className="text-xs font-bold uppercase tracking-wide text-t2">Free SDK</p>
                 <div className="mt-3 flex items-end gap-1">
                   <span className="text-4xl font-bold tracking-tight text-t1">$0</span>
                   <span className="mb-1 text-sm text-t2">forever</span>
@@ -98,11 +98,11 @@
 
               {/* Growth - highlighted *\/}
               <Reveal type="up" delay={90}>
-              <div className="relative flex flex-col rounded-[28px] border-2 border-accent bg-bg p-5 sm:p-7 shadow-[0_0_48px_rgba(0,212,168,0.1)]">
+              <div className="relative flex flex-col rounded-xl border-2 border-accent bg-bg p-5 sm:p-7 shadow-[0_0_48px_rgba(0,212,168,0.1)]">
                 <div className="absolute -top-4 left-1/2 -translate-x-1/2">
                   <span className="inline-flex rounded-full bg-accent px-4 py-1.5 text-xs font-bold text-accent-txt">Most Popular</span>
                 </div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Growth</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-accent">Growth</p>
                 <div className="mt-3 flex items-end gap-1">
                   <span className="text-4xl font-bold tracking-tight text-t1">$79</span>
                   <span className="mb-1 text-sm text-t2">/month</span>
@@ -128,8 +128,8 @@
 
               {/* Pro *\/}
               <Reveal type="up" delay={180}>
-              <div className="flex flex-col rounded-[28px] border border-[var(--border)] bg-bg p-5 sm:p-7">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-t2">Pro</p>
+              <div className="flex flex-col rounded-xl border border-[var(--border)] bg-bg p-5 sm:p-7">
+                <p className="text-xs font-bold uppercase tracking-wide text-t2">Pro</p>
                 <div className="mt-3 flex items-end gap-1">
                   <span className="text-4xl font-bold tracking-tight text-t1">$399</span>
                   <span className="mb-1 text-sm text-t2">/month</span>
@@ -156,10 +156,10 @@
 
             {/* Enterprise row *\/}
             <Reveal type="up" delay={60}>
-            <div className="mt-5 rounded-[28px] border border-[var(--border)] bg-bg p-7">
+            <div className="mt-5 rounded-xl border border-[var(--border)] bg-bg p-7">
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex-1">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-t2">Enterprise</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-t2">Enterprise</p>
                   <p className="mt-2 text-lg font-bold text-t1">Custom pricing</p>
                   <p className="mt-1 text-sm text-t2">For organizations that need control, compliance, and dedicated support.</p>
                   <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">

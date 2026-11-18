@@ -25,9 +25,9 @@ export default {
         t3: "var(--text-3)",
 
         // ── Semantic data colors ───────────────────────────────────────────────
-        cost:    "#F59E0B",   // amber  — spend, warnings
-        savings: "#10B981",   // emerald — improvements
-        danger:  "#EF4444",   // red    — errors, failures
+        cost:    "var(--warn)",   // amber — warnings only
+        savings: "var(--accent)",   // improvements use the accent; green is not part of the palette
+        danger:  "var(--danger)",   // red — errors, failures
       },
 
       borderColor: {
@@ -43,13 +43,20 @@ export default {
 
       fontFamily: {
         sans:    ["Inter", "system-ui", "sans-serif"],
-        display: ["Space Grotesk", "system-ui", "sans-serif"],
+        display: ["Inter", "system-ui", "sans-serif"],
         mono:    ["Geist Mono", "ui-monospace", "Cascadia Code", "monospace"],
       },
 
+      // Tighter scale than Tailwind's default: cards are 10px, controls 6-8px.
       borderRadius: {
-        card:  "16px",
-        card2: "20px",
+        sm: "4px",
+        md: "6px",
+        lg: "8px",
+        xl: "10px",
+        "2xl": "10px",
+        "3xl": "12px",
+        card:  "10px",
+        card2: "12px",
       },
     },
   },

@@ -39,7 +39,7 @@ export default function AgentCard({ agent }) {
   return (
     <div
       onClick={() => navigate(`/agents/${encodeURIComponent(agent.agent_id)}`)}
-      className="cursor-pointer rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card transition-colors hover:border-accent/30 hover:bg-[var(--surface-2)]"
+      className="cursor-pointer rounded-xl border border-[var(--border)] bg-surface p-5  transition-colors hover:border-accent/30 hover:bg-[var(--surface-2)]"
     >
       <div className="mb-4 flex items-start justify-between gap-2">
         <div className="min-w-0">

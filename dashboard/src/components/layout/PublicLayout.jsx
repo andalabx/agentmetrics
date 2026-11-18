@@ -162,7 +162,7 @@ function PublicFooter() {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-t2">Product</p>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-t2">Product</p>
             <ul className="mt-4 flex flex-col gap-2.5">
               {[
                 { label: "Docs",          href: "/docs" },
@@ -184,7 +184,7 @@ function PublicFooter() {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-t2">Developers</p>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-t2">Developers</p>
             <ul className="mt-4 flex flex-col gap-2.5">
               {[
                 { label: "Quickstart",     href: "/docs/quickstart" },
@@ -205,7 +205,7 @@ function PublicFooter() {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-t2">Resources</p>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-t2">Resources</p>
             <ul className="mt-4 flex flex-col gap-2.5">
               {[
                 { label: "Blog",       href: "/blog" },
@@ -222,7 +222,7 @@ function PublicFooter() {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-t2">Company</p>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-t2">Company</p>
             <ul className="mt-4 flex flex-col gap-2.5">
               {[
                 { label: "About",   href: "/about" },

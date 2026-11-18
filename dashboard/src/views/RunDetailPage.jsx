@@ -63,8 +63,8 @@ function ExecutionSummary({ run }) {
   if (stats.length === 0) return null;
 
   return (
-    <div className="rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card">
-      <p className="text-[10px] uppercase tracking-[0.2em] text-t2 mb-4">Execution summary</p>
+    <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
+      <p className="text-[10px] uppercase tracking-wide text-t2 mb-4">Execution summary</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
         {stats.map(({ label, value, color }) => (
           <div key={label} className="flex flex-col gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-3">
@@ -117,8 +117,8 @@ function PlatformDetails({ run }) {
   };
 
   return (
-    <div className="rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card">
-      <p className="text-[10px] uppercase tracking-[0.2em] text-t2 mb-1">Integration details</p>
+    <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
+      <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Integration details</p>
       <h3 className="text-sm font-bold text-t1 mb-4">{platformLabels[run.platform] || run.platform}</h3>
       <div>
         {items.map(({ label, value }) => (
@@ -208,11 +208,11 @@ export default function RunDetailPage({ traceId: traceIdProp }) {
         {loading ? (
           <div className="space-y-4">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="animate-pulse rounded-[28px] border border-[var(--border)] bg-surface p-6 h-32" />
+              <div key={i} className="animate-pulse rounded-xl border border-[var(--border)] bg-surface p-6 h-32" />
             ))}
           </div>
         ) : error ? (
-          <div className="rounded-[28px] border border-danger/20 bg-danger/[0.04] p-8 text-center">
+          <div className="rounded-xl border border-danger/20 bg-danger/[0.04] p-8 text-center">
             <p className="text-sm font-semibold text-danger">{error}</p>
             <button onClick={() => navigate(-1)} className="mt-4 text-xs text-t2 transition-colors hover:text-t1">← Go back</button>
           </div>
@@ -220,7 +220,7 @@ export default function RunDetailPage({ traceId: traceIdProp }) {
           <div className="flex flex-col gap-5">
 
             {/* Header */}
-            <div className="rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card">
+            <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -267,8 +267,8 @@ export default function RunDetailPage({ traceId: traceIdProp }) {
 
             {/* Cost reconciliation */}
             {run.estimated_cost_usd != null && (
-              <div className="rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card">
-                <p className="text-[10px] uppercase tracking-[0.2em] text-t2 mb-1">Cost reconciliation</p>
+              <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
+                <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Cost reconciliation</p>
                 <h3 className="text-sm font-bold text-t1 mb-4">Estimated vs actual</h3>
                 <div className="flex flex-col gap-0">
                   <div className="flex items-center justify-between py-2.5 border-b border-[var(--border)]">
@@ -299,13 +299,13 @@ export default function RunDetailPage({ traceId: traceIdProp }) {
 
             {/* Token usage */}
             {(run.input_tokens || run.output_tokens) ? (
-              <div className="rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card">
-                <p className="text-[10px] uppercase tracking-[0.2em] text-t2 mb-1">Token usage</p>
+              <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
+                <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Token usage</p>
                 <h3 className="text-sm font-bold text-t1 mb-4">{(totalTokens).toLocaleString()} total tokens</h3>
                 <div className="flex flex-col gap-2.5">
                   <TokenBar label="Input tokens"       value={run.input_tokens}        total={totalTokens} color="var(--accent)" />
-                  <TokenBar label="Output tokens"      value={run.output_tokens}       total={totalTokens} color="#10B981" />
-                  <TokenBar label="Cache read"         value={run.cache_read_tokens}   total={totalTokens} color="#F59E0B" />
+                  <TokenBar label="Output tokens"      value={run.output_tokens}       total={totalTokens} color="var(--accent)" />
+                  <TokenBar label="Cache read"         value={run.cache_read_tokens}   total={totalTokens} color="var(--warn)" />
                   <TokenBar label="Cache write"        value={run.cache_write_tokens}  total={totalTokens} color="#8B5CF6" />
                 </div>
                 {run.model && (
@@ -315,8 +315,8 @@ export default function RunDetailPage({ traceId: traceIdProp }) {
             ) : null}
 
             {/* Metadata */}
-            <div className="rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-t2 mb-1">Run metadata</p>
+            <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
+              <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Run metadata</p>
               <h3 className="text-sm font-bold text-t1 mb-4">Details</h3>
               <div>
                 <MetaRow label="Agent"              value={run.agent_id}                mono />

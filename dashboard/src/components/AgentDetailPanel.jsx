@@ -3,23 +3,20 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAgentRuns } from "../api/agents";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip as RTooltip, ResponsiveContainer, Cell,
+  BarChart, Bar, XAxis, YAxis,
+  Tooltip as RTooltip, ResponsiveContainer,
 } from "recharts";
 import { useAgentData, useAgentRename } from "../hooks/useAgentData";
+import { Dot, Button, Empty, Skeleton, th } from "./ui";
 import { fmtMs, fmtDur, fmtRunCost, timeSince, agentDisplayName, healthOf } from "../lib/helpers";
 
-const statusConfig = {
-  healthy:  { color: "text-savings", bg: "border-savings/25 bg-savings/[0.06]", dot: "bg-savings",  label: "Healthy" },
-  degraded: { color: "text-cost",    bg: "border-cost/25 bg-cost/[0.06]",       dot: "bg-cost",     label: "Degraded" },
-  critical: { color: "text-danger",  bg: "border-danger/25 bg-danger/[0.06]",   dot: "bg-danger",   label: "Critical" },
-};
+const TONE = { healthy: "ok", degraded: "warn", critical: "bad" };
 
 function MiniStat({ label, value, valueClass = "text-t1" }) {
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-3">
-      <p className="text-[10px] uppercase tracking-[0.14em] text-t2">{label}</p>
-      <p className={`mt-1.5 text-lg font-bold tracking-tight ${valueClass}`}>{value}</p>
+    <div className="px-3 py-2.5">
+      <p className="text-xs text-t3">{label}</p>
+      <p className={`mt-0.5 font-mono text-base tabular-nums ${valueClass}`}>{value}</p>
     </div>
   );
 }
@@ -31,48 +28,38 @@ MiniStat.propTypes = {
 };
 
 function MiniRunsTable({ runs }) {
-  if (!runs?.length) {
-    return <p className="py-6 text-center text-xs text-t2">No runs recorded yet.</p>;
-  }
+  if (!runs?.length) return <Empty>No runs yet</Empty>;
   return (
-    <div className="overflow-x-auto rounded-2xl border border-[var(--border)]">
-      <table className="w-full text-xs">
+    <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
+      <table className="w-full">
         <thead>
-          <tr className="border-b border-[var(--border)] bg-[var(--surface-2)] text-left text-[10px] uppercase tracking-[0.14em] text-t2">
-            <th className="px-3 py-2.5 font-semibold">Trace</th>
-            <th className="px-3 py-2.5 font-semibold">Status</th>
-            <th className="px-3 py-2.5 font-semibold text-right">Duration</th>
-            <th className="px-3 py-2.5 font-semibold text-right">Cost</th>
-            <th className="px-3 py-2.5 font-semibold text-right">Time</th>
+          <tr className="border-b border-[var(--border)]">
+            <th className={th}>Trace</th>
+            <th className={th}>Status</th>
+            <th className={`${th} text-right`}>Duration</th>
+            <th className={`${th} text-right`}>Cost</th>
+            <th className={`${th} text-right`}>Time</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--border)]">
+        <tbody>
           {runs.map((run) => (
-            <tr key={run.trace_id} className="hover:bg-[var(--surface-2)] transition-colors">
-              <td className="px-3 py-2.5">
-                <Link
-                  to={`/runs/${run.trace_id}`}
-                  className="font-mono text-[10px] text-accent hover:underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {run.trace_id.slice(0, 8)}…
+            <tr key={run.trace_id} className="border-b border-[var(--border-muted)] last:border-0 hover:bg-[var(--surface-2)]">
+              <td className="px-4 py-2">
+                <Link to={`/runs/${run.trace_id}`} className="font-mono text-xs text-t1 hover:underline">
+                  {run.trace_id.slice(0, 8)}
                 </Link>
               </td>
-              <td className="px-3 py-2.5">
-                <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] ${
-                  run.status === "success"
-                    ? "border-savings/25 bg-savings/10 text-savings"
-                    : "border-danger/25 bg-danger/10 text-danger"
-                }`}>
-                  {run.status}
+              <td className="px-4 py-2">
+                <span className="inline-flex items-center gap-1.5 text-xs text-t2">
+                  <Dot tone={run.status === "success" ? "ok" : "bad"} />{run.status}
                 </span>
               </td>
-              <td className="px-3 py-2.5 text-right font-mono text-t2">{fmtDur(run.duration_ms)}</td>
-              <td className="px-3 py-2.5 text-right font-mono text-cost">
-                {run.cost_usd != null ? fmtRunCost(run, 4) : "-"}
+              <td className="px-4 py-2 text-right font-mono text-xs tabular-nums text-t2">{fmtDur(run.duration_ms)}</td>
+              <td className="px-4 py-2 text-right font-mono text-xs tabular-nums text-t2">
+                {run.cost_usd != null ? fmtRunCost(run, 4) : "—"}
               </td>
-              <td className="px-3 py-2.5 text-right text-t2">
-                {run.started_at ? timeSince(run.started_at) : "-"}
+              <td className="px-4 py-2 text-right font-mono text-xs tabular-nums text-t3">
+                {run.started_at ? timeSince(run.started_at) : "—"}
               </td>
             </tr>
           ))}
@@ -109,184 +96,101 @@ export default function AgentDetailPanel({ agentId, onClose }) {
   if (!agentId) return null;
 
   const h = agent ? healthOf(agent.success_rate) : null;
-  const cfg = h ? statusConfig[h] : null;
   const displayName = agentDisplayName(agentId, namesMap);
 
   return (
     <div className="flex h-full flex-col bg-surface">
-      {/* Panel header */}
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* health badge */}
-            {cfg && (
-              <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${cfg.bg} ${cfg.color}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot} ${h === "critical" ? "animate-pulse" : ""}`} />
-                {cfg.label}
-              </span>
-            )}
-          </div>
-
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+        <div className="min-w-0">
           {!renaming ? (
-            <div className="mt-1.5 flex items-center gap-2">
-              <h2 className="truncate text-base font-bold text-t1">{displayName}</h2>
+            <div className="flex items-center gap-2">
+              {h && <Dot tone={TONE[h]} />}
+              <h2 className="truncate text-sm font-semibold text-t1">{displayName}</h2>
               {agent && (
-                <button
-                  onClick={startRename}
-                  className="shrink-0 rounded-lg border border-[var(--border)] p-1 text-t2 transition-colors hover:border-accent/40 hover:text-accent"
-                  title="Rename agent"
-                >
+                <button onClick={startRename} title="Rename" aria-label="Rename" className="rounded-md p-1 text-t3 hover:bg-[var(--surface-2)] hover:text-t1">
                   <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.2 5.2l3.6 3.6M16.7 3.7a2.5 2.5 0 113.6 3.6L6.5 21H3v-3.6L16.7 3.7z" />
                   </svg>
                 </button>
               )}
             </div>
           ) : (
-            <div className="mt-1.5 flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <input
                 autoFocus
-                type="text"
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") saveRename();
-                  if (e.key === "Escape") cancelRename();
-                }}
-                placeholder="Display name..."
-                className="w-36 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-sm text-t1 placeholder:text-t2 focus:border-accent/50 focus:outline-none focus:ring-1 focus:ring-accent/50"
+                onKeyDown={(e) => { if (e.key === "Enter") saveRename(); if (e.key === "Escape") cancelRename(); }}
+                placeholder="Display name"
+                className="h-7 w-40 rounded-md border border-[var(--border-strong)] bg-transparent px-2 text-[13px] text-t1 focus:border-accent focus:outline-none"
               />
-              <button
-                onClick={() => saveRename()}
-                disabled={savingName}
-                className="rounded-lg bg-accent px-2.5 py-1 text-[10px] font-semibold text-accent-txt transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {savingName ? "..." : "Save"}
-              </button>
-              <button
-                onClick={cancelRename}
-                className="text-[10px] text-t2 hover:text-t1"
-              >
-                Cancel
-              </button>
+              <Button onClick={() => saveRename()} disabled={savingName} className="h-7">{savingName ? "…" : "Save"}</Button>
             </div>
           )}
-
-          {namesMap[agentId] && !renaming && (
-            <p className="mt-0.5 font-mono text-[10px] text-t2">{agentId}</p>
-          )}
-          {agent?.last_seen && (
-            <p className="mt-0.5 text-[11px] text-t2">Last event {timeSince(agent.last_seen)}</p>
-          )}
+          <p className="mt-0.5 font-mono text-[11px] text-t3">
+            {namesMap[agentId] && !renaming ? `${agentId} · ` : ""}
+            {agent?.last_seen ? `seen ${timeSince(agent.last_seen)}` : ""}
+          </p>
         </div>
-
-        {/* Close button */}
-        <button
-          onClick={onClose}
-          className="shrink-0 rounded-xl border border-[var(--border)] p-1.5 text-t2 transition-colors hover:border-[var(--border-hover)] hover:text-t1"
-          title="Close panel"
-        >
+        <button onClick={onClose} title="Close" aria-label="Close" className="rounded-md p-1.5 text-t3 hover:bg-[var(--surface-2)] hover:text-t1">
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
 
-      {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
         {loading ? (
-          <div className="flex flex-1 items-center justify-center py-12 text-sm text-t2">
-            Loading…
-          </div>
+          <Skeleton className="h-24" />
         ) : error ? (
-          <div className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</div>
+          <p className="rounded-lg border border-danger/30 px-3 py-2 text-[13px] text-danger">{error}</p>
         ) : agent ? (
           <>
-            {/* 5 stat cards */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-3 divide-x divide-[var(--border)] rounded-lg border border-[var(--border)]">
               <MiniStat
-                label="Success rate"
+                label="Success"
                 value={`${agent.success_rate.toFixed(1)}%`}
-                valueClass={agent.success_rate >= 95 ? "text-savings" : agent.success_rate >= 80 ? "text-cost" : "text-danger"}
+                valueClass={agent.success_rate >= 95 ? "text-t1" : agent.success_rate >= 80 ? "text-cost" : "text-danger"}
               />
-              <MiniStat
-                label="Total cost"
-                value={`$${agent.total_cost.toFixed(4)}`}
-                valueClass="text-cost"
-              />
-              <MiniStat
-                label="Runs"
-                value={agent.total_calls.toLocaleString()}
-                valueClass="text-t1"
-              />
-              <MiniStat
-                label="p95 latency"
-                value={fmtMs(agent.latency?.p95)}
-                valueClass={
-                  agent.latency?.p95 == null ? "text-t2"
-                  : agent.latency.p95 < 2000 ? "text-savings"
-                  : agent.latency.p95 < 5000 ? "text-cost"
-                  : "text-danger"
-                }
-              />
-              <MiniStat
-                label="Failed"
-                value={agent.failed.toLocaleString()}
-                valueClass={agent.failed > 0 ? "text-danger" : "text-savings"}
-              />
+              <MiniStat label="Runs" value={agent.total_calls.toLocaleString()} />
+              <MiniStat label="Failed" value={agent.failed.toLocaleString()} valueClass={agent.failed > 0 ? "text-danger" : "text-t1"} />
+            </div>
+            <div className="grid grid-cols-2 divide-x divide-[var(--border)] rounded-lg border border-[var(--border)]">
+              <MiniStat label="Cost" value={agent.total_cost ? `$${agent.total_cost.toFixed(4)}` : "—"} />
+              <MiniStat label="p95 latency" value={fmtMs(agent.latency?.p95)} />
             </div>
 
-            {/* 24h chart */}
             {hourlyData.length > 0 && (
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-                <p className="mb-3 text-[10px] uppercase tracking-[0.14em] text-t2">Run volume, last 24 h</p>
-                <ResponsiveContainer width="100%" height={110}>
+              <div>
+                <p className="mb-2 text-xs text-t3">Runs, last 24h</p>
+                <ResponsiveContainer width="100%" height={100}>
                   <BarChart data={hourlyData} margin={{ top: 2, right: 2, left: 0, bottom: 0 }} barCategoryGap="20%">
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis
-                      dataKey="hour"
-                      tick={{ fill: "var(--text-3)", fontSize: 9 }}
-                      tickLine={false}
-                      axisLine={false}
-                      interval="preserveStartEnd"
-                    />
-                    <YAxis
-                      tick={{ fill: "var(--text-3)", fontSize: 9 }}
-                      tickLine={false}
-                      axisLine={false}
-                      allowDecimals={false}
-                      width={22}
-                    />
+                    <XAxis dataKey="hour" tick={{ fill: "var(--text-3)", fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                    <YAxis tick={{ fill: "var(--text-3)", fontSize: 10 }} tickLine={false} axisLine={false} allowDecimals={false} width={22} />
                     <RTooltip
                       content={({ active, payload, label }) => {
                         if (!active || !payload?.length) return null;
                         return (
-                          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, padding: "5px 10px", fontSize: 11 }}>
-                            <p style={{ color: "var(--text-3)", marginBottom: 2 }}>{label}</p>
-                            <p style={{ color: "#6366f1", fontWeight: 600 }}>{payload[0]?.value} runs</p>
-                            {payload[1]?.value > 0 && <p style={{ color: "#EF4444" }}>{payload[1].value} failed</p>}
+                          <div className="rounded-md border border-[var(--border)] bg-surface px-2.5 py-1.5 text-xs">
+                            <p className="text-t3">{label}</p>
+                            <p className="font-mono text-t1">{payload[0]?.value} runs</p>
+                            {payload[1]?.value > 0 && <p className="font-mono text-danger">{payload[1].value} failed</p>}
                           </div>
                         );
                       }}
                       cursor={{ fill: "var(--surface-2)" }}
                     />
-                    <Bar dataKey="runs" radius={[3, 3, 0, 0]}>
-                      {hourlyData.map((d, i) => (
-                        <Cell key={i} fill={d.failed > 0 ? "#F59E0B" : "#6366f1"} fillOpacity={0.7} />
-                      ))}
-                    </Bar>
-                    <Bar dataKey="failed" radius={[3, 3, 0, 0]} fill="#EF4444" fillOpacity={0.6} />
+                    <Bar dataKey="runs" radius={[2, 2, 0, 0]} fill="var(--accent)" fillOpacity={0.85} />
+                    <Bar dataKey="failed" radius={[2, 2, 0, 0]} fill="var(--danger)" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             )}
 
-            {/* Recent runs */}
             <div>
-              <p className="mb-2 text-[10px] uppercase tracking-[0.14em] text-t2">Recent runs</p>
+              <p className="mb-2 text-xs text-t3">Recent runs</p>
               <MiniRunsTable runs={runs} />
             </div>
-
           </>
         ) : null}
       </div>

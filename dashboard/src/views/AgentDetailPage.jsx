@@ -12,9 +12,9 @@ import { timeSince, fmtMs, latencyColor, agentDisplayName } from "../lib/helpers
 
 function StatCard({ label, value, sub, valueClass = "text-t1", icon }) {
   return (
-    <div className="rounded-[28px] border border-[var(--border)] bg-surface px-5 py-5 shadow-card">
+    <div className="rounded-xl border border-[var(--border)] bg-surface px-5 py-5 ">
       {icon && <div className="mb-3 text-t2">{icon}</div>}
-      <p className="text-[10px] uppercase tracking-[0.18em] text-t2">{label}</p>
+      <p className="text-[10px] uppercase tracking-wide text-t2">{label}</p>
       <p className={`mt-2.5 text-2xl font-bold tracking-tight ${valueClass}`}>{value}</p>
       {sub && <p className="mt-1.5 text-xs leading-5 text-t2">{sub}</p>}
     </div>
@@ -24,7 +24,7 @@ function StatCard({ label, value, sub, valueClass = "text-t1", icon }) {
 function DimBadge({ label, value, color, bg }) {
   return (
     <div className={`flex flex-col rounded-2xl border px-4 py-3 ${bg}`}>
-      <p className="text-[10px] uppercase tracking-[0.14em] text-t2">{label}</p>
+      <p className="text-[10px] uppercase tracking-wide text-t2">{label}</p>
       <p className={`mt-1 text-base font-bold ${color}`}>{value}</p>
     </div>
   );
@@ -36,7 +36,7 @@ function LatencyBar({ label, ms, maxMs }) {
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-t2">{label}</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-t2">{label}</span>
         <span className={`font-mono text-sm font-bold ${latencyColor(ms)}`}>{fmtMs(ms)}</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
@@ -48,9 +48,9 @@ function LatencyBar({ label, ms, maxMs }) {
 
 function Section({ eyebrow, eyebrowColor = "text-t2", title, description, children }) {
   return (
-    <section className="rounded-[28px] border border-[var(--border)] bg-surface shadow-card overflow-hidden">
+    <section className="rounded-xl border border-[var(--border)] bg-surface  overflow-hidden">
       <div className="px-6 pt-6 pb-0 sm:px-7 sm:pt-7">
-        <p className={`text-xs uppercase tracking-[0.18em] ${eyebrowColor}`}>{eyebrow}</p>
+        <p className={`text-xs uppercase tracking-wide ${eyebrowColor}`}>{eyebrow}</p>
         <h2 className="mt-2 text-xl font-bold tracking-tight text-t1">{title}</h2>
         {description && <p className="mt-2 max-w-2xl text-sm leading-7 text-t2">{description}</p>}
       </div>
@@ -108,7 +108,7 @@ function SLAWidget({ p95Ms }) {
     <div className={`rounded-2xl border px-5 py-4 ${met === null ? "border-[var(--border)] bg-[var(--surface-2)]" : met ? "border-savings/25 bg-savings/[0.04]" : "border-danger/25 bg-danger/[0.04]"}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.16em] text-t2">SLA (p95)</p>
+          <p className="text-[10px] uppercase tracking-wide text-t2">SLA (p95)</p>
           <p className={`mt-2 text-3xl font-bold tracking-tight ${met === null ? "text-t2" : met ? "text-savings" : "text-danger"}`}>
             {p95Ms != null ? fmtMs(p95Ms) : "N/A"}
           </p>
@@ -215,7 +215,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
 
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
 
-        <section className="rounded-[28px] border border-[var(--border)] bg-surface p-6 shadow-card sm:p-7">
+        <section className="rounded-xl border border-[var(--border)] bg-surface p-6  sm:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <button
@@ -227,7 +227,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                 </svg>
                 All agents
               </button>
-              <p className="mt-5 text-xs uppercase tracking-[0.18em] text-accent">Agent detail</p>
+              <p className="mt-5 text-xs uppercase tracking-wide text-accent">Agent detail</p>
               <div className="mt-2 flex items-center gap-3">
                 <h1 className="text-3xl font-bold tracking-tight text-t1 sm:text-4xl break-all">
                   {agentDisplayName(agentId, namesMap)}
@@ -327,9 +327,9 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
 
         {/* Per-agent savings banner */}
         {agentSavings && (
-          <div className="rounded-[28px] border border-savings/25 bg-savings/[0.04] px-6 py-5 flex items-center justify-between gap-4">
+          <div className="rounded-xl border border-savings/25 bg-savings/[0.04] px-6 py-5 flex items-center justify-between gap-4">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.18em] text-savings/70">Potential monthly savings</p>
+              <p className="text-[10px] uppercase tracking-wide text-savings/70">Potential monthly savings</p>
               <p className="mt-1 text-2xl font-bold text-savings">
                 ${agentSavings.total < 1 ? agentSavings.total.toFixed(4) : agentSavings.total.toFixed(2)}
                 <span className="text-sm font-normal text-t2">/mo</span>
@@ -397,7 +397,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
               {agent.mttr_ms != null && (
                 <div className="mt-6 border-t border-[var(--border)] pt-6">
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-5 py-4 sm:w-1/2">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-t2">Mean recovery time</p>
+                    <p className="text-[10px] uppercase tracking-wide text-t2">Mean recovery time</p>
                     <p className={`mt-2 text-2xl font-bold ${agent.mttr_ms < 30000 ? "text-savings" : "text-cost"}`}>
                       {fmtMs(agent.mttr_ms)}
                     </p>
@@ -423,7 +423,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
               {/* Hourly run volume – last 24h */}
               {hourlyData.length > 0 && (
                 <div className="mt-6 border-t border-[var(--border)] pt-6">
-                  <p className="text-xs uppercase tracking-[0.16em] text-t2 mb-4">Run volume, last 24 hours</p>
+                  <p className="text-xs uppercase tracking-wide text-t2 mb-4">Run volume, last 24 hours</p>
                   <ResponsiveContainer width="100%" height={140}>
                     <BarChart data={hourlyData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="20%">
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -436,7 +436,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: "6px 12px", fontSize: 12 }}>
                               <p style={{ color: "var(--text-3)", marginBottom: 2 }}>{label}</p>
                               <p style={{ color: "#6366f1", fontWeight: 600 }}>{payload[0]?.value} runs</p>
-                              {payload[1]?.value > 0 && <p style={{ color: "#EF4444" }}>{payload[1].value} failed</p>}
+                              {payload[1]?.value > 0 && <p style={{ color: "var(--danger)" }}>{payload[1].value} failed</p>}
                             </div>
                           );
                         }}
@@ -444,10 +444,10 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                       />
                       <Bar dataKey="runs" radius={[4, 4, 0, 0]}>
                         {hourlyData.map((d, i) => (
-                          <Cell key={i} fill={d.failed > 0 ? "#F59E0B" : "#6366f1"} fillOpacity={0.7} />
+                          <Cell key={i} fill={d.failed > 0 ? "var(--warn)" : "#6366f1"} fillOpacity={0.7} />
                         ))}
                       </Bar>
-                      <Bar dataKey="failed" radius={[4, 4, 0, 0]} fill="#EF4444" fillOpacity={0.6} />
+                      <Bar dataKey="failed" radius={[4, 4, 0, 0]} fill="var(--danger)" fillOpacity={0.6} />
                     </BarChart>
                   </ResponsiveContainer>
                   <p className="mt-2 text-[10px] text-t3">Green = successful runs. Amber = hour had failures. Red bars = failed count.</p>
@@ -457,13 +457,13 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
               {/* Model breakdown */}
               {hasModels && (
                 <div className="mt-6 border-t border-[var(--border)] pt-6">
-                  <p className="text-xs uppercase tracking-[0.16em] text-t2 mb-4">Spend by model</p>
+                  <p className="text-xs uppercase tracking-wide text-t2 mb-4">Spend by model</p>
                   <div className="overflow-x-auto rounded-2xl border border-[var(--border)]">
                     <table className="w-full text-left text-sm">
                       <thead className="border-b border-[var(--border)]">
                         <tr>
                           {["Model", "Cost", "Calls", "Input tokens", "Output tokens", "$/call"].map((h) => (
-                            <th key={h} className={`px-4 py-3 text-[10px] font-bold uppercase tracking-[0.14em] text-t2 ${h !== "Model" ? "text-right" : ""}`}>
+                            <th key={h} className={`px-4 py-3 text-[10px] font-bold uppercase tracking-wide text-t2 ${h !== "Model" ? "text-right" : ""}`}>
                               {h}
                             </th>
                           ))}
@@ -519,7 +519,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                     { label: "Subagents spawned",  value: (agent.total_subagents_spawned ?? 0).toLocaleString(),  color: "text-t1" },
                   ].map(({ label, value, color }) => (
                     <div key={label} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4">
-                      <p className="text-[10px] uppercase tracking-[0.14em] text-t2">{label}</p>
+                      <p className="text-[10px] uppercase tracking-wide text-t2">{label}</p>
                       <p className={`mt-2 font-mono text-xl font-bold ${color}`}>{value}</p>
                     </div>
                   ))}
@@ -529,14 +529,14 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                 {(agent.total_compactions > 0 || agent.total_resets > 0) && (
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className={`rounded-2xl border px-4 py-4 ${agent.total_compactions > 0 ? "border-cost/25 bg-cost/[0.04]" : "border-[var(--border)] bg-[var(--surface-2)]"}`}>
-                      <p className="text-[10px] uppercase tracking-[0.14em] text-t2">Context compactions</p>
+                      <p className="text-[10px] uppercase tracking-wide text-t2">Context compactions</p>
                       <p className={`mt-2 font-mono text-xl font-bold ${agent.total_compactions > 0 ? "text-cost" : "text-savings"}`}>
                         {agent.total_compactions ?? 0}
                       </p>
                       <p className="mt-1 text-xs text-t2">Times the context window was compacted to save tokens.</p>
                     </div>
                     <div className={`rounded-2xl border px-4 py-4 ${agent.total_resets > 0 ? "border-danger/25 bg-danger/[0.04]" : "border-[var(--border)] bg-[var(--surface-2)]"}`}>
-                      <p className="text-[10px] uppercase tracking-[0.14em] text-t2">Session resets</p>
+                      <p className="text-[10px] uppercase tracking-wide text-t2">Session resets</p>
                       <p className={`mt-2 font-mono text-xl font-bold ${agent.total_resets > 0 ? "text-danger" : "text-savings"}`}>
                         {agent.total_resets ?? 0}
                       </p>
@@ -548,7 +548,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                 {/* Top tools */}
                 {agent.top_tools?.length > 0 && (
                   <div className="mt-4 border-t border-[var(--border)] pt-4">
-                    <p className="text-[10px] uppercase tracking-[0.14em] text-t2 mb-3">Most used tools</p>
+                    <p className="text-[10px] uppercase tracking-wide text-t2 mb-3">Most used tools</p>
                     <div className="flex flex-wrap gap-2">
                       {agent.top_tools.map((tool) => (
                         <span key={tool} className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-mono text-xs text-t2">
@@ -564,16 +564,16 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
             <section className="grid gap-6 xl:grid-cols-2">
 
               {/* Quality */}
-              <div className="rounded-[28px] border border-[var(--border)] bg-surface shadow-card overflow-hidden">
+              <div className="rounded-xl border border-[var(--border)] bg-surface  overflow-hidden">
                 <div className="px-6 pt-6 sm:px-7 sm:pt-7">
-                  <p className="text-xs uppercase tracking-[0.18em] text-savings">Quality</p>
+                  <p className="text-xs uppercase tracking-wide text-savings">Quality</p>
                   <h2 className="mt-2 text-xl font-bold tracking-tight text-t1">Output success</h2>
                   <p className="mt-2 text-sm leading-7 text-t2">Failure patterns and error signatures.</p>
                 </div>
                 <div className="p-6 sm:p-7">
                   <div className="flex items-end gap-6 mb-6">
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.16em] text-t2">Success rate</p>
+                      <p className="text-[10px] uppercase tracking-wide text-t2">Success rate</p>
                       <p className={`mt-2 text-4xl font-bold tracking-tight ${
                         agent.success_rate >= 95 ? "text-savings" : agent.success_rate >= 80 ? "text-cost" : "text-danger"
                       }`}>
@@ -582,7 +582,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                       <p className="mt-1 text-xs text-t2">{agent.successful} of {agent.total_calls} runs</p>
                     </div>
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.16em] text-t2">Failed</p>
+                      <p className="text-[10px] uppercase tracking-wide text-t2">Failed</p>
                       <p className={`mt-2 text-4xl font-bold tracking-tight ${agent.failed > 0 ? "text-danger" : "text-savings"}`}>
                         {agent.failed}
                       </p>
@@ -602,7 +602,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                   {/* Top errors */}
                   {agent.top_errors?.length > 0 && (
                     <div className="mt-5 space-y-2">
-                      <p className="text-[10px] uppercase tracking-[0.16em] text-danger">Recurring errors</p>
+                      <p className="text-[10px] uppercase tracking-wide text-danger">Recurring errors</p>
                       {agent.top_errors.map((err, i) => (
                         <div key={i} className="flex items-start justify-between gap-3 rounded-2xl border border-danger/20 bg-danger/[0.04] p-3">
                           <p className="text-xs leading-6 text-danger">{err.error_message}</p>
@@ -617,15 +617,15 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
               </div>
 
               {/* Reliability */}
-              <div className="rounded-[28px] border border-[var(--border)] bg-surface shadow-card overflow-hidden">
+              <div className="rounded-xl border border-[var(--border)] bg-surface  overflow-hidden">
                 <div className="px-6 pt-6 sm:px-7 sm:pt-7">
-                  <p className="text-xs uppercase tracking-[0.18em] text-cost">Reliability</p>
+                  <p className="text-xs uppercase tracking-wide text-cost">Reliability</p>
                   <h2 className="mt-2 text-xl font-bold tracking-tight text-t1">Operational health</h2>
                   <p className="mt-2 text-sm leading-7 text-t2">Failure rate, recovery speed, and abnormal context resets.</p>
                 </div>
                 <div className="p-6 sm:p-7 grid gap-4">
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-5 py-4">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-t2">Failure rate</p>
+                    <p className="text-[10px] uppercase tracking-wide text-t2">Failure rate</p>
                     <p className={`mt-2 text-3xl font-bold tracking-tight ${
                       agent.total_calls > 0 && (agent.failed / agent.total_calls) > 0.1 ? "text-danger" : "text-savings"
                     }`}>
@@ -635,7 +635,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                   </div>
 
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-5 py-4">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-t2">Mean recovery time</p>
+                    <p className="text-[10px] uppercase tracking-wide text-t2">Mean recovery time</p>
                     <p className={`mt-2 text-3xl font-bold tracking-tight ${
                       agent.mttr_ms == null ? "text-t2" : agent.mttr_ms < 30000 ? "text-savings" : "text-cost"
                     }`}>
@@ -645,7 +645,7 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                   </div>
 
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-5 py-4">
-                    <p className="text-[10px] uppercase tracking-[0.16em] text-t2">Context resets</p>
+                    <p className="text-[10px] uppercase tracking-wide text-t2">Context resets</p>
                     <p className={`mt-2 text-3xl font-bold tracking-tight ${agent.total_resets > 0 ? "text-danger" : "text-savings"}`}>
                       {agent.total_resets ?? 0}
                     </p>

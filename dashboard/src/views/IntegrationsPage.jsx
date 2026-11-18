@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
+import { PageHeader, Card } from "../components/ui";
 
 function CopyButton({ text, className = "" }) {
   const [state, setState] = useState("idle");
@@ -41,7 +42,7 @@ function CopyButton({ text, className = "" }) {
 function CodeBlock({ code }) {
   return (
     <div className="group relative">
-      <pre className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 font-mono text-xs leading-7 text-t2">
+      <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3.5 font-mono text-xs leading-6 text-t2">
         <code>{code}</code>
       </pre>
       <div className="absolute right-3 top-3 opacity-0 transition-opacity group-hover:opacity-100">
@@ -51,31 +52,20 @@ function CodeBlock({ code }) {
   );
 }
 
-function StepProgress({ current, total }) {
-  return (
-    <div className="mb-6 flex items-center gap-3">
-      <div className="flex flex-1 gap-1">
-        {[...Array(total)].map((_, i) => (
-          <div
-            key={i}
-            className={`h-1 flex-1 rounded-full transition-colors ${i < current ? "bg-accent" : "bg-[var(--surface-2)]"}`}
-          />
-        ))}
-      </div>
-      <span className="shrink-0 text-[11px] text-t2">{current} of {total}</span>
-    </div>
-  );
+// Kept as a no-op so the platform guides need no edits; a progress bar added noise.
+function StepProgress() {
+  return null;
 }
 
 function Step({ number, title, children }) {
   return (
-    <div className="flex gap-4">
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-accent/30 bg-[var(--accent-bg)] text-xs font-bold text-accent">
+    <div className="flex gap-3">
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[var(--border)] font-mono text-[11px] text-t2">
         {number}
-      </div>
-      <div className="flex-1 pb-8">
-        <p className="mt-0.5 text-sm font-semibold text-t1">{title}</p>
-        <div className="mt-3 space-y-3">{children}</div>
+      </span>
+      <div className="min-w-0 flex-1 pb-6">
+        <p className="text-sm font-medium text-t1">{title}</p>
+        <div className="mt-2.5 space-y-2.5">{children}</div>
       </div>
     </div>
   );
@@ -86,21 +76,13 @@ const PLATFORMS = [
     id: "python",
     label: "Python",
     badge: "pip",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M11.914 0C5.82 0 6.2 2.656 6.2 2.656l.007 2.752h5.814v.826H3.9S0 5.789 0 11.969c0 6.18 3.403 5.96 3.403 5.96h2.03v-2.867s-.109-3.403 3.348-3.403h5.768s3.24.052 3.24-3.13V3.13S18.28 0 11.914 0zm-3.2 1.812a1.04 1.04 0 1 1 0 2.08 1.04 1.04 0 0 1 0-2.08zM12.086 24c6.094 0 5.714-2.656 5.714-2.656l-.007-2.752h-5.814v-.826h8.121S24 18.211 24 12.031c0-6.18-3.403-5.96-3.403-5.96h-2.03v2.867s.109 3.403-3.348 3.403h-5.768s-3.24-.052-3.24 3.13v5.399S5.72 24 12.086 24zm3.2-1.812a1.04 1.04 0 1 1 0-2.08 1.04 1.04 0 0 1 0 2.08z"/>
-      </svg>
-    ),
+    icon: <img src="/logos/python.svg" className="h-4 w-4" alt="" />,
   },
   {
     id: "javascript",
     label: "JavaScript",
     badge: "npm",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M0 0h24v24H0V0zm22.034 18.276c-.175-1.095-.888-2.015-3.003-2.873c-.736-.345-1.554-.585-1.797-1.14c-.091-.33-.105-.51-.046-.705c.15-.646.915-.84 1.515-.66c.39.12.75.42.976.9c1.034-.676 1.034-.676 1.755-1.125c-.27-.42-.404-.601-.586-.78c-.63-.705-1.469-1.065-2.834-1.034l-.705.089c-.676.165-1.32.525-1.71 1.005c-1.14 1.291-.811 3.541.569 4.471c1.365 1.02 3.361 1.244 3.616 2.205c.24 1.17-.87 1.545-1.966 1.41c-.811-.18-1.26-.586-1.755-1.336l-1.83 1.051c.21.48.45.689.81 1.109c1.74 1.756 6.09 1.666 6.871-1.004c.029-.09.24-.705.074-1.65l.046.067zm-8.983-7.245h-2.248c0 1.938-.009 3.864-.009 5.805c0 1.232.063 2.363-.138 2.711c-.33.689-1.18.601-1.566.48c-.396-.196-.597-.466-.83-.855c-.063-.105-.11-.196-.127-.196l-1.825 1.125c.305.63.75 1.172 1.324 1.517c.855.51 2.004.675 3.207.405c.783-.226 1.458-.691 1.811-1.411c.51-.93.402-2.07.397-3.346c.012-2.054 0-4.109 0-6.179l.004-.056z"/>
-      </svg>
-    ),
+    icon: <img src="/logos/javascript.svg" className="h-4 w-4" alt="" />,
   },
   {
     id: "openclaw",
@@ -130,31 +112,31 @@ const PLATFORMS = [
     id: "autogen",
     label: "AutoGen",
     badge: "pip",
-    icon: <img src="/logos/autogen.svg" className="h-4 w-4 rounded-sm" alt="AutoGen" />,
+    icon: <img src="/logos/autogen.svg" className="h-4 w-4 rounded-sm" alt="" />,
   },
   {
     id: "openai-agents",
     label: "OpenAI Agents",
     badge: "pip",
-    icon: <img src="/logos/openai.svg" className="h-4 w-4" alt="OpenAI Agents SDK" />,
+    icon: <img src="/logos/openai.svg" className="h-4 w-4 dark:invert" alt="" />,
   },
   {
     id: "anthropic-py",
     label: "Anthropic",
     badge: "pip",
-    icon: <img src="/logos/anthropic.svg" className="h-4 w-4" alt="Anthropic" />,
+    icon: <img src="/logos/anthropic.svg" className="h-4 w-4 dark:invert" alt="Anthropic" />,
   },
   {
     id: "anthropic-js",
     label: "Anthropic JS",
     badge: "npm",
-    icon: <img src="/logos/anthropic.svg" className="h-4 w-4" alt="Anthropic" />,
+    icon: <img src="/logos/anthropic.svg" className="h-4 w-4 dark:invert" alt="Anthropic" />,
   },
   {
     id: "hermes",
     label: "Hermes",
     badge: "plugin",
-    icon: <img src="/logos/hermes.svg" className="h-4 w-4" alt="Hermes" />,
+    icon: <img src="/logos/hermes.png" className="h-4 w-4" alt="Hermes" />,
   },
 ];
 
@@ -251,12 +233,7 @@ function OpenClawContent() {
     <div className="space-y-0">
       <StepProgress current={5} total={5} />
 
-      <div className="mb-6 flex items-center gap-3 rounded-2xl border border-savings/25 bg-savings/[0.05] px-4 py-3">
-        <svg className="h-4 w-4 shrink-0 text-savings" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 13l4 4L19 7" />
-        </svg>
-        <p className="text-sm text-savings font-medium">No code changes needed. The plugin hooks into every session automatically.</p>
-      </div>
+      <p className="mb-5 text-[13px] text-t2">No code changes. The plugin hooks into every session automatically.</p>
 
       <div className="mb-6 rounded-2xl border border-cost/25 bg-cost/[0.04] px-4 py-3">
         <p className="text-xs font-semibold text-cost">Upgrading from 0.2.x?</p>
@@ -296,13 +273,13 @@ function OpenClawContent() {
       </Step>
 
       <div className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-t2">Agent name (recommended)</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Agent name (recommended)</p>
         <p className="text-xs text-t2">The <code className="text-accent">name</code> field becomes the agent ID in your dashboard. Give each agent a distinct name if you run more than one.</p>
         <CodeBlock code={agentConfig} />
       </div>
 
       <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-t2">Optional configuration</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Optional configuration</p>
         <p className="text-xs text-t2">
           All telemetry is <strong className="text-t1">redacted by default</strong> (strict mode). Tool names and error snippets are scrubbed before leaving your machine. To see full detail during development, set <code className="text-accent">redactionMode: "debug"</code> — it auto-expires after 1 hour.
         </p>
@@ -310,13 +287,13 @@ function OpenClawContent() {
       </div>
 
       <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-t2">Observability CLI</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Observability CLI</p>
         <p className="text-xs text-t2">Use these commands to inspect the plugin's live state and verify delivery.</p>
         <CodeBlock code={cliStatus} />
       </div>
 
       <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-t2">Expected install warnings</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Expected install warnings</p>
         <div className="space-y-2">
           <div>
             <p className="text-xs font-medium text-t1">"dangerous code patterns: Environment variable access combined with network send"</p>
@@ -489,7 +466,7 @@ writing_tracker  = AgentMetricsRunStream(agent_id="writing-team",  base_url="htt
         </p>
       </Step>
       <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-t2">Tracking multiple teams</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Tracking multiple teams</p>
         <CodeBlock code={multi} />
       </div>
     </div>
@@ -516,12 +493,7 @@ result = await Runner.run(my_agent, "Summarize this document")`;
   return (
     <div className="space-y-0">
       <StepProgress current={3} total={3} />
-      <div className="mb-6 flex items-center gap-3 rounded-2xl border border-savings/25 bg-savings/[0.05] px-4 py-3">
-        <svg className="h-4 w-4 shrink-0 text-savings" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 13l4 4L19 7" />
-        </svg>
-        <p className="text-sm text-savings font-medium">No changes to your agents or Runner calls — registers as a tracing processor.</p>
-      </div>
+      <p className="mb-5 text-[13px] text-t2">No code changes. The plugin hooks into every session automatically.</p>
       <Step number={1} title="Install the package">
         <CodeBlock code={install} />
       </Step>
@@ -642,12 +614,7 @@ hermes agentmetrics drain    # retry all dead-letter queue events`;
   return (
     <div className="space-y-0">
       <StepProgress current={3} total={3} />
-      <div className="mb-6 flex items-center gap-3 rounded-2xl border border-savings/25 bg-savings/[0.05] px-4 py-3">
-        <svg className="h-4 w-4 shrink-0 text-savings" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 13l4 4L19 7" />
-        </svg>
-        <p className="text-sm text-savings font-medium">No code changes — the plugin hooks into every session and run automatically.</p>
-      </div>
+      <p className="mb-5 text-[13px] text-t2">No code changes. The plugin hooks into every session automatically.</p>
       <Step number={1} title="Install the plugin">
         <CodeBlock code={install} />
         <p className="text-xs text-t2">Requires Hermes ≥ 0.5 and Node.js ≥ 22. The plugin registers itself and starts tracking immediately after the next gateway restart.</p>
@@ -679,75 +646,41 @@ export default function IntegrationsPage() {
         robots="noindex,nofollow"
       />
 
-      <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 sm:px-6">
+        <PageHeader title="Integrations" />
 
-        <section className="rounded-[28px] border border-[var(--border)] bg-surface p-6 shadow-card sm:p-7">
-          <h1 className="text-3xl font-bold tracking-tight text-t1 sm:text-4xl">
-            Connect your agents
-          </h1>
-          <p className="mt-2 text-sm leading-7 text-t2">
-            Choose your platform. You'll have full observability running in under 5 minutes.
-          </p>
-        </section>
-
-        <section className="rounded-[28px] border border-[var(--border)] bg-surface shadow-card">
-
+        <Card pad={false}>
           <div className="overflow-x-auto border-b border-[var(--border)]">
-            <div className="flex min-w-max items-center gap-1 p-2">
+            <div className="flex min-w-max items-center gap-0.5 p-1.5">
               {PLATFORMS.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => setPlatform(p.id)}
-                  className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors sm:px-4 ${
-                    platform === p.id
-                      ? "bg-[var(--accent-bg)] text-accent"
-                      : "text-t2 hover:bg-[var(--surface-2)] hover:text-t1"
+                  className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+                    platform === p.id ? "bg-[var(--surface-2)] text-t1" : "text-t2 hover:text-t1"
                   }`}
                 >
                   {p.icon}
                   {p.label}
-                  <span className={`hidden rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide sm:inline ${
-                    platform === p.id ? "bg-accent/20 text-accent" : "bg-[var(--surface-2)] text-t2"
-                  }`}>
-                    {p.badge}
-                  </span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="p-6 sm:p-8">
-            {platform === "python"        && <PythonContent />}
-            {platform === "javascript"    && <JavaScriptContent />}
-            {platform === "openclaw"      && <OpenClawContent />}
-            {platform === "langchain"     && <LangChainContent />}
-            {platform === "crewai"        && <CrewAIContent />}
-            {platform === "llamaindex"    && <LlamaIndexContent />}
-            {platform === "autogen"       && <AutoGenContent />}
+          <div className="p-5">
+            {platform === "python" && <PythonContent />}
+            {platform === "javascript" && <JavaScriptContent />}
+            {platform === "openclaw" && <OpenClawContent />}
+            {platform === "langchain" && <LangChainContent />}
+            {platform === "crewai" && <CrewAIContent />}
+            {platform === "llamaindex" && <LlamaIndexContent />}
+            {platform === "autogen" && <AutoGenContent />}
             {platform === "openai-agents" && <OpenAIAgentsContent />}
-            {platform === "anthropic-py"  && <AnthropicPyContent />}
-            {platform === "anthropic-js"  && <AnthropicJsContent />}
-            {platform === "hermes"        && <HermesContent />}
+            {platform === "anthropic-py" && <AnthropicPyContent />}
+            {platform === "anthropic-js" && <AnthropicJsContent />}
+            {platform === "hermes" && <HermesContent />}
           </div>
-        </section>
-
-        <section className="rounded-[28px] border border-[var(--border)] bg-surface p-5 shadow-card sm:p-6">
-          <p className="text-xs uppercase tracking-[0.18em] text-t2">After setup</p>
-          <h2 className="mt-2 text-lg font-bold tracking-tight text-t1">What to expect</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {[
-              { title: "First event within seconds", desc: "Run your agent once. It appears in the Agents page immediately." },
-              { title: "Analytics after a few runs", desc: "Latency percentiles, failure patterns, and cost trends build up automatically." },
-              { title: "Recommendations kick in", desc: "Optimization suggestions based on your actual run data appear once there's enough signal." },
-            ].map(({ title, desc }) => (
-              <div key={title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-                <p className="text-sm font-semibold text-t1">{title}</p>
-                <p className="mt-1 text-xs leading-6 text-t2">{desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
+        </Card>
       </div>
     </AppLayout>
   );

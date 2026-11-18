@@ -40,8 +40,8 @@ function ConnectionLine({ x1, y1, x2, y2, color = "#6366f1", animated = false, p
 
 function ToolNode({ cx, cy, name, state, index }) {
   // state: 'active' | 'done' | 'error'
-  const color  = state === "error" ? "#EF4444" : state === "active" ? "#F59E0B" : "#4B6B63";
-  const glow   = state === "active" ? "#F59E0B44" : "transparent";
+  const color  = state === "error" ? "var(--danger)" : state === "active" ? "var(--warn)" : "#4B6B63";
+  const glow   = state === "active" ? "var(--warn)44" : "transparent";
   const short  = name.length > 10 ? name.slice(0, 9) + "…" : name;
   return (
     <g style={{ animation: "vizFadeIn 0.3s ease-out forwards" }}>
@@ -55,7 +55,7 @@ function ToolNode({ cx, cy, name, state, index }) {
 }
 
 function SubagentNode({ cx, cy, agentId, outcome }) {
-  const color = outcome === "error" ? "#EF4444" : outcome === "ok" ? "#10B981" : "#6366f1";
+  const color = outcome === "error" ? "var(--danger)" : outcome === "ok" ? "var(--accent)" : "#6366f1";
   const short = agentId ? (agentId.length > 10 ? agentId.slice(0, 9) + "…" : agentId) : "subagent";
   return (
     <g style={{ animation: "vizFadeIn 0.4s ease-out forwards" }}>
@@ -139,10 +139,10 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
   // Agent glow color based on state
   const agentColor =
     vizState === "thinking" ? "#6366f1" :
-    vizState === "tool"     ? "#F59E0B" :
+    vizState === "tool"     ? "var(--warn)" :
     vizState === "subagent" ? "#A78BFA" :
-    vizState === "done"     ? "#10B981" :
-    vizState === "error"    ? "#EF4444" :
+    vizState === "done"     ? "var(--accent)" :
+    vizState === "error"    ? "var(--danger)" :
     "#6366f1";
 
   const agentGlowOpacity = vizState === "idle" ? 0.08 : 0.2;
@@ -238,7 +238,7 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
           <ConnectionLine key={tool.id}
             x1={cx + 44} y1={cy}
             x2={toolPositions[i].x - 18} y2={toolPositions[i].y}
-            color={tool.state === "error" ? "#EF4444" : tool.state === "active" ? "#F59E0B" : "#4B6B6344"}
+            color={tool.state === "error" ? "var(--danger)" : tool.state === "active" ? "var(--warn)" : "#4B6B6344"}
             animated={tool.state === "active"}
           />
         ))}

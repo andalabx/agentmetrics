@@ -16,7 +16,7 @@ function Row({ label, value, valueClass = "text-t1", mono = false }) {
 function Section({ title, children }) {
   return (
     <div className="mb-5">
-      <p className="mb-2 text-[10px] uppercase tracking-[0.18em] text-t2">{title}</p>
+      <p className="mb-2 text-[10px] uppercase tracking-wide text-t2">{title}</p>
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4">
         {children}
       </div>
@@ -68,7 +68,7 @@ export default function RunInspector({ run, onClose }) {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4 shrink-0">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-t2">Run inspector</p>
+            <p className="text-[10px] uppercase tracking-wide text-t2">Run inspector</p>
             <p className="mt-1 font-mono text-sm font-semibold text-t1 break-all">{run.trace_id}</p>
           </div>
           <button
@@ -132,7 +132,7 @@ export default function RunInspector({ run, onClose }) {
           {/* Step traces */}
           {run.steps?.length > 0 && (
             <div className="mb-5">
-              <p className="mb-2 text-[10px] uppercase tracking-[0.18em] text-t2">Step traces</p>
+              <p className="mb-2 text-[10px] uppercase tracking-wide text-t2">Step traces</p>
               <div className="space-y-2">
                 {run.steps.map((step, i) => (
                   <div key={i} className={`rounded-2xl border px-4 py-3 ${step.status === "error" ? "border-danger/20 bg-danger/[0.04]" : "border-[var(--border)] bg-[var(--surface-2)]"}`}>
@@ -161,7 +161,7 @@ export default function RunInspector({ run, onClose }) {
           {/* Error */}
           {run.status === "failed" && run.error_message && (
             <div className="rounded-2xl border border-danger/25 bg-danger/[0.05] px-4 py-4">
-              <p className="mb-2 text-[10px] uppercase tracking-[0.18em] text-danger">Failure signal</p>
+              <p className="mb-2 text-[10px] uppercase tracking-wide text-danger">Failure signal</p>
               <p className="text-xs leading-6 text-danger">{run.error_message}</p>
             </div>
           )}

@@ -19,7 +19,7 @@ function DarkToggle({ collapsed }) {
   };
 
   const SunIcon = (
-    <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
       <circle cx="12" cy="12" r="5"/>
       <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
       <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
@@ -28,15 +28,15 @@ function DarkToggle({ collapsed }) {
     </svg>
   );
   const MoonIcon = (
-    <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
     </svg>
   );
 
   if (!mounted) return (
-    <button className={`flex w-full items-center gap-3 rounded-xl py-2.5 text-t2 ${collapsed ? "justify-center px-2" : "px-3"}`}>
-      <span className="h-5 w-5 shrink-0" />
-      {!collapsed && <span className="text-sm">Theme</span>}
+    <button className={`flex w-full items-center gap-3 rounded-lg py-1.5 text-t2 ${collapsed ? "justify-center px-2" : "px-3"}`}>
+      <span className="h-4 w-4 shrink-0" />
+      {!collapsed && <span className="text-[13px]">Theme</span>}
     </button>
   );
 
@@ -44,10 +44,10 @@ function DarkToggle({ collapsed }) {
     <button
       onClick={toggle}
       title={dark ? "Light mode" : "Dark mode"}
-      className={`flex w-full items-center gap-3 rounded-xl py-2.5 text-sm text-t2 transition-colors hover:bg-[var(--surface-2)] hover:text-t1 ${collapsed ? "justify-center px-2" : "px-3"}`}
+      className={`flex w-full items-center gap-3 rounded-lg py-1.5 text-[13px] text-t2 transition-colors hover:bg-[var(--surface-2)] hover:text-t1 ${collapsed ? "justify-center px-2" : "px-3"}`}
     >
       {dark ? SunIcon : MoonIcon}
-      {!collapsed && <span>{dark ? "Light mode" : "Dark mode"}</span>}
+      {!collapsed && <span>{dark ? "Light" : "Dark"}</span>}
     </button>
   );
 }
@@ -68,7 +68,6 @@ const NAV_GROUPS = [
       {
         href: "/activity",
         label: "Activity",
-        live: true,
         icon: "M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z",
       },
       {
@@ -112,11 +111,11 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
   };
 
   const linkCls = (href) =>
-    `group relative flex items-center gap-3 rounded-xl py-2.5 text-sm font-medium transition-all duration-150 ${
+    `group relative flex items-center gap-3 rounded-lg py-1.5 text-[13px] font-medium transition-colors ${
       isCollapsed ? "justify-center px-2" : "px-3"
     } ${
       isActive(href)
-        ? "bg-[var(--accent-bg)] text-accent"
+        ? "bg-[var(--surface-2)] text-t1"
         : "text-t2 hover:bg-[var(--surface-2)] hover:text-t1"
     }`;
 
@@ -138,19 +137,19 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
         className={`fixed inset-y-0 left-0 z-50 flex h-screen flex-col border-r border-[var(--border)] bg-surface transition-all duration-300 ease-in-out
           md:sticky md:top-0 md:z-auto
           ${isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-          ${isCollapsed ? "w-[60px]" : "w-64 max-w-[86vw] md:max-w-none"}
+          ${isCollapsed ? "w-[56px]" : "w-56 max-w-[86vw] md:max-w-none"}
         `}
       >
         {/* Logo header */}
-        <div className={`flex h-14 shrink-0 items-center border-b border-[var(--border)] ${isCollapsed ? "justify-center" : "px-4"}`}>
+        <div className={`flex h-12 shrink-0 items-center border-b border-[var(--border)] ${isCollapsed ? "justify-center" : "px-4"}`}>
           {isCollapsed ? (
             <Link to="/dashboard" onClick={onMobileClose}>
-              <Logo markSize={24} />
+              <Logo markSize={22} />
             </Link>
           ) : (
             <div className="flex w-full items-center justify-between">
               <Link to="/dashboard" onClick={onMobileClose}>
-                <Logo markSize={26} showWordmark mono />
+                <Logo markSize={22} showWordmark />
               </Link>
               <button
                 type="button"
@@ -171,12 +170,12 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
           <div className="px-2 pt-2">
             <button
               onClick={onOpenCommandPalette}
-              className="flex w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-t2 transition-colors hover:border-[var(--border-strong)] hover:text-t1"
+              className="flex w-full items-center gap-2 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs text-t3 transition-colors hover:border-[var(--border-strong)] hover:text-t1"
             >
               <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
               </svg>
-              <span className="flex-1 text-left">Quick navigate…</span>
+              <span className="flex-1 text-left">Search</span>
               <kbd className="font-mono text-[10px] text-t3">{kbdLabel}</kbd>
             </button>
           </div>
@@ -186,7 +185,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
             <button
               onClick={onOpenCommandPalette}
               title="Quick navigate (Ctrl+K)"
-              className="flex w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-2 text-t2 transition-colors hover:text-t1"
+              className="flex w-full items-center justify-center rounded-lg border border-[var(--border)] p-2 text-t2 transition-colors hover:text-t1"
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -203,7 +202,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
                 <div className="my-2 mx-1 border-t border-[var(--border)]" />
               )}
               <div className="space-y-0.5">
-                {group.items.map(({ href, label, icon, alerts, live }) => (
+                {group.items.map(({ href, label, icon, alerts }) => (
                   <Link
                     key={href}
                     to={href}
@@ -212,24 +211,18 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
                     className={linkCls(href)}
                   >
                     <span className="relative shrink-0">
-                      <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
+                      <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d={icon} />
                       </svg>
                       {alerts && alertCount > 0 && isCollapsed && (
                         <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[8px] font-bold text-white">
                           {alertCount > 9 ? "9+" : alertCount}
                         </span>
                       )}
-                      {live && (
-                        <span className="absolute -right-0.5 -top-0.5 flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                        </span>
-                      )}
                     </span>
                     {!isCollapsed && <span className="flex-1 truncate">{label}</span>}
                     {!isCollapsed && alerts && alertCount > 0 && (
-                      <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-bold text-white">
+                      <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-md bg-danger px-1.5 text-[10px] font-semibold text-white">
                         {alertCount > 9 ? "9+" : alertCount}
                       </span>
                     )}
@@ -249,7 +242,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
         <button
           onClick={onToggleCollapsed}
           title={isCollapsed ? "Expand" : "Collapse"}
-          className="absolute -right-3 top-[72px] hidden md:flex h-6 w-6 items-center justify-center rounded-full border border-[var(--border)] bg-surface text-t2 shadow-sm transition-colors hover:bg-[var(--surface-2)] hover:text-t1 z-10"
+          className="absolute -right-2.5 top-[64px] hidden md:flex h-5 w-5 items-center justify-center rounded-md border border-[var(--border)] bg-surface text-t3 transition-colors hover:text-t1 z-10"
         >
           <svg
             className={`h-3 w-3 transition-transform duration-300 ${isCollapsed ? "rotate-180" : ""}`}

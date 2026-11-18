@@ -3,63 +3,59 @@
 @tailwind utilities;
 
 @layer base {
-  /* ── Light mode ── */
+  /* Neutral zinc surfaces, one indigo accent. Status colors are reserved for status. */
   :root {
-    --bg:            #f8fafc;
-    --bg-base:       #f8fafc;
+    --bg:            #fafafa;
+    --bg-base:       #fafafa;
     --surface:       #ffffff;
     --bg-surface:    #ffffff;
-    --surface-2:     #f1f5f9;
-    --bg-elevated:   #e8edf5;
-    --border:        #e2e8f0;
-    --border-muted:  #edf2f7;
-    --border-strong: #cbd5e1;
-    --border-focus:  #6366f1;
-    --text-1:        #0f172a;
-    --text-2:        #475569;
-    --text-3:        #94a3b8;
-    --accent:        #6366f1;
-    --accent-dim:    #4f46e5;
+    --surface-2:     #f4f4f5;
+    --bg-elevated:   #f4f4f5;
+    --border:        #e4e4e7;
+    --border-muted:  #f1f1f3;
+    --border-strong: #d4d4d8;
+    --border-focus:  #5b5bd6;
+    --text-1:        #09090b;
+    --text-2:        #52525b;
+    --text-3:        #a1a1aa;
+    --accent:        #5b5bd6;
+    --accent-dim:    #4a4ac4;
     --accent-txt:    #ffffff;
-    --accent-bg:     rgba(99, 102, 241, 0.08);
-    --live:          #22d3ee;
-    --shadow:        0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+    --accent-bg:     rgba(91, 91, 214, 0.08);
+    --live:          #5b5bd6;
+    --warn:          #d97706;
+    --danger:        #dc2626;
+    --shadow:        none;
   }
 
-  /* ── Dark mode (primary — dark-first product) ── */
   .dark {
-    --bg:            #080b10;
-    --bg-base:       #080b10;
-    --surface:       #0e1117;
-    --bg-surface:    #0e1117;
-    --surface-2:     #161b24;
-    --bg-elevated:   #161b24;
-    --border:        #1e2736;
-    --border-muted:  #141a24;
-    --border-strong: #2d3748;
-    --border-focus:  #6366f1;
-    --text-1:        #f0f4f8;
-    --text-2:        #8b9ab3;
-    --text-3:        #4a5568;
-    --accent:        #6366f1;
-    --accent-dim:    #4f46e5;
-    --accent-txt:    #ffffff;
-    --accent-bg:     rgba(99, 102, 241, 0.10);
-    --live:          #22d3ee;
-    --shadow:        0 1px 3px rgba(0,0,0,0.4), 0 4px 24px rgba(0,0,0,0.3);
+    --bg:            #09090b;
+    --bg-base:       #09090b;
+    --surface:       #111113;
+    --bg-surface:    #111113;
+    --surface-2:     #18181b;
+    --bg-elevated:   #18181b;
+    --border:        #232326;
+    --border-muted:  #18181b;
+    --border-strong: #323236;
+    --border-focus:  #8b8bf0;
+    --text-1:        #fafafa;
+    --text-2:        #a1a1aa;
+    --text-3:        #63636b;
+    --accent:        #8b8bf0;
+    --accent-dim:    #7676e6;
+    --accent-txt:    #09090b;
+    --accent-bg:     rgba(139, 139, 240, 0.10);
+    --live:          #8b8bf0;
+    --warn:          #f59e0b;
+    --danger:        #f87171;
+    --shadow:        none;
   }
 
   html {
     background: var(--bg);
     color: var(--text-1);
     transition: background 0.12s, color 0.12s;
-  }
-
-  html.dark {
-    background:
-      radial-gradient(circle at 15% 12%, rgba(99,102,241,0.06), transparent 28%),
-      radial-gradient(circle at 85% 8%,  rgba(34,211,238,0.04), transparent 24%),
-      var(--bg);
   }
 
   * {
@@ -77,10 +73,12 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Display headings use Space Grotesk */
   h1, h2, h3, h4 {
-    font-family: "Space Grotesk", system-ui, sans-serif;
+    letter-spacing: -0.01em;
   }
+
+  /* Numbers line up in every table and KPI */
+  .tabular, td, th { font-variant-numeric: tabular-nums; }
 
   /* Monospace data: Geist Mono */
   .mono, code, pre, [data-mono] {
@@ -128,16 +126,6 @@
   isolation: isolate;
 }
 
-.dark .auth-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 18% 20%, rgba(99, 102, 241, 0.08), transparent 28%),
-    radial-gradient(circle at 82% 10%, rgba(34, 211, 238, 0.05), transparent 24%);
-}
 
 /* ── Glass panel ── */
 .glass-panel {
@@ -146,11 +134,6 @@
   box-shadow: var(--shadow);
 }
 
-.dark .glass-panel {
-  background: linear-gradient(180deg, rgba(14,17,23,0.94), rgba(8,11,16,0.97));
-  backdrop-filter: blur(18px);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
-}
 
 /* ── Grain / grid overlay ── */
 .grain-overlay::after {
@@ -160,8 +143,8 @@
   pointer-events: none;
   opacity: 0.04;
   background-image:
-    linear-gradient(rgba(99, 102, 241, 0.3) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(99, 102, 241, 0.3) 1px, transparent 1px);
+    linear-gradient(rgba(91, 91, 214, 0.3) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(91, 91, 214, 0.3) 1px, transparent 1px);
   background-size: 120px 120px;
   mask-image: radial-gradient(circle at center, black 55%, transparent 100%);
 }

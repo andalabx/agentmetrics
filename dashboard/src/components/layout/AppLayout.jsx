@@ -98,11 +98,11 @@ export default function AppLayout({ children }) {
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3 backdrop-blur md:hidden">
-          <Link to="/dashboard"><Logo markSize={26} showWordmark /></Link>
+          <Link to="/dashboard"><Logo markSize={22} showWordmark /></Link>
           <button
             type="button"
             onClick={() => setIsMobileOpen(true)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-surface text-t2 transition-colors hover:text-t1"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-surface text-t2 transition-colors hover:text-t1"
             aria-label="Open navigation"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

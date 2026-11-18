@@ -25,7 +25,7 @@ function CodeBlock({ code, language }) {
   return (
     <div className="relative rounded-2xl border border-[var(--border)] bg-[#050C0A] p-4">
       {language && (
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-t3">{language}</p>
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-wide text-t3">{language}</p>
       )}
       <pre className="overflow-x-auto font-mono text-xs leading-6 text-accent whitespace-pre-wrap break-all sm:break-normal sm:whitespace-pre">{code}</pre>
       <div className="absolute right-3 top-3">
@@ -155,7 +155,7 @@ export default function OnboardingOverlay({ onDismiss }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:items-center sm:pb-0">
-      <div className="glass-panel fade-in-up w-full max-w-lg rounded-[32px] px-7 py-8 space-y-6 max-h-[90vh] overflow-y-auto">
+      <div className="glass-panel fade-in-up w-full max-w-lg rounded-xl px-7 py-8 space-y-6 max-h-[90vh] overflow-y-auto">
 
         <div className="flex items-center gap-2">
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
@@ -175,7 +175,7 @@ export default function OnboardingOverlay({ onDismiss }) {
         {step === 0 && (
           <div className="space-y-5">
             <div>
-              <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-accent">Step 1 of {TOTAL_STEPS}</p>
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">Step 1 of {TOTAL_STEPS}</p>
               <h2 className="text-2xl font-bold tracking-tight text-t1">Where is your agent?</h2>
               <p className="mt-2 text-sm text-t2">Pick your framework and we'll show you exactly what to add.</p>
             </div>
@@ -214,7 +214,7 @@ export default function OnboardingOverlay({ onDismiss }) {
         {step === 1 && (
           <div className="space-y-5">
             <div>
-              <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-accent">Step 2 of {TOTAL_STEPS}</p>
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">Step 2 of {TOTAL_STEPS}</p>
               <h2 className="text-2xl font-bold tracking-tight text-t1">
                 Instrument your agent
               </h2>
@@ -252,7 +252,7 @@ export default function OnboardingOverlay({ onDismiss }) {
         {step === 2 && (
           <div className="space-y-5">
             <div>
-              <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-accent">Step 3 of {TOTAL_STEPS}</p>
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">Step 3 of {TOTAL_STEPS}</p>
               <h2 className="text-2xl font-bold tracking-tight text-t1">
                 {connected ? "Agent connected!" : pollTimedOut ? "No agent detected" : "Waiting for your first run..."}
               </h2>

@@ -39,18 +39,18 @@ function truncate(str, n) {
 
 
 const EVENT_META = {
-  run_start:      { label: "run_start",      color: "text-indigo-400",  bg: "bg-indigo-500/10"  },
-  run_end:        { label: "run_end",        color: "text-indigo-400",  bg: "bg-indigo-500/10"  },
-  llm_start:      { label: "llm_start",      color: "text-purple-400",  bg: "bg-purple-500/10"  },
-  llm_end:        { label: "llm_end",        color: "text-purple-400",  bg: "bg-purple-500/10"  },
-  tool_start:     { label: "tool_start",     color: "text-amber-400",   bg: "bg-amber-500/10"   },
-  tool_end:       { label: "tool_end",       color: "text-amber-400",   bg: "bg-amber-500/10"   },
-  compaction:     { label: "compaction",     color: "text-orange-400",  bg: "bg-orange-500/10"  },
-  reset:          { label: "reset",          color: "text-red-400",     bg: "bg-red-500/10"     },
-  gateway_start:  { label: "gateway_start",  color: "text-cyan-400",    bg: "bg-cyan-500/10"    },
-  gateway_stop:   { label: "gateway_stop",   color: "text-cyan-400",    bg: "bg-cyan-500/10"    },
-  subagent_start: { label: "subagent_start", color: "text-teal-400",    bg: "bg-teal-500/10"    },
-  subagent_end:   { label: "subagent_end",   color: "text-teal-400",    bg: "bg-teal-500/10"    },
+  run_start:      { label: "run_start",      color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  run_end:        { label: "run_end",        color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  llm_start:      { label: "llm_start",      color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  llm_end:        { label: "llm_end",        color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  tool_start:     { label: "tool_start",     color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  tool_end:       { label: "tool_end",       color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  compaction:     { label: "compaction",     color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  reset:          { label: "reset",          color: "text-danger", bg: "bg-[var(--surface-2)]" },
+  gateway_start:  { label: "gateway_start",  color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  gateway_stop:   { label: "gateway_stop",   color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  subagent_start: { label: "subagent_start", color: "text-t2", bg: "bg-[var(--surface-2)]" },
+  subagent_end:   { label: "subagent_end",   color: "text-t2", bg: "bg-[var(--surface-2)]" },
 };
 
 function getEventMeta(type) {
@@ -74,7 +74,7 @@ function DataPreview({ type, data }) {
     const parts = [];
     const dur = fmtLatency(data.duration_ms);
     if (dur) parts.push(dur);
-    if (data.error) parts.push(<span key="err" className="text-red-400">error</span>);
+    if (data.error) parts.push(<span key="err" className="text-danger">error</span>);
     if (!parts.length) return null;
     return (
       <span className="text-xs text-t3 flex items-center gap-1">
@@ -87,8 +87,8 @@ function DataPreview({ type, data }) {
     const parts = [];
     const cost = fmtCost(data.cost_usd);
     if (cost) parts.push(cost);
-    if (data.error) parts.push(<span key="err" className="text-red-400">failed</span>);
-    else if (cost) parts.push(<span key="ok" className="text-emerald-400">ok</span>);
+    if (data.error) parts.push(<span key="err" className="text-danger">failed</span>);
+    else if (cost) parts.push(<span key="ok" className="text-accent">ok</span>);
     if (!parts.length) return null;
     return (
       <span className="text-xs text-t3 flex items-center gap-1">
@@ -118,7 +118,7 @@ function StatCard({ label, value, accent }) {
   return (
     <div className="rounded-xl border border-[var(--border)] bg-surface px-4 py-3">
       <p className="text-xs text-t3 mb-1">{label}</p>
-      <p className={`text-xl font-semibold ${accent ? "text-emerald-400" : "text-t1"}`}>{value}</p>
+      <p className={`text-xl font-semibold ${accent ? "text-accent" : "text-t1"}`}>{value}</p>
     </div>
   );
 }
@@ -130,26 +130,8 @@ StatCard.propTypes = {
 };
 
 function ConnectionBadge({ status }) {
-  if (status === "connected") {
-    return (
-      <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
-        <span className="relative flex h-1.5 w-1.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-        </span>
-        Live
-      </span>
-    );
-  }
-  return (
-    <span className="flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-400">
-      <span className="relative flex h-1.5 w-1.5">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-500" />
-      </span>
-      Reconnecting…
-    </span>
-  );
+  if (status === "connected") return null;
+  return <span className="text-xs text-cost">Reconnecting…</span>;
 }
 
 ConnectionBadge.propTypes = {
@@ -278,11 +260,11 @@ export default function ActivityPage() {
   return (
     <AppLayout>
       <Seo title="Activity — AgentMetrics" />
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
 
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-semibold text-t1">Activity</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-t1">Activity</h1>
             <ConnectionBadge status={connStatus} />
           </div>
         </div>
@@ -300,7 +282,7 @@ export default function ActivityPage() {
           />
         </div>
 
-        <div className="rounded-2xl border border-[var(--border)] bg-surface overflow-hidden">
+        <div className="rounded-xl border border-[var(--border)] bg-surface overflow-hidden">
           <div className="border-b border-[var(--border)] px-4 py-3 flex items-center justify-between">
             <p className="text-sm font-medium text-t1">Live event feed</p>
             {events.length > 0 && (

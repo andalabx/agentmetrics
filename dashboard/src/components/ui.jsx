@@ -1,0 +1,118 @@
+// Shared primitives. Every page builds from these so spacing, radius and type stay consistent.
+import PropTypes from "prop-types";
+
+export function PageHeader({ title, children }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-xl font-semibold tracking-tight text-t1">{title}</h1>
+      {children && <div className="flex items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+PageHeader.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node };
+
+export function Card({ title, action, children, className = "", pad = true }) {
+  return (
+    <section className={`rounded-xl border border-[var(--border)] bg-surface ${className}`}>
+      {(title || action) && (
+        <header className="flex items-center justify-between px-4 pt-3.5">
+          <h2 className="text-[13px] font-medium text-t2">{title}</h2>
+          {action}
+        </header>
+      )}
+      <div className={pad ? "p-4" : ""}>{children}</div>
+    </section>
+  );
+}
+Card.propTypes = {
+  title: PropTypes.string, action: PropTypes.node, children: PropTypes.node,
+  className: PropTypes.string, pad: PropTypes.bool,
+};
+
+// Healthy is neutral: color is spent only on things that need a look.
+const TONES = {
+  ok: "bg-[var(--text-3)]",
+  warn: "bg-cost",
+  bad: "bg-danger",
+  live: "bg-accent",
+  idle: "bg-[var(--border-strong)]",
+};
+export function Dot({ tone = "ok", pulse = false }) {
+  return (
+    <span className="relative inline-flex h-2 w-2 shrink-0">
+      {pulse && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${TONES[tone]}`} />}
+      <span className={`relative inline-flex h-2 w-2 rounded-full ${TONES[tone]}`} />
+    </span>
+  );
+}
+Dot.propTypes = { tone: PropTypes.string, pulse: PropTypes.bool };
+
+export function Stat({ label, value, delta, tone }) {
+  const color = tone === "bad" ? "text-danger" : tone === "warn" ? "text-cost" : "text-t1";
+  return (
+    <div className="min-w-0 px-4 py-3.5">
+      <p className="text-xs text-t2">{label}</p>
+      <p className={`mt-1 font-mono text-2xl font-medium tabular-nums tracking-tight ${color}`}>{value}</p>
+      {delta != null && <p className="mt-0.5 font-mono text-[11px] tabular-nums text-t3">{delta}</p>}
+    </div>
+  );
+}
+Stat.propTypes = {
+  label: PropTypes.string.isRequired, value: PropTypes.node.isRequired,
+  delta: PropTypes.node, tone: PropTypes.string,
+};
+
+export function StatStrip({ children }) {
+  return (
+    <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-surface md:grid-cols-4 md:divide-y-0">
+      {children}
+    </div>
+  );
+}
+StatStrip.propTypes = { children: PropTypes.node };
+
+export function Button({ variant = "ghost", className = "", ...props }) {
+  const v = variant === "primary"
+    ? "bg-t1 text-[var(--bg)] hover:opacity-90"
+    : "border border-[var(--border)] text-t2 hover:bg-[var(--surface-2)] hover:text-t1";
+  return (
+    <button
+      {...props}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors disabled:opacity-50 ${v} ${className}`}
+    />
+  );
+}
+Button.propTypes = { variant: PropTypes.string, className: PropTypes.string };
+
+export function Tabs({ value, onChange, items }) {
+  return (
+    <div className="inline-flex rounded-lg border border-[var(--border)] p-0.5">
+      {items.map((it) => (
+        <button
+          key={it.id}
+          onClick={() => onChange(it.id)}
+          className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors ${
+            value === it.id ? "bg-[var(--surface-2)] text-t1" : "text-t2 hover:text-t1"
+          }`}
+        >
+          {it.label}
+          {it.count != null && <span className="ml-1.5 font-mono text-[11px] text-t3">{it.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+Tabs.propTypes = { value: PropTypes.string, onChange: PropTypes.func, items: PropTypes.array };
+
+export function Empty({ children }) {
+  return <p className="py-8 text-center text-[13px] text-t3">{children}</p>;
+}
+Empty.propTypes = { children: PropTypes.node };
+
+export function Skeleton({ className = "" }) {
+  return <div className={`shimmer rounded-lg ${className}`} />;
+}
+Skeleton.propTypes = { className: PropTypes.string };
+
+export const th = "px-4 py-2 text-left text-xs font-medium text-t3";
+export const td = "px-4 py-2.5 text-[13px] text-t1";

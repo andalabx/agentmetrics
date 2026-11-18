@@ -6,7 +6,7 @@ function StatusPill({ status }) {
     ? "border-savings/25 bg-savings/10 text-savings"
     : "border-danger/25 bg-danger/10 text-danger";
   return (
-    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] ${tone}`}>
+    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide ${tone}`}>
       {status}
     </span>
   );
@@ -28,7 +28,7 @@ export default function RunsTable({ runs, onSelectRun, loadingMore, onLoadMore, 
       <div className="overflow-x-auto -mx-4 sm:mx-0 rounded-2xl border border-[var(--border)]">
         <table className="w-full min-w-[700px] text-sm">
           <thead>
-            <tr className="border-b border-[var(--border)] bg-[var(--surface-2)] text-left text-[10px] uppercase tracking-[0.16em] text-t2">
+            <tr className="border-b border-[var(--border)] bg-[var(--surface-2)] text-left text-[10px] uppercase tracking-wide text-t2">
               <th className="px-4 py-3 font-semibold">Trace</th>
               <th className="px-4 py-3 font-semibold">Status</th>
               <th className="px-4 py-3 font-semibold">Model</th>
