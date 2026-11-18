@@ -595,39 +595,35 @@ await tracker.track(client, "sess_...", async (stream) => {
 }
 
 function HermesContent() {
-  const install   = `pip install agentmetrics-hermes`;
-  const config_ts = `import agentmetrics from "agentmetrics-hermes";
-
-export default {
-  plugins: [agentmetrics],
-  metrics: {
-    endpoint: "http://localhost:8099",
-  },
-};`;
-  const config_env = `export AGENTMETRICS_URL=http://localhost:8099`;
-  const cli        = `hermes agentmetrics status   # config, counters, circuit breaker state
-hermes agentmetrics test     # send a test event and confirm delivery
-hermes agentmetrics tail     # stream in-flight run state
-hermes agentmetrics flush    # force-flush the event queue
-hermes agentmetrics drain    # retry all dead-letter queue events`;
+  const install = `# from a checkout of the AgentMetrics repo
+mkdir -p ~/.hermes/plugins
+cp -r packages/integrations/hermes/agentmetrics_hermes ~/.hermes/plugins/agentmetrics`;
+  const config = `# ~/.hermes/config.yaml
+plugins:
+  enabled:
+    - agentmetrics
+  agentmetrics:
+    endpoint: http://localhost:8099
+    api_key: am_your_key
+    agent_id: my-agent        # optional, defaults to "hermes"
+    capture_content: false    # true also sends prompts, answers and tool arguments (secrets scrubbed)`;
+  const restart = `hermes gateway restart   # or restart the CLI session
+hermes plugins list      # agentmetrics should show as enabled`;
 
   return (
     <div className="space-y-0">
-      <StepProgress current={3} total={3} />
-      <p className="mb-5 text-[13px] text-t2">No code changes. The plugin hooks into every session automatically.</p>
-      <Step number={1} title="Install the plugin">
+      <p className="mb-5 text-[13px] text-t2">Each turn becomes one run with a step for every model request, tool call and subagent. Nothing to install in Hermes's environment.</p>
+      <Step number={1} title="Add the plugin">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">Requires Hermes ≥ 0.5 and Node.js ≥ 22. The plugin registers itself and starts tracking immediately after the next gateway restart.</p>
+        <p className="text-xs text-t2">It is a plain plugin directory (<code className="text-accent">plugin.yaml</code> plus Python), so no <code className="text-accent">pip install</code> is needed. A pip package that declares the <code className="text-accent">hermes_agent.plugins</code> entry point also works.</p>
       </Step>
-      <Step number={2} title="Configure in hermes.config.ts">
-        <CodeBlock code={config_ts} />
-        <p className="text-xs text-t2">Or skip the config file entirely and set an environment variable — no config needed:</p>
-        <CodeBlock code={config_env} />
-        <p className="text-xs text-t2">Replace <code className="text-accent">http://localhost:8099</code> with your AgentMetrics server URL if it's running elsewhere.</p>
+      <Step number={2} title="Enable it and point it at your server">
+        <CodeBlock code={config} />
+        <p className="text-xs text-t2">General plugins stay off until they are listed under <code className="text-accent">plugins.enabled</code>. <code className="text-accent">AGENTMETRICS_URL</code>, <code className="text-accent">AGENTMETRICS_API_KEY</code> and <code className="text-accent">AGENTMETRICS_AGENT_ID</code> override the file.</p>
       </Step>
-      <Step number={3} title="Verify with the CLI">
-        <CodeBlock code={cli} />
-        <p className="text-xs text-t2">All commands run inside the Hermes gateway process and report live state without a restart.</p>
+      <Step number={3} title="Restart and talk to your agent">
+        <CodeBlock code={restart} />
+        <p className="text-xs text-t2">The run appears under Traces within a few seconds.</p>
       </Step>
     </div>
   );

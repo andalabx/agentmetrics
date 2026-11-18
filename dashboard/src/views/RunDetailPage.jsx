@@ -1,378 +1,234 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useLocation, useParams, Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getRun } from "../api/runs";
+import { getAgentNames } from "../api/agents";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
+import { agentDisplayName, fmtDur, fmtRunCost, fmtTokens, parseTime, timeSince, shortId } from "../lib/helpers";
+import { PageHeader, Card, Dot, Stat, StatStrip, Empty, Skeleton, th } from "../components/ui";
 
-function fmtCost(v) {
-  if (!v || v === 0) return "$0";
-  if (v < 0.0001) return `$${v.toFixed(8)}`;
-  if (v < 0.01)   return `$${v.toFixed(6)}`;
-  if (v < 1)      return `$${v.toFixed(4)}`;
-  return `$${v.toFixed(2)}`;
+const STEP_LABELS = {
+  llm_input: "LLM request",
+  llm_output: "LLM response",
+  llm_start: "LLM request",
+  llm_end: "LLM response",
+  tool_start: "Tool call",
+  tool_end: "Tool result",
+  subagent_spawn: "Subagent started",
+  subagent_start: "Subagent started",
+  subagent_end: "Subagent finished",
+  api_error: "API error",
+  chat: "Model request",
+  execute_tool: "Tool call",
+  invoke_agent: "Subagent",
+  session_start: "Session started",
+  session_metrics: "Session totals",
+};
+
+// When a step began, in ms. Collectors that send their own clock are exact; the server's
+// arrival time has one-second resolution and is only the fallback.
+function startOf(step) {
+  if (step.started_at_ms != null) return step.started_at_ms;
+  if (step.ts != null) return step.ts - (step.duration_ms || 0);
+  return parseTime(step.timestamp)?.getTime() ?? null;
 }
 
-function fmtDuration(ms) {
-  if (ms == null) return "—";
-  if (ms < 1000)  return `${ms}ms`;
-  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${(ms / 60000).toFixed(1)}m`;
-}
+const stepLabel = (s) => STEP_LABELS[s.name] || (s.name ? s.name.replace(/_/g, " ") : s.kind);
 
-function fmtTimestamp(iso) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString();
-}
-
-function StatusBadge({ status }) {
-  const map = {
-    success: "border-savings/30 bg-savings/10 text-savings",
-    failed:  "border-danger/30  bg-danger/10  text-danger",
-    running: "border-cost/30   bg-cost/10    text-cost",
+/**
+ * Order steps as a tree when collectors sent parent ids, otherwise as a flat timeline.
+ * A step whose parent is not in the list is treated as a root.
+ */
+function arrange(steps) {
+  const ids = new Set(steps.map((s) => s.span_id).filter(Boolean));
+  const children = new Map();
+  const roots = [];
+  for (const s of steps) {
+    if (s.parent_span_id && ids.has(s.parent_span_id)) {
+      children.set(s.parent_span_id, [...(children.get(s.parent_span_id) || []), s]);
+    } else {
+      roots.push(s);
+    }
+  }
+  const out = [];
+  const walk = (s, depth) => {
+    out.push({ ...s, depth });
+    (children.get(s.span_id) || []).forEach((c) => walk(c, depth + 1));
   };
-  const cls = map[status] || "border-[var(--border)] bg-[var(--surface-2)] text-t2";
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${cls}`}>
-      {status === "running" && <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />}
-      {status}
-    </span>
-  );
+  roots.forEach((s) => walk(s, 0));
+  return out;
 }
 
-function MetaRow({ label, value, mono }) {
+function Detail({ label, value, mono }) {
   if (value == null || value === "") return null;
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-[var(--border)] last:border-0">
-      <span className="text-xs text-t2 shrink-0">{label}</span>
-      <span className={`text-xs font-medium text-t1 text-right break-all ${mono ? "font-mono" : ""}`}>{String(value)}</span>
+    <div className="flex items-start justify-between gap-4 border-b border-[var(--border-muted)] px-4 py-2.5 last:border-0">
+      <span className="text-[13px] text-t2">{label}</span>
+      <span className={`break-all text-right text-[13px] text-t1 ${mono ? "font-mono text-xs" : ""}`}>{String(value)}</span>
     </div>
   );
 }
 
-function ExecutionSummary({ run }) {
-  const stats = [
-    { label: "Steps",          value: run.step_count,        color: "text-t1" },
-    { label: "LLM calls",      value: run.llm_calls,         color: "text-accent" },
-    { label: "Tool calls",     value: run.tool_calls,        color: "text-savings" },
-    { label: "Tool errors",    value: run.tool_errors,       color: run.tool_errors > 0 ? "text-danger" : "text-t1" },
-    { label: "Loops",          value: run.loop_count,        color: "text-t1" },
-    { label: "Subagents",      value: run.subagents_spawned, color: "text-t1" },
-    { label: "Subagent errors",value: run.subagent_errors,   color: run.subagent_errors > 0 ? "text-danger" : "text-t1" },
-  ].filter((s) => s.value != null && s.value > 0);
-
-  if (stats.length === 0) return null;
-
-  return (
-    <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
-      <p className="text-[10px] uppercase tracking-wide text-t2 mb-4">Execution summary</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-        {stats.map(({ label, value, color }) => (
-          <div key={label} className="flex flex-col gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-3">
-            <span className={`text-xl font-bold tabular-nums leading-none ${color}`}>{value}</span>
-            <span className="text-[10px] text-t2">{label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PlatformDetails({ run }) {
-  if (!run.platform || run.platform === 'python') return null;
-
-  const sections = {
-    hermes: [
-      { label: 'Skills loaded',      value: run.skills_loaded_count },
-      { label: 'Memory writes',      value: run.memory_writes_count },
-      { label: 'Session searches',   value: run.session_search_calls },
-      { label: 'Delegation depth',   value: run.delegation_depth },
-      { label: 'Secrets blocked',    value: run.secrets_blocked_count },
-      { label: 'PII detected',       value: run.pii_detected_count },
-    ].filter(s => s.value != null && s.value > 0),
-
-    langchain: [
-      { label: 'Chain steps', value: run.metadata?.steps?.length },
-    ].filter(s => s.value != null && s.value > 0),
-
-    crewai: [
-      { label: 'Crew', value: run.metadata?.crew_name },
-    ].filter(s => s.value != null),
-
-    anthropic: [
-      { label: 'Session', value: run.session_id },
-    ].filter(s => s.value != null),
-  };
-
-  const items = sections[run.platform] || [];
-  if (items.length === 0) return null;
-
-  const platformLabels = {
-    hermes: 'Hermes',
-    langchain: 'LangChain',
-    crewai: 'CrewAI',
-    anthropic: 'Anthropic',
-    autogen: 'AutoGen',
-    llamaindex: 'LlamaIndex',
-    'openai-agents': 'OpenAI Agents',
-  };
-
-  return (
-    <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
-      <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Integration details</p>
-      <h3 className="text-sm font-bold text-t1 mb-4">{platformLabels[run.platform] || run.platform}</h3>
-      <div>
-        {items.map(({ label, value }) => (
-          <div key={label} className="flex items-start justify-between gap-4 py-2.5 border-b border-[var(--border)] last:border-0">
-            <span className="text-xs text-t2 shrink-0">{label}</span>
-            <span className="text-xs font-medium text-t1 text-right break-all font-mono">{String(value)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function TokenBar({ label, value, total, color }) {
-  if (!value || !total) return null;
-  const pct = Math.min((value / total) * 100, 100);
-  return (
-    <div className="flex items-center gap-3">
-      <span className="w-28 shrink-0 text-[10px] text-t2">{label}</span>
-      <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
-      </div>
-      <span className="w-16 text-right font-mono text-xs text-t2 tabular-nums">{value.toLocaleString()}</span>
-    </div>
-  );
-}
-
-export default function RunDetailPage({ traceId: traceIdProp }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const params   = useParams();
-  const traceId  = traceIdProp || params?.traceId;
-  const [run, setRun]       = useState(null);
+export default function RunDetailPage() {
+  const { traceId } = useParams();
+  const [search] = useSearchParams();
+  const agentId = search.get("agent");
+  const [run, setRun] = useState(null);
+  const [names, setNames] = useState({});
+  const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError]   = useState(null);
 
   useEffect(() => {
-    if (!traceId) return;
     setLoading(true);
-    getRun(traceId)
-      .then((res) => setRun(res.data))
-      .catch((err) => {
-        if (err.response?.status === 404) setError("Run not found.");
-        else setError("Failed to load run. Please try again.");
-      })
+    getRun(traceId, agentId)
+      .then((res) => { setRun(res.data); setError(null); })
+      .catch((err) => setError(err.response?.status === 404 ? "Trace not found." : "Failed to load the trace."))
       .finally(() => setLoading(false));
-  }, [traceId]);
+    getAgentNames().then((r) => setNames(r.data)).catch(() => {});
+  }, [traceId, agentId]);
 
-  const totalTokens = run
-    ? (run.input_tokens || 0) + (run.output_tokens || 0) + (run.cache_read_tokens || 0) + (run.cache_write_tokens || 0)
-    : 0;
+  const rows = useMemo(() => arrange(run?.steps || []), [run]);
+  const origin = useMemo(() => {
+    const starts = (run?.steps || []).map(startOf).filter((t) => t != null);
+    return starts.length ? Math.min(...starts) : null;
+  }, [run]);
+
+  const tokens = run && (run.input_tokens != null || run.output_tokens != null)
+    ? `${fmtTokens(run.input_tokens)} → ${fmtTokens(run.output_tokens)}`
+    : "—";
 
   return (
     <AppLayout>
-      <Seo
-        title={run ? `Run ${traceId.slice(0, 8)} | AgentMetrics` : "Run Detail | AgentMetrics"}
-        description="Detailed view of a single agent run."
-        path={`/runs/${traceId}`}
-        app
-        robots="noindex,nofollow"
-      />
+      <Seo title={`Trace ${shortId(traceId)} | AgentMetrics`} description="One run with the steps inside it." path={`/traces/${traceId}`} app robots="noindex,nofollow" />
 
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-
-        {/* Back breadcrumb */}
-        <div className="mb-5">
-          <button
-            onClick={() => {
-              const fromAgent = location.state?.from;
-              if (fromAgent) navigate(`/agents/${encodeURIComponent(fromAgent)}`);
-              else if (run?.agent_id) navigate(`/agents/${encodeURIComponent(run.agent_id)}`);
-              else navigate(-1);
-            }}
-            className="flex items-center gap-1.5 text-xs text-t2 transition-colors hover:text-t1"
-          >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            {location.state?.agentName
-              ? `Back to ${location.state.agentName}`
-              : run?.agent_id
-              ? `Back to ${run.agent_id}`
-              : "Back"}
-          </button>
-        </div>
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+        <p className="text-xs text-t3"><Link to="/traces" className="hover:text-t1">Traces</Link></p>
+        <PageHeader title={`Run ${shortId(traceId)}`} />
 
         {loading ? (
-          <div className="space-y-4">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="animate-pulse rounded-xl border border-[var(--border)] bg-surface p-6 h-32" />
-            ))}
-          </div>
+          <Skeleton className="h-40" />
         ) : error ? (
-          <div className="rounded-xl border border-danger/20 bg-danger/[0.04] p-8 text-center">
-            <p className="text-sm font-semibold text-danger">{error}</p>
-            <button onClick={() => navigate(-1)} className="mt-4 text-xs text-t2 transition-colors hover:text-t1">← Go back</button>
-          </div>
-        ) : run ? (
-          <div className="flex flex-col gap-5">
+          <Card><Empty>{error}</Empty></Card>
+        ) : (
+          <>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-t2">
+              <span className="inline-flex items-center gap-2 text-t1"><Dot tone={run.status === "success" ? "ok" : "bad"} />{run.status}</span>
+              <Link to={`/agents/${encodeURIComponent(run.agent_id)}`} className="hover:text-t1">{agentDisplayName(run.agent_id, names)}</Link>
+              {run.model && <span className="font-mono text-xs">{run.model}</span>}
+              {run.timestamp && <span>{timeSince(run.timestamp)}</span>}
+            </p>
 
-            {/* Header */}
-            <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <StatusBadge status={run.status} />
-                    {run.environment && (
-                      <span className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[10px] font-medium text-t2">
-                        {run.environment}
-                      </span>
-                    )}
-                    {run.version && (
-                      <span className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[10px] font-medium text-t2">
-                        v{run.version}
-                      </span>
-                    )}
-                  </div>
-                  <h1 className="mt-2 font-mono text-sm font-semibold text-t1 break-all">{run.trace_id}</h1>
-                  <p className="mt-1 text-xs text-t2">{fmtTimestamp(run.timestamp)}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-4 sm:flex-col sm:items-end">
-                  <div className="text-right">
-                    <p className="text-2xl font-bold tabular-nums text-cost">{fmtCost(run.cost_usd)}</p>
-                    <p className="text-[10px] uppercase tracking-wide text-t2">cost</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-2xl font-bold tabular-nums text-t1">{fmtDuration(run.duration_ms)}</p>
-                    <p className="text-[10px] uppercase tracking-wide text-t2">duration</p>
-                  </div>
-                </div>
-              </div>
-
-              {run.error_message && (
-                <div className="mt-4 rounded-2xl border border-danger/20 bg-danger/[0.05] p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-danger mb-1">Error</p>
-                  <p className="font-mono text-xs text-danger/90 break-all">{run.error_message}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Execution summary */}
-            <ExecutionSummary run={run} />
-
-            {/* Platform-specific integration details */}
-            <PlatformDetails run={run} />
-
-            {/* Cost reconciliation */}
-            {run.estimated_cost_usd != null && (
-              <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
-                <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Cost reconciliation</p>
-                <h3 className="text-sm font-bold text-t1 mb-4">Estimated vs actual</h3>
-                <div className="flex flex-col gap-0">
-                  <div className="flex items-center justify-between py-2.5 border-b border-[var(--border)]">
-                    <span className="text-xs text-t2">Server calculated</span>
-                    <span className="font-mono text-xs font-semibold text-cost">{fmtCost(run.cost_usd)}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-2.5 border-b border-[var(--border)]">
-                    <span className="text-xs text-t2">Client estimated</span>
-                    <span className="font-mono text-xs font-semibold text-t1">{fmtCost(run.estimated_cost_usd)}</span>
-                  </div>
-                  {run.cost_usd > 0 && run.estimated_cost_usd > 0 && (() => {
-                    const variance = ((run.estimated_cost_usd - run.cost_usd) / run.cost_usd) * 100;
-                    const absVar = Math.abs(variance);
-                    const color = absVar > 15 ? "text-danger" : absVar > 5 ? "text-cost" : "text-savings";
-                    return (
-                      <div className="flex items-center justify-between py-2.5">
-                        <span className="text-xs text-t2">Variance</span>
-                        <span className={`font-mono text-xs font-semibold ${color}`}>
-                          {variance >= 0 ? "+" : ""}{variance.toFixed(1)}%
-                          {absVar > 15 && <span className="ml-1.5 text-[10px]">⚠ pricing table may be outdated</span>}
-                        </span>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
+            {run.kind !== "run" && (
+              <p className="rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] text-t2">
+                This run has not finished or never reported its summary, so the totals below are for one step only.
+              </p>
             )}
 
-            {/* Token usage */}
-            {(run.input_tokens || run.output_tokens) ? (
-              <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
-                <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Token usage</p>
-                <h3 className="text-sm font-bold text-t1 mb-4">{(totalTokens).toLocaleString()} total tokens</h3>
-                <div className="flex flex-col gap-2.5">
-                  <TokenBar label="Input tokens"       value={run.input_tokens}        total={totalTokens} color="var(--accent)" />
-                  <TokenBar label="Output tokens"      value={run.output_tokens}       total={totalTokens} color="var(--accent)" />
-                  <TokenBar label="Cache read"         value={run.cache_read_tokens}   total={totalTokens} color="var(--warn)" />
-                  <TokenBar label="Cache write"        value={run.cache_write_tokens}  total={totalTokens} color="#8B5CF6" />
-                </div>
-                {run.model && (
-                  <p className="mt-3 text-xs text-t2">Model: <span className="font-mono text-t1">{run.model}</span></p>
-                )}
-              </div>
-            ) : null}
+            <StatStrip>
+              <Stat label="Duration" value={fmtDur(run.duration_ms)} />
+              <Stat label="Cost" value={fmtRunCost(run, 4)} />
+              <Stat label="Tokens" value={tokens} />
+              <Stat label="Steps" value={rows.filter((s) => s.kind === "span").length || run.step_count || "—"} delta={run.tool_calls ? `${run.tool_calls} tool calls` : null} />
+            </StatStrip>
 
-            {/* Metadata */}
-            <div className="rounded-xl border border-[var(--border)] bg-surface p-5 ">
-              <p className="text-[10px] uppercase tracking-wide text-t2 mb-1">Run metadata</p>
-              <h3 className="text-sm font-bold text-t1 mb-4">Details</h3>
-              <div>
-                <MetaRow label="Agent"              value={run.agent_id}                mono />
-                <MetaRow label="Trace ID"           value={run.trace_id}                mono />
-                <MetaRow label="Session ID"         value={run.session_id}              mono />
-                <MetaRow label="Run ID"             value={run.run_id}                  mono />
-                {run.parent_trace_id && (
-                  <div className="flex items-start justify-between gap-4 py-2.5 border-b border-[var(--border)]">
-                    <span className="text-xs text-t2 shrink-0">Parent trace</span>
-                    <Link
-                      to={`/runs/${run.parent_trace_id}`}
-                      className="font-mono text-xs font-medium text-accent text-right break-all transition-opacity hover:opacity-75"
-                    >
-                      {run.parent_trace_id}
-                    </Link>
+            {run.error_message && (
+              <Card title="Error">
+                <p className="whitespace-pre-wrap break-words font-mono text-xs text-danger">{run.error_message}</p>
+              </Card>
+            )}
+
+            {(run.metadata?.input || run.metadata?.output) && (
+              <Card title="Content">
+                {run.metadata.input && (
+                  <div>
+                    <p className="text-xs text-t3">Input</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-t1">{run.metadata.input}</p>
                   </div>
                 )}
-                <MetaRow label="Platform"           value={run.platform} />
-                <MetaRow label="Host"               value={run.host_id}                 mono />
-                <MetaRow label="Workflow"           value={run.workflow_id}             mono />
-                <MetaRow label="Skill"              value={run.skill_name} />
-                <MetaRow label="Toolset"            value={run.toolset} />
-                <MetaRow label="Model"              value={run.model}                   mono />
-                <MetaRow label="Compactions"        value={run.compactions} />
-                <MetaRow label="Resets"             value={run.resets} />
-                <MetaRow label="Images"             value={run.images_count} />
-                <MetaRow label="Environment"        value={run.environment} />
-                <MetaRow label="Version"            value={run.version} />
-                <MetaRow label="Redaction policy"   value={run.redaction_policy_version} mono />
-              </div>
-
-              {run.tool_names && run.tool_names.length > 0 && (
-                <div className="py-2.5 border-b border-[var(--border)]">
-                  <span className="text-xs text-t2">Tools used</span>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {run.tool_names.map((name) => (
-                      <span key={name} className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-[10px] text-t2">{name}</span>
-                    ))}
+                {run.metadata.output && (
+                  <div className={run.metadata.input ? "mt-4" : ""}>
+                    <p className="text-xs text-t3">Output</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-t1">{run.metadata.output}</p>
                   </div>
+                )}
+              </Card>
+            )}
+
+            <Card title="Steps" pad={false}>
+              {rows.length === 0 ? (
+                <Empty>No steps recorded for this run.</Empty>
+              ) : (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-[var(--border)]">
+                        <th className={th}>Step</th>
+                        <th className={`${th} text-right`}>At</th>
+                        <th className={`${th} text-right`}>Duration</th>
+                        <th className={`${th} text-right`}>Tokens</th>
+                        <th className={`${th} text-right`}>Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((s) => {
+                        const begun = startOf(s);
+                        const at = origin != null && begun != null ? begun - origin : null;
+                        return (
+                          <tr key={s.id} className="border-b border-[var(--border-muted)] last:border-0">
+                            <td className="px-4 py-2.5 text-[13px]" style={{ paddingLeft: 16 + s.depth * 18 }}>
+                              <span className="inline-flex items-center gap-2.5">
+                                <Dot tone={s.status === "success" ? (s.kind === "note" ? "idle" : "ok") : "bad"} />
+                                <span className={s.kind === "note" ? "text-t3" : "text-t1"}>{stepLabel(s)}</span>
+                                {s.model && <span className="font-mono text-[11px] text-t3">{s.model}</span>}
+                                {s.tool_names?.length > 0 && <span className="font-mono text-[11px] text-t3">{s.tool_names.join(", ")}</span>}
+                              </span>
+                              {Object.keys(s.details || {}).length > 0 && (
+                                <p className="mt-0.5 font-mono text-[11px] text-t3">
+                                  {[
+                                    s.details.finish_reason,
+                                    s.details.first_chunk_ms != null && `first token ${fmtDur(s.details.first_chunk_ms)}`,
+                                    s.details.aux_task && `aux: ${s.details.aux_task}`,
+                                    s.details.status_code && `HTTP ${s.details.status_code}`,
+                                    s.details.outcome && s.details.outcome !== "ok" && s.details.outcome,
+                                    s.details.child_role,
+                                  ].filter(Boolean).join(" · ")}
+                                </p>
+                              )}
+                              {s.error_message && <p className="mt-1 font-mono text-[11px] text-danger">{s.error_message}</p>}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t3">{at != null ? `+${fmtDur(at)}` : "—"}</td>
+                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{s.duration_ms != null ? fmtDur(s.duration_ms) : "—"}</td>
+                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
+                              {s.input_tokens != null || s.output_tokens != null ? `${fmtTokens(s.input_tokens)} → ${fmtTokens(s.output_tokens)}` : "—"}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{s.cost_usd ? `$${s.cost_usd.toFixed(4)}` : "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )}
+            </Card>
 
-              {run.metadata && Object.keys(run.metadata).length > 0 && (
-                <details className="mt-4">
-                  <summary className="cursor-pointer text-[11px] text-t2 transition-colors hover:text-t1">
-                    Raw metadata ({Object.keys(run.metadata).length} keys)
-                  </summary>
-                  <pre className="mt-3 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 font-mono text-[10px] text-t2 leading-relaxed">
-                    {JSON.stringify(run.metadata, null, 2)}
-                  </pre>
-                </details>
-              )}
-            </div>
-
-          </div>
-        ) : null}
+            <Card title="Details" pad={false}>
+              <div className="mt-2">
+                <Detail label="Trace ID" value={run.trace_id} mono />
+                <Detail label="Session" value={run.session_id} mono />
+                <Detail label="Platform" value={run.platform} />
+                <Detail label="Environment" value={run.environment} />
+                <Detail label="Version" value={run.version} />
+                <Detail label="LLM calls" value={run.llm_calls} />
+                <Detail label="Tool errors" value={run.tool_errors || null} />
+                <Detail label="Retries / loops" value={run.loop_count || null} />
+                <Detail label="Subagents" value={run.subagents_spawned || null} />
+                <Detail label="Compactions" value={run.compactions || null} />
+                <Detail label="Parent trace" value={run.parent_trace_id} mono />
+                <Detail label="Redaction policy" value={run.redaction_policy_version} />
+              </div>
+            </Card>
+          </>
+        )}
       </div>
     </AppLayout>
   );

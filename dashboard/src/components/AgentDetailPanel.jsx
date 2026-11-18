@@ -8,7 +8,7 @@ import {
 } from "recharts";
 import { useAgentData, useAgentRename } from "../hooks/useAgentData";
 import { Dot, Button, Empty, Skeleton, th } from "./ui";
-import { fmtMs, fmtDur, fmtRunCost, timeSince, agentDisplayName, healthOf } from "../lib/helpers";
+import { fmtMs, fmtDur, fmtRunCost, timeSince, agentDisplayName, healthOf, shortId } from "../lib/helpers";
 
 const TONE = { healthy: "ok", degraded: "warn", critical: "bad" };
 
@@ -27,7 +27,7 @@ MiniStat.propTypes = {
   valueClass: PropTypes.string,
 };
 
-function MiniRunsTable({ runs }) {
+function MiniRunsTable({ runs, agentId }) {
   if (!runs?.length) return <Empty>No runs yet</Empty>;
   return (
     <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
@@ -45,8 +45,8 @@ function MiniRunsTable({ runs }) {
           {runs.map((run) => (
             <tr key={run.trace_id} className="border-b border-[var(--border-muted)] last:border-0 hover:bg-[var(--surface-2)]">
               <td className="px-4 py-2">
-                <Link to={`/runs/${run.trace_id}`} className="font-mono text-xs text-t1 hover:underline">
-                  {run.trace_id.slice(0, 8)}
+                <Link to={`/traces/${encodeURIComponent(run.trace_id)}?agent=${encodeURIComponent(run.agent_id || agentId)}`} className="font-mono text-xs text-t1 hover:underline">
+                  {shortId(run.trace_id)}
                 </Link>
               </td>
               <td className="px-4 py-2">
@@ -59,7 +59,7 @@ function MiniRunsTable({ runs }) {
                 {run.cost_usd != null ? fmtRunCost(run, 4) : "—"}
               </td>
               <td className="px-4 py-2 text-right font-mono text-xs tabular-nums text-t3">
-                {run.started_at ? timeSince(run.started_at) : "—"}
+                {run.timestamp ? timeSince(run.timestamp) : "—"}
               </td>
             </tr>
           ))}
@@ -70,12 +70,13 @@ function MiniRunsTable({ runs }) {
 }
 
 MiniRunsTable.propTypes = {
+  agentId: PropTypes.string,
   runs: PropTypes.arrayOf(PropTypes.shape({
     trace_id: PropTypes.string.isRequired,
     status: PropTypes.string.isRequired,
     duration_ms: PropTypes.number,
     cost_usd: PropTypes.number,
-    started_at: PropTypes.string,
+    timestamp: PropTypes.string,
   })),
 };
 
@@ -189,7 +190,7 @@ export default function AgentDetailPanel({ agentId, onClose }) {
 
             <div>
               <p className="mb-2 text-xs text-t3">Recent runs</p>
-              <MiniRunsTable runs={runs} />
+              <MiniRunsTable runs={runs} agentId={agentId} />
             </div>
           </>
         ) : null}

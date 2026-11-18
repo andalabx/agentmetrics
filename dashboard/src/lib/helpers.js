@@ -1,5 +1,15 @@
+/**
+ * The API sends UTC times, and SQLite-backed servers send them without a zone marker, which
+ * `new Date()` would read as local time. Treat an unmarked time as UTC.
+ */
+export function parseTime(value) {
+  if (value == null) return null;
+  const text = String(value);
+  return new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : `${text.replace(" ", "T")}Z`);
+}
+
 export function timeSince(dateStr) {
-  const secs = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+  const secs = Math.floor((Date.now() - parseTime(dateStr)) / 1000);
   if (secs < 60) return `${secs}s ago`;
   if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
   if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
@@ -58,4 +68,21 @@ export function fmtRunCost(run, digits = 5) {
     if (run?.price_status === "unpriced" && (run?.input_tokens || run?.output_tokens)) return "unpriced";
   }
   return `$${cost.toFixed(digits)}`;
+}
+
+export function fmtTokens(n) {
+  if (n == null) return "—";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return String(Math.round(n));
+}
+
+/**
+ * A short label for a trace id. Hermes ids look like `<session>:<task>:<turn>`, where only the
+ * last part tells runs apart, so show that; other ids show their first eight characters.
+ */
+export function shortId(traceId) {
+  const id = String(traceId ?? "");
+  const last = id.includes(":") ? id.split(":").pop() : "";
+  return (last || id).slice(0, 8);
 }

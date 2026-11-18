@@ -5,7 +5,7 @@ import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
 import AgentDetailPanel from "../components/AgentDetailPanel";
-import { agentDisplayName, timeSince, healthOf } from "../lib/helpers";
+import { agentDisplayName, timeSince, healthOf, parseTime } from "../lib/helpers";
 import { PageHeader, Card, Dot, Tabs, Empty, Skeleton, th } from "../components/ui";
 
 const TONE = { healthy: "ok", degraded: "warn", critical: "bad" };
@@ -25,13 +25,13 @@ function sortAgents(agents, key) {
     uptime_asc: (a, b) => a.success_rate - b.success_rate,
     failures_desc: (a, b) => b.failed - a.failed,
     runs_desc: (a, b) => b.total_calls - a.total_calls,
-    recent: (a, b) => new Date(b.last_seen || 0) - new Date(a.last_seen || 0),
+    recent: (a, b) => (parseTime(b.last_seen)?.getTime() ?? 0) - (parseTime(a.last_seen)?.getTime() ?? 0),
   }[key];
   return by ? copy.sort(by) : copy;
 }
 
 const isIdle = (a) => {
-  const secs = a.last_seen ? (Date.now() - new Date(a.last_seen)) / 1000 : Infinity;
+  const secs = a.last_seen ? (Date.now() - parseTime(a.last_seen)) / 1000 : Infinity;
   return secs > 3600;
 };
 

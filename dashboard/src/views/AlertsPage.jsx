@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseTime } from "../lib/helpers";
 import { getAlertRules, createAlertRule, updateAlertRule, deleteAlertRule, getAlertHistory } from "../api/alerts";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
@@ -28,11 +29,11 @@ const input = "h-9 w-full rounded-lg border border-[var(--border)] bg-transparen
 const fmtValue = (metric, value) => (value == null ? "—" : METRIC_CONFIG[metric]?.fmt(value) ?? Number(value).toLocaleString());
 
 function ago(dateStr) {
-  const secs = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+  const secs = Math.floor((Date.now() - parseTime(dateStr)) / 1000);
   if (secs < 60) return `${secs}s ago`;
   if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
   if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
-  return new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return parseTime(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 function Toggle({ on, onChange, disabled }) {

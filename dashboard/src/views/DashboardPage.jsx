@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { getAgents, getRecommendations, updateRecommendation, getAgentNames, getMonthlyStats, getWeekComparison, getAgentRuns } from "../api/agents";
+import { getAgents, getRecommendations, updateRecommendation, getAgentNames, getMonthlyStats, getWeekComparison } from "../api/agents";
 import { getAlertHistory } from "../api/alerts";
+import { getRuns } from "../api/runs";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
 import OnboardingOverlay from "../components/OnboardingOverlay";
 import { PageHeader, Card, Dot, Stat, StatStrip, Button, Tabs, Empty, Skeleton, th } from "../components/ui";
-import { fmtDur, fmtRunCost } from "../lib/helpers";
+import { fmtDur, fmtRunCost, timeSince, parseTime, shortId } from "../lib/helpers";
 
 function healthOf(a) {
   if (a.success_rate >= 95) return "healthy";
@@ -19,7 +20,7 @@ const TONE = { healthy: "ok", degraded: "warn", critical: "bad" };
 
 function ago(dateStr) {
   if (!dateStr) return "never";
-  const s = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+  const s = Math.floor((Date.now() - parseTime(dateStr)) / 1000);
   if (s < 60) return `${s}s`;
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
@@ -121,29 +122,25 @@ function EmptyState() {
 // How many agents feed the fleet-wide lists; keeps the Overview to a handful of requests.
 const FLEET_SAMPLE = 8;
 
-/** Newest runs across the fleet and recent alerts, built from the per-agent endpoints. */
-function useFleetActivity(agents) {
+/** The newest runs across the fleet and recent alerts. */
+function useFleetActivity(active) {
   const [state, setState] = useState({ runs: [], alerts: [] });
-  const ids = agents.slice(0, FLEET_SAMPLE).map((a) => a.agent_id).join("|");
 
-  // Re-runs when the agent list changes, so the first fetch is not skipped while agents load.
+  // Re-runs when the first agent appears, so the first fetch is not skipped while agents load.
   useEffect(() => {
-    if (!ids) return undefined;
+    if (!active) return undefined;
     let live = true;
     const load = async () => {
-    const list = ids.split("|");
-    const [runLists, alerts] = await Promise.all([
-      Promise.all(list.map((id) => getAgentRuns(id, { limit: 5 }).then((r) => (r.data?.runs ?? []).map((run) => ({ ...run, agent_id: id }))).catch(() => []))),
-      getAlertHistory().then((r) => r.data ?? []).catch(() => []),
-    ]);
-
-    const runs = runLists.flat().sort((a, b) => new Date(b.started_at ?? 0) - new Date(a.started_at ?? 0)).slice(0, 6);
-    if (live) setState({ runs, alerts: alerts.slice(0, 4) });
+      const [runs, alerts] = await Promise.all([
+        getRuns({ limit: 6 }).then((r) => r.data.runs).catch(() => []),
+        getAlertHistory().then((r) => r.data ?? []).catch(() => []),
+      ]);
+      if (live) setState({ runs, alerts: alerts.slice(0, 4) });
     };
     load();
     const timer = setInterval(load, 15_000);
     return () => { live = false; clearInterval(timer); };
-  }, [ids]);
+  }, [active]);
 
   return state;
 }
@@ -157,6 +154,7 @@ function RecentRuns({ runs, namesMap }) {
           <tr className="border-b border-[var(--border)]">
             <th className={th}>Run</th>
             <th className={th}>Agent</th>
+            <th className={`${th} text-right`}>Steps</th>
             <th className={`${th} text-right`}>Duration</th>
             <th className={`${th} text-right`}>Cost</th>
             <th className={`${th} text-right`}>When</th>
@@ -164,17 +162,18 @@ function RecentRuns({ runs, namesMap }) {
         </thead>
         <tbody>
           {runs.map((r) => (
-            <tr key={`${r.agent_id}-${r.trace_id}-${r.started_at}`} className="border-b border-[var(--border-muted)] last:border-0 hover:bg-[var(--surface-2)]">
+            <tr key={`${r.agent_id}-${r.trace_id}-${r.timestamp}`} className="border-b border-[var(--border-muted)] last:border-0 hover:bg-[var(--surface-2)]">
               <td className="px-4 py-2.5">
                 <span className="inline-flex items-center gap-2">
                   <Dot tone={r.status === "success" ? "ok" : "bad"} />
-                  <Link to={`/runs/${r.trace_id}`} className="font-mono text-xs text-t1 hover:underline">{r.trace_id?.slice(0, 8) ?? "—"}</Link>
+                  <Link to={`/traces/${encodeURIComponent(r.trace_id)}?agent=${encodeURIComponent(r.agent_id)}`} className="font-mono text-xs text-t1 hover:underline">{r.trace_id ? shortId(r.trace_id) : "—"}</Link>
                 </span>
               </td>
               <td className="px-4 py-2.5 text-[13px] text-t2">{displayName(r.agent_id, namesMap)}</td>
+              <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{r.span_count || r.step_count || "—"}</td>
               <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{fmtDur(r.duration_ms)}</td>
               <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{r.cost_usd != null ? fmtRunCost(r, 4) : "—"}</td>
-              <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t3">{r.started_at ? ago(r.started_at) : "—"}</td>
+              <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t3">{r.timestamp ? timeSince(r.timestamp) : "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -291,8 +290,8 @@ export default function DashboardPage() {
     setRecs((rs) => rs.map((r) => (r.id === rec.id ? { ...r, status } : r)));
   };
 
-  const fleet = useFleetActivity(agents);
-  const rows = [...agents].sort((a, b) => new Date(b.last_seen ?? 0) - new Date(a.last_seen ?? 0));
+  const fleet = useFleetActivity(agents.length > 0);
+  const rows = [...agents].sort((a, b) => (parseTime(b.last_seen)?.getTime() ?? 0) - (parseTime(a.last_seen)?.getTime() ?? 0));
   const thisMonth = monthly?.this_month?.total_cost_usd ?? totalCost;
   const open = (id) => navigate(`/agents/${encodeURIComponent(id)}`);
 
@@ -387,7 +386,7 @@ export default function DashboardPage() {
                 </div>
               </Card>
 
-                <Card title="Recent runs" pad={false}>
+                <Card title="Recent runs" pad={false} action={<Link to="/traces" className="text-xs text-t2 hover:text-t1">View all</Link>}>
                   <div className="mt-2">
                     <RecentRuns runs={fleet.runs} namesMap={namesMap} />
                   </div>

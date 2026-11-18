@@ -6,7 +6,7 @@ import { getStoredKey, clearStoredKey } from "./api/client";
 const DashboardPage      = lazy(() => import("./views/DashboardPage"));
 const AgentsPage         = lazy(() => import("./views/AgentsPage"));
 const RunDetailPage      = lazy(() => import("./views/RunDetailPage"));
-const ActivityPage       = lazy(() => import("./views/ActivityPage"));
+const TracesPage         = lazy(() => import("./views/TracesPage"));
 const InsightsPage       = lazy(() => import("./views/InsightsPage"));
 const AlertsPage         = lazy(() => import("./views/AlertsPage"));
 const IntegrationsPage   = lazy(() => import("./views/IntegrationsPage"));
@@ -78,8 +78,10 @@ export default function App() {
               <Route path="/agents"               element={<RequireKey><AgentsPage /></RequireKey>} />
               <Route path="/agents/:agentId"      element={<RequireKey><AgentsPage /></RequireKey>} />
               <Route path="/runs/:traceId"        element={<RequireKey><RunDetailPage /></RequireKey>} />
-              <Route path="/activity"             element={<RequireKey><ActivityPage /></RequireKey>} />
-              <Route path="/live"                 element={<Navigate to="/activity" replace />} />
+              <Route path="/traces"               element={<RequireKey><TracesPage /></RequireKey>} />
+              <Route path="/traces/:traceId"      element={<RequireKey><RunDetailPage /></RequireKey>} />
+              <Route path="/activity"             element={<Navigate to="/traces" replace />} />
+              <Route path="/live"                 element={<Navigate to="/traces" replace />} />
               <Route path="/cost"                 element={<RequireKey><InsightsPage /></RequireKey>} />
               <Route path="/alerts"               element={<RequireKey><AlertsPage /></RequireKey>} />
               <Route path="/connect"              element={<RequireKey><IntegrationsPage /></RequireKey>} />

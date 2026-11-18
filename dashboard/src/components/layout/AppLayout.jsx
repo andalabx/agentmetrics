@@ -1,4 +1,5 @@
 import PropTypes from "prop-types";
+import { parseTime } from "../../lib/helpers";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import Logo from "../Logo";
@@ -30,7 +31,7 @@ export default function AppLayout({ children }) {
       const res = await getAlertHistory();
       const events = res?.data ?? [];
       const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-      const recent = events.filter((e) => new Date(e.fired_at).getTime() >= cutoff);
+      const recent = events.filter((e) => parseTime(e.fired_at).getTime() >= cutoff);
       setAlertCount(recent.length);
     } catch {}
   };

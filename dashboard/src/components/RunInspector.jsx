@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { fmtRunCost } from "../lib/helpers";
+import { fmtRunCost, parseTime } from "../lib/helpers";
 
 function Row({ label, value, valueClass = "text-t1", mono = false }) {
   if (value == null || value === "-") return null;
@@ -91,7 +91,7 @@ export default function RunInspector({ run, onClose }) {
               {run.status}
             </span>
             <span className="text-xs text-t2">
-              {new Date(run.timestamp).toLocaleString()}
+              {parseTime(run.timestamp).toLocaleString()}
             </span>
           </div>
 

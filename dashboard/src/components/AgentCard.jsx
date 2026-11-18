@@ -1,4 +1,5 @@
 import PropTypes from "prop-types";
+import { parseTime } from "../lib/helpers";
 import { useNavigate } from "react-router-dom";
 
 function StatusBadge({ rate }) {
@@ -47,7 +48,7 @@ export default function AgentCard({ agent }) {
             {agent.agent_id}
           </h3>
           <p className="mt-0.5 text-xs text-t3">
-            {agent.last_seen ? `Last seen ${new Date(agent.last_seen).toLocaleString()}` : "No recent signal"}
+            {agent.last_seen ? `Last seen ${parseTime(agent.last_seen).toLocaleString()}` : "No recent signal"}
           </p>
         </div>
         <StatusBadge rate={agent.success_rate} />
