@@ -7,6 +7,7 @@ platform/agent coverage.
 """
 
 import logging
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/audit", tags=["audit"])
 
 
-def _iso(value) -> str | None:
+def _iso(value: object) -> str | None:
     """Timestamps are datetimes on PostgreSQL and text on SQLite."""
     if value is None:
         return None
@@ -36,7 +37,7 @@ def get_audit_stream(
     limit: int = Query(default=100, ge=1, le=1000),
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """
     Security audit stream for redaction policy usage.
 
@@ -53,7 +54,10 @@ def get_audit_stream(
         # agent_filter interpolates only the hardcoded string "AND agent_id = :agent_id"
         # or "". The actual agent_id value always travels through a bind parameter.
         agent_filter = "AND agent_id = :agent_id" if agent_id else ""
-        agent_params: dict = {"org_id": org_id, "cutoff": timestamp_cutoff(hours=window_hours)}
+        agent_params: dict[str, Any] = {
+            "org_id": org_id,
+            "cutoff": timestamp_cutoff(hours=window_hours),
+        }
         if agent_id:
             agent_params["agent_id"] = agent_id
 
@@ -137,7 +141,7 @@ def get_audit_stream(
               {agent_filter}
         """),
             agent_params,
-        ).fetchone()
+        ).one()
 
         result = {
             "window_hours": window_hours,

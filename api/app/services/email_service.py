@@ -4,11 +4,13 @@ Supports Slack webhook notifications. Email alert delivery is not included.
 """
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_METRIC_LABELS = {
+_METRIC_LABELS: dict[str, tuple[str, Callable[[float], str]]] = {
     "error_rate": ("Error rate", lambda v: f"{v * 100:.1f}%"),
     "cost_usd": ("Cost", lambda v: f"${v:.4f}"),
     "duration_ms": ("p95 Latency", lambda v: f"{v:,.0f} ms"),
@@ -41,7 +43,7 @@ def _metric_label(metric: str) -> str:
     return entry[0] if entry else metric.replace("_", " ").title()
 
 
-def _build_html(rule: dict, actual_value: float, threshold: float, app_url: str) -> str:
+def _build_html(rule: dict[str, Any], actual_value: float, threshold: float, app_url: str) -> str:
     metric_lbl = _metric_label(rule["metric"])
     actual_str = _format_value(rule["metric"], actual_value)
     threshold_str = _format_value(rule["metric"], threshold)
@@ -165,7 +167,7 @@ _ALLOWED_SLACK_PREFIXES = (
 
 
 def send_slack_notification(
-    webhook_url: str, rule: dict, actual_value: float, threshold: float
+    webhook_url: str, rule: dict[str, Any], actual_value: float, threshold: float
 ) -> bool:
     """POST an alert message to a Slack incoming webhook URL."""
     if not webhook_url:

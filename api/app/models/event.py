@@ -1,8 +1,9 @@
+import datetime
 import uuid
+from typing import Any
 
 from sqlalchemy import (
     JSON,
-    Column,
     DateTime,
     Float,
     ForeignKey,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
@@ -21,45 +23,51 @@ from app.database import Base
 class Event(Base):
     __tablename__ = "events"
 
-    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    org_id = Column(
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
     )
-    trace_id = Column(String(255), nullable=False)
-    event_id = Column(String(64), nullable=True)  # client idempotency key
-    agent_id = Column(String(255), nullable=False)
-    status = Column(String(50), nullable=False)  # success | failed | timeout | killed | cancelled
-    duration_ms = Column(Float, nullable=True)
-    cost_usd = Column(Float, default=0.0)
-    model = Column(String(100), nullable=True)
-    input_tokens = Column(Float, nullable=True)
-    output_tokens = Column(Float, nullable=True)
-    error_message = Column(Text, nullable=True)
-    timestamp = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    trace_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    event_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )  # client idempotency key
+    agent_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(50), nullable=False
+    )  # success | failed | timeout | killed | cancelled
+    duration_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cost_usd: Mapped[float | None] = mapped_column(Float, default=0.0)
+    model: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    input_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)
+    output_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    timestamp: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
     # Added in migration 005, renamed metadata→run_metadata in migration 012
-    run_metadata = Column(JSON, nullable=True)
-    step_count = Column(Integer, nullable=True)
-    tool_calls = Column(Integer, nullable=True)
-    environment = Column(String(50), nullable=True)
-    version = Column(String(50), nullable=True)
+    run_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    step_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tool_calls: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    environment: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    version: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # Promoted from JSONB in migration 012 (v2 schema)
-    cache_read_tokens = Column(Float, nullable=True)
-    cache_write_tokens = Column(Float, nullable=True)
-    total_tokens = Column(Float, nullable=True)
-    tool_errors = Column(Integer, nullable=True)
-    llm_calls = Column(Integer, nullable=True)
-    images_count = Column(Integer, nullable=True)
-    subagents_spawned = Column(Integer, nullable=True)
-    subagent_errors = Column(Integer, nullable=True)
-    compactions = Column(Integer, nullable=True)
-    resets = Column(Integer, nullable=True)
-    loop_count = Column(Integer, nullable=True)
-    host_id = Column(String(255), nullable=True)
-    workflow_id = Column(String(255), nullable=True)
-    skill_name = Column(String(255), nullable=True)
-    toolset = Column(String(100), nullable=True)
-    secrets_blocked_count = Column(Integer, nullable=True)
-    pii_detected_count = Column(Integer, nullable=True)
+    cache_read_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cache_write_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)
+    total_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tool_errors: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    llm_calls: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    images_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    subagents_spawned: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    subagent_errors: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    compactions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resets: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    loop_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    host_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    workflow_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    skill_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    toolset: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    secrets_blocked_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pii_detected_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (
         Index("ix_events_org_agent_ts", "org_id", "agent_id", "timestamp"),

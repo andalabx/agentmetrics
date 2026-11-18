@@ -1,8 +1,10 @@
 import datetime
 import sqlite3
+from collections.abc import Iterator
+from typing import Any
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
 
@@ -15,7 +17,7 @@ sqlite3.register_adapter(datetime.date, lambda v: v.isoformat())
 sqlite3.register_converter("DATETIME", lambda v: datetime.datetime.fromisoformat(v.decode()))
 sqlite3.register_converter("DATE", lambda v: datetime.date.fromisoformat(v.decode()))
 
-_engine_kwargs: dict = {}
+_engine_kwargs: dict[str, Any] = {}
 if IS_SQLITE:
     # SQLite requires check_same_thread=False for multi-threaded FastAPI usage
     _engine_kwargs["connect_args"] = {"check_same_thread": False}
@@ -28,10 +30,12 @@ engine = create_engine(settings.DATABASE_URL, **_engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
 
 
-def get_db():
+def get_db() -> Iterator[Session]:
     db = SessionLocal()
     try:
         yield db

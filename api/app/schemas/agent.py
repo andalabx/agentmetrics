@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, computed_field
 
@@ -33,9 +34,9 @@ class RecentRun(BaseModel):
     llm_calls: int | None = None
     environment: str | None = None
     version: str | None = None
-    steps: list | None = None
+    steps: list[Any] | None = None
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field  # type: ignore[prop-decorator]  # mypy cannot type @property under @computed_field
     @property
     def price_status(self) -> str:
         from app.core.pricing import price_status

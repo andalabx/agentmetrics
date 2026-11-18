@@ -15,6 +15,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from app.database import SessionLocal
+from app.db_compat import rowcount
 from app.services.aggregation_service import run_hourly_aggregation, run_monthly_aggregation
 from app.services.alert_service import evaluate_alerts
 
@@ -29,7 +30,7 @@ _RETENTION_DAYS = {
 }
 
 # Track plans that failed retention on the last tick (for retry logging)
-_retention_failures: set = set()
+_retention_failures: set[str] = set()
 
 
 def _job_aggregate() -> None:
@@ -63,7 +64,7 @@ def _job_retention() -> None:
 
     global _retention_failures
     db = SessionLocal()
-    failed_this_tick: set = set()
+    failed_this_tick: set[str] = set()
     try:
         for plan, days in _RETENTION_DAYS.items():
             if days == 0:
@@ -82,7 +83,7 @@ def _job_retention() -> None:
                           AND timestamp < now() - (:days * INTERVAL '1 day')
                     """)
                 result = db.execute(sql, {"plan": plan, "days": days})
-                deleted = result.rowcount
+                deleted = rowcount(result)
                 if deleted:
                     logger.info(
                         "[retention] Deleted %d events older than %dd for plan=%s",

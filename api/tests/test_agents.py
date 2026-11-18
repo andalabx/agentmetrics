@@ -61,3 +61,20 @@ def test_recommendations(client):
     res = client.get("/v1/recommendations")
     assert res.status_code == 200
     assert isinstance(res.json(), list)
+
+
+def test_agent_detail_lists_top_errors_with_counts(client):
+    """The row's .count attribute is the tuple method, not the column: read it by position."""
+    for i in range(3):
+        client.post(
+            "/v1/events",
+            json={"trace_id": f"err-{i}", "agent_id": "flaky", "status": "failed", "error": "boom"},
+        )
+    client.post(
+        "/v1/events",
+        json={"trace_id": "err-x", "agent_id": "flaky", "status": "failed", "error": "other"},
+    )
+
+    detail = client.get("/v1/agents/flaky").json()
+    assert detail["top_errors"][0] == {"error_message": "boom", "count": 3}
+    assert {e["error_message"]: e["count"] for e in detail["top_errors"]} == {"boom": 3, "other": 1}

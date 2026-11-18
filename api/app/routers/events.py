@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.rate_limit import check_rate_limit
 from app.database import IS_SQLITE, get_db
@@ -172,7 +174,7 @@ def _increment_pipeline_counter(
 
 
 def _track_audit_event(
-    org_id: str, agent_id: str, event_name: str | None, metadata: dict | None
+    org_id: str, agent_id: str, event_name: str | None, metadata: dict[str, Any] | None
 ) -> None:
     """Background task: track audit event types into metrics_hourly pipeline counters."""
     if not event_name or not event_name.startswith("audit_"):
@@ -193,6 +195,7 @@ def _track_audit_event(
 
 def _find_existing_event(db: Session, org_id: uuid.UUID, body: EventCreate) -> uuid.UUID | None:
     """Idempotency lookup: event_id when the client sent one, else (trace_id, agent_id)."""
+    cond: tuple[ColumnElement[bool], ...]
     if body.event_id:
         cond = (Event.event_id == body.event_id,)
     else:
@@ -286,7 +289,8 @@ def ingest_events_batch(
         for (eid,) in db.execute(
             select(Event.event_id).where(Event.org_id == org.id, Event.event_id.in_(event_ids))
         ).all():
-            seen.add(("event", eid))
+            if eid:
+                seen.add(("event", eid))
     trace_ids = [i.trace_id for i in parsed if not i.event_id]
     if trace_ids:
         for tid, aid in db.execute(

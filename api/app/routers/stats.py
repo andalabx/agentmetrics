@@ -51,7 +51,7 @@ def get_monthly_stats(
                 .filter(Event.org_id == org_uuid)
                 .one()
             )
-            result = {
+            result: dict[str, Any] = {
                 "this_month": {
                     "event_count": int(total.event_count),
                     "total_cost_usd": float(total.total_cost),
@@ -192,7 +192,7 @@ def get_daily_cost(
             return []
 
     try:
-        rows = db.execute(
+        pg_rows = db.execute(
             text("""
             SELECT
                 DATE(timestamp AT TIME ZONE 'UTC') AS day,
@@ -206,7 +206,9 @@ def get_daily_cost(
         """),
             {"org_id": org_id, "days": days},
         ).fetchall()
-        return [{"date": str(r[0]), "cost_usd": float(r[1]), "runs": int(r[2])} for r in rows]
+        return [
+            {"date": str(r[0]), "cost_usd": float(r[1] or 0), "runs": int(r[2])} for r in pg_rows
+        ]
     except Exception:
         db.rollback()
         return []
@@ -313,10 +315,10 @@ def get_week_comparison(
               AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
         """),
             {"org_id": org_id},
-        ).fetchone()
+        ).one()
 
         def pct_change(cur: int | float | None, prev: int | float | None) -> float | None:
-            if prev is None or prev == 0:
+            if cur is None or prev is None or prev == 0:
                 return None
             return round(((cur - prev) / prev) * 100, 1)
 

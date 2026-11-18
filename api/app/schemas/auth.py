@@ -1,6 +1,8 @@
-from pydantic import BaseModel, constr
+from typing import Annotated
 
-_Name = constr(min_length=1, max_length=255, strip_whitespace=True)
+from pydantic import BaseModel, StringConstraints
+
+_Name = Annotated[str, StringConstraints(min_length=1, max_length=255, strip_whitespace=True)]
 
 
 class OrgResponse(BaseModel):

@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_compat import id_param
+from app.db_compat import id_param, rowcount
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 from app.schemas.agent import Recommendation
@@ -27,7 +27,7 @@ class StatusUpdate(BaseModel):
 def get_recommendations(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> list[Recommendation]:
     agents = get_agents_summary(org.id, db)
     agents_data = [a.model_dump() for a in agents]
     agents_data = enrich_agents_data(org.id, agents_data, db)
@@ -39,13 +39,13 @@ def get_recommendations(
     return recs
 
 
-@router.patch("/{recommendation_id}", response_model=dict)
+@router.patch("/{recommendation_id}", response_model=dict[str, str])
 def update_recommendation_status(
     recommendation_id: str,
     body: StatusUpdate,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str]:
     """Update the status of a recommendation (open/in_progress/resolved/dismissed)."""
     valid_statuses = {"open", "in_progress", "resolved", "dismissed"}
     if body.status not in valid_statuses:
@@ -67,7 +67,7 @@ def update_recommendation_status(
             {"status": body.status, "id": rec_id, "org_id": id_param(org.id)},
         )
         db.commit()
-        if result.rowcount == 0:
+        if rowcount(result) == 0:
             raise HTTPException(status_code=404, detail="Recommendation not found")
     except HTTPException:
         raise

@@ -2,7 +2,9 @@ import asyncio
 import json
 import secrets
 import threading
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -55,7 +57,7 @@ def _consume_ticket(ticket: str) -> str | None:
 def ingest_activity(
     body: ActivityEvent,
     org: Organization = Depends(get_current_org_from_api_key),
-):
+) -> dict[str, Any]:
     store.publish(str(org.id), {"org_id": str(org.id), **body.model_dump()})
     return {"ok": True}
 
@@ -63,7 +65,7 @@ def ingest_activity(
 @router.post("/ticket", status_code=201)
 def create_sse_ticket(
     org: Organization = Depends(get_current_org_from_jwt),
-):
+) -> dict[str, Any]:
     """Exchange a JWT for a 30-second single-use SSE ticket, keeping JWTs out of URLs."""
     return {"ticket": _issue_ticket(str(org.id))}
 
@@ -72,7 +74,7 @@ def create_sse_ticket(
 async def stream_live(
     ticket: str = Query(..., description="Single-use SSE ticket from POST /activity/ticket"),
     db: Session = Depends(get_db),
-):
+) -> StreamingResponse:
     """
     SSE endpoint - streams real-time activity events to the dashboard.
 
@@ -85,7 +87,7 @@ async def stream_live(
     if not org_id:
         raise HTTPException(status_code=401, detail="Invalid or expired ticket")
 
-    async def generate():
+    async def generate() -> AsyncIterator[str]:
         loop = asyncio.get_running_loop()
         q = store.subscribe(org_id)
 
@@ -95,7 +97,7 @@ async def stream_live(
         try:
             while True:
 
-                def _get_event():
+                def _get_event() -> dict[str, Any] | None:
                     try:
                         return q.get(timeout=25)
                     except Exception:

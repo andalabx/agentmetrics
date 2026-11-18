@@ -73,14 +73,14 @@ class EventCreate(BaseModel):
 
     @field_validator("metadata")
     @classmethod
-    def cap_metadata_size(cls, v):
+    def cap_metadata_size(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
         if v is not None and len(json.dumps(v)) > 65_536:
             raise ValueError("metadata must be 64KB or smaller")
         return v
 
     @field_validator("error")
     @classmethod
-    def scrub_error_secrets(cls, v):
+    def scrub_error_secrets(cls, v: str | None) -> str | None:
         if v is None:
             return v
         for pattern in _SECRET_PATTERNS:

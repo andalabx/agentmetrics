@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import case, func, or_, text
+from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
 from app.database import IS_SQLITE
@@ -50,12 +53,12 @@ def _sm_sql(is_sqlite: bool) -> str:
     return json_sql_not_eq("run_metadata", "event_name", "session_metrics", is_sqlite=is_sqlite)
 
 
-def _retention_since(org_id: str, db: Session) -> datetime:
+def _retention_since(org_id: uuid.UUID | str, db: Session) -> datetime:
     return datetime.min.replace(tzinfo=UTC)
 
 
 def get_agents_summary(
-    org_id: str,
+    org_id: uuid.UUID | str,
     db: Session,
     limit: int = 200,
     offset: int = 0,
@@ -107,10 +110,13 @@ def get_agents_summary(
     return results
 
 
+_EPOCH = datetime.fromtimestamp(0, UTC)
+
+
 def _event_to_run(e: Event) -> RecentRun:
     meta = e.run_metadata or {}
 
-    def _int(col_val, meta_key: str):
+    def _int(col_val: Any, meta_key: str) -> int | None:
         if col_val is not None:
             return int(col_val)
         v = meta.get(meta_key)
@@ -122,7 +128,8 @@ def _event_to_run(e: Event) -> RecentRun:
         cost_usd=round(e.cost_usd or 0.0, 6),
         duration_ms=e.duration_ms,
         error_message=e.error_message,
-        timestamp=e.timestamp,
+        # Events always get a server-set timestamp; the fallback only satisfies the type.
+        timestamp=e.timestamp or _EPOCH,
         model=e.model,
         input_tokens=int(e.input_tokens) if e.input_tokens is not None else None,
         output_tokens=int(e.output_tokens) if e.output_tokens is not None else None,
@@ -139,7 +146,7 @@ def _event_to_run(e: Event) -> RecentRun:
 
 
 def get_agent_runs(
-    org_id: str,
+    org_id: uuid.UUID | str,
     agent_id: str,
     db: Session,
     limit: int = 50,
@@ -169,7 +176,9 @@ def get_agent_runs(
     return [_event_to_run(e) for e in events], total
 
 
-def _percentiles(db: Session, org_id: str, agent_id: str, since: datetime) -> tuple:
+def _percentiles(
+    db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime
+) -> tuple[Any, ...]:
     """Compute p50/p95/p99 latency percentiles, cross-dialect."""
     is_sqlite = _use_sqlite(db)
     sm = _sm_sql(is_sqlite)
@@ -208,18 +217,20 @@ def _percentiles(db: Session, org_id: str, agent_id: str, since: datetime) -> tu
         {"org_id": str(org_id), "agent_id": agent_id, "since": since},
     ).fetchone()
 
-    def _r(v):
+    def _r(v: Any) -> float | None:
         return round(float(v), 2) if v is not None else None
 
     return (_r(row[0]), _r(row[1]), _r(row[2])) if row else (None, None, None)
 
 
-def _meta_aggregates(db: Session, org_id: str, agent_id: str, since: datetime):
+def _meta_aggregates(
+    db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime
+) -> Row[Any] | None:
     """Aggregate promoted + JSONB-fallback columns, cross-dialect."""
     is_sqlite = _use_sqlite(db)
     sm = _sm_sql(is_sqlite)
 
-    def jx(col, key):
+    def jx(col: str, key: str) -> str:
         return json_sql_extract(col, key, is_sqlite=is_sqlite)
 
     if is_sqlite:
@@ -261,7 +272,7 @@ def _meta_aggregates(db: Session, org_id: str, agent_id: str, since: datetime):
     return db.execute(sql, {"org_id": str(org_id), "agent_id": agent_id, "since": since}).fetchone()
 
 
-def _mttr(db: Session, org_id: str, agent_id: str, since: datetime) -> float | None:
+def _mttr(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) -> float | None:
     """Mean time to recovery — cross-dialect."""
     is_sqlite = _use_sqlite(db)
     sm = _sm_sql(is_sqlite)
@@ -284,7 +295,7 @@ def _mttr(db: Session, org_id: str, agent_id: str, since: datetime) -> float | N
     return round(float(result), 2) if result is not None else None
 
 
-def _top_tools(db: Session, org_id: str, agent_id: str, since: datetime) -> list[str]:
+def _top_tools(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) -> list[str]:
     """Aggregate tool names from JSON arrays, cross-dialect."""
     is_sqlite = _use_sqlite(db)
     if is_sqlite:
@@ -327,7 +338,7 @@ def _top_tools(db: Session, org_id: str, agent_id: str, since: datetime) -> list
     return [r[0] for r in rows]
 
 
-def get_agent_detail(org_id: str, agent_id: str, db: Session) -> AgentDetail | None:
+def get_agent_detail(org_id: uuid.UUID | str, agent_id: str, db: Session) -> AgentDetail | None:
     since = _retention_since(org_id, db)
     is_sqlite = _use_sqlite(db)
 
@@ -448,7 +459,7 @@ def get_agent_detail(org_id: str, agent_id: str, db: Session) -> AgentDetail | N
         .limit(5)
         .all()
     )
-    top_errors = [ErrorSummary(error_message=r.error_message, count=r.count) for r in error_rows]
+    top_errors = [ErrorSummary(error_message=r.error_message, count=r[1]) for r in error_rows]
 
     meta_row = _meta_aggregates(db, org_id, agent_id, since)
     top_tools = _top_tools(db, org_id, agent_id, since)

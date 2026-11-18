@@ -8,6 +8,7 @@ import sys
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
 from alembic import command
 from alembic.config import Config
@@ -88,7 +89,7 @@ class GzipRequestMiddleware:
                 ]
                 scope = {**scope, "headers": new_headers}
 
-                async def new_receive() -> dict:
+                async def new_receive() -> dict[str, Any]:
                     return {"type": "http.request", "body": raw, "more_body": False}
 
                 await self.app(scope, new_receive, send)

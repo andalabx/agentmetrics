@@ -5,13 +5,17 @@ so the codebase works on both PostgreSQL (production) and SQLite (local/dev).
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
+from typing import cast as typing_cast  # sqlalchemy's cast is imported above for SQL expressions
 
 from sqlalchemy import String, cast, func
+from sqlalchemy.engine import CursorResult, Result
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.database import IS_SQLITE
 
 
-def json_extract_text(col, key: str):
+def json_extract_text(col: Any, key: str) -> ColumnElement[Any]:
     """ORM expression: extract a text/scalar value from a JSON column at the given key."""
     if IS_SQLITE:
         return func.json_extract(col, f"$.{key}")
@@ -44,7 +48,7 @@ def epoch_diff_ms(ts_col: str, prev_col: str, *, is_sqlite: bool | None = None) 
     return f"EXTRACT(EPOCH FROM ({ts_col} - {prev_col})) * 1000"
 
 
-def trunc_day(col, *, is_sqlite: bool | None = None):
+def trunc_day(col: Any, *, is_sqlite: bool | None = None) -> ColumnElement[Any]:
     """Truncate a timestamp to day. Returns a string "YYYY-MM-DD" on both dialects."""
     use_sqlite = IS_SQLITE if is_sqlite is None else is_sqlite
     if use_sqlite:
@@ -52,7 +56,7 @@ def trunc_day(col, *, is_sqlite: bool | None = None):
     return cast(func.date_trunc("day", col), String)
 
 
-def trunc_hour(col, *, is_sqlite: bool | None = None):
+def trunc_hour(col: Any, *, is_sqlite: bool | None = None) -> ColumnElement[Any]:
     """Truncate a timestamp to hour. Returns ISO string on both dialects."""
     use_sqlite = IS_SQLITE if is_sqlite is None else is_sqlite
     if use_sqlite:
@@ -79,7 +83,7 @@ def interval_days_ago(days: int) -> str:
     return f"now() - interval '{days} days'"
 
 
-def id_param(value) -> str:
+def id_param(value: uuid.UUID | str) -> str:
     """UUID as a raw-SQL bind parameter in the form the database stores it.
 
     SQLite's Uuid type stores dashless hex; PostgreSQL takes the dashed form. Raw SQL that
@@ -89,7 +93,7 @@ def id_param(value) -> str:
     return parsed.hex if IS_SQLITE else str(parsed)
 
 
-def timestamp_cutoff(*, hours: float = 0, minutes: float = 0):
+def timestamp_cutoff(*, hours: float = 0, minutes: float = 0) -> str | datetime:
     """Bind parameter for "newer than N ago" against events.timestamp / alert_events.fired_at.
 
     SQLite stores these as "YYYY-MM-DD HH:MM:SS" text, so the cutoff must use that exact
@@ -99,7 +103,13 @@ def timestamp_cutoff(*, hours: float = 0, minutes: float = 0):
     return cutoff.strftime("%Y-%m-%d %H:%M:%S") if IS_SQLITE else cutoff
 
 
-def hour_cutoff(hours: float):
+def hour_cutoff(hours: float) -> str | datetime:
     """Same as timestamp_cutoff but for metrics_hourly.hour, which SQLite stores as ISO text."""
     cutoff = (datetime.now(UTC) - timedelta(hours=hours)).replace(minute=0, second=0, microsecond=0)
     return cutoff.isoformat() if IS_SQLITE else cutoff
+
+
+def rowcount(result: Result[Any]) -> int:
+    """Rows affected by an UPDATE/DELETE. Session.execute is typed as a plain Result, but a
+    DML statement always yields a CursorResult, which is where rowcount lives."""
+    return int(typing_cast(CursorResult[Any], result).rowcount)

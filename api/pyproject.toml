@@ -55,3 +55,13 @@ include = [
     "requirements.txt",
     "app/static/**",
 ]
+
+[tool.mypy]
+strict = true
+warn_return_any = true
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+# APScheduler publishes no type information.
+module = ["apscheduler.*"]
+ignore_missing_imports = true

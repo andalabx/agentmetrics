@@ -9,6 +9,7 @@ import logging
 import time
 import uuid
 from threading import Lock
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 _ALLOWED_SLACK_PREFIXES = ("https://hooks.slack.com/", "https://hooks.slack-gov.com/")
 
 
-def _org_settings(value) -> dict:
+def _org_settings(value: object) -> dict[str, Any]:
     """organizations.settings comes back as a dict on PostgreSQL but a JSON string on SQLite."""
     if isinstance(value, str):
         try:
@@ -101,7 +102,7 @@ def evaluate_alerts(db: Session) -> None:
         logger.error("[alerts] evaluate_alerts failed: %s", exc, exc_info=True)
 
 
-def _load_rules(db: Session) -> list[dict]:
+def _load_rules(db: Session) -> list[dict[str, Any]]:
     try:
         rows = db.execute(
             text("""
@@ -126,7 +127,7 @@ def _load_rules(db: Session) -> list[dict]:
         raise
 
 
-def _evaluate_rule(db: Session, rule: dict) -> None:
+def _evaluate_rule(db: Session, rule: dict[str, Any]) -> None:
     metric_col = _METRIC_COLUMN.get(rule["metric"])
     if not metric_col:
         logger.debug(
@@ -135,7 +136,7 @@ def _evaluate_rule(db: Session, rule: dict) -> None:
         return
 
     window_hours = max(1, (rule["window_minutes"] or 60) // 60)
-    params: dict = {
+    params: dict[str, Any] = {
         "org_id": str(rule["org_id"]),
         "window_hours": window_hours,
         "agent_id": rule.get("agent_id"),
@@ -216,7 +217,7 @@ def _evaluate_rule(db: Session, rule: dict) -> None:
 
 
 def _query_metrics_hourly(
-    db: Session, metric_col: str, params: dict, window_hours: int
+    db: Session, metric_col: str, params: dict[str, Any], window_hours: int
 ) -> float | None:
     # metric_col comes from _METRIC_COLUMN lookup (hardcoded dict) - safe to interpolate.
     # agent_filter is either "" or the hardcoded string "AND agent_id = :agent_id" - safe.
@@ -246,7 +247,7 @@ def _query_metrics_hourly(
 
 
 def _query_events_fallback(
-    db: Session, metric: str, params: dict, window_hours: int
+    db: Session, metric: str, params: dict[str, Any], window_hours: int
 ) -> float | None:
     """Direct query on raw events - used when metrics_hourly has no data yet."""
     agent_id_filter = params.get("agent_id")
@@ -325,7 +326,7 @@ def _query_events_fallback(
         return None
 
 
-def _send_alert_notification(rule: dict, actual_value: float, threshold: float) -> bool:
+def _send_alert_notification(rule: dict[str, Any], actual_value: float, threshold: float) -> bool:
     """Send Slack notification if a webhook is configured."""
     webhook_url = rule.get("slack_webhook") or rule.get("org_settings", {}).get("slack_webhook", "")
     if not webhook_url:
@@ -397,14 +398,14 @@ def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
         logger.error("[alerts:realtime] evaluate_alerts_for_org failed for %s: %s", org_id, exc)
 
 
-def _evaluate_rule_realtime(db: Session, rule: dict) -> None:
+def _evaluate_rule_realtime(db: Session, rule: dict[str, Any]) -> None:
     """Evaluate a single rule using raw events only (no metrics_hourly)."""
     metric = rule["metric"]
     if rule["operator"] not in _OP_NORMALIZE:
         return
 
     window_hours = max(1, (rule["window_minutes"] or 60) // 60)
-    params: dict = {
+    params: dict[str, Any] = {
         "org_id": str(rule["org_id"]),
         "window_hours": window_hours,
         "agent_id": rule.get("agent_id"),

@@ -8,6 +8,7 @@ computed in Python with the same linear interpolation.
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
@@ -34,14 +35,14 @@ def _percentile(values: list[float], q: float) -> float | None:
     return ordered[lo] + (ordered[hi] - ordered[lo]) * (pos - lo)
 
 
-def _as_datetime(value) -> datetime | None:
+def _as_datetime(value: object) -> datetime | None:
     """MAX(timestamp) is a datetime on PostgreSQL and text on SQLite."""
     if value is None or isinstance(value, datetime):
         return value
     return datetime.fromisoformat(str(value).replace(" ", "T"))
 
 
-def _iso(value) -> str | None:
+def _iso(value: object) -> str | None:
     if value is None:
         return None
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
@@ -52,7 +53,7 @@ def get_slo(
     window_hours: int = Query(default=24, ge=1, le=720),
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """
     Ingest pipeline health and run quality metrics for the given look-back window.
 
@@ -103,7 +104,7 @@ def get_slo(
               AND {not_summary}
         """),
                 p,
-            ).fetchone()
+            ).one()
         )
 
         if IS_SQLITE:

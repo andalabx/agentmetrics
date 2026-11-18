@@ -17,7 +17,7 @@ from fastapi import HTTPException
 
 _DEFAULT_RPM = 600
 
-_local_windows: dict[str, collections.deque] = {}
+_local_windows: dict[str, collections.deque[float]] = {}
 _local_lock = threading.Lock()
 
 

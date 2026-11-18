@@ -34,7 +34,7 @@ class InfraMetricCreate(BaseModel):
 
     @field_validator("custom")
     @classmethod
-    def cap_custom_size(cls, v: dict | None) -> dict | None:
+    def cap_custom_size(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
         if v is not None and len(json.dumps(v)) > 65_536:
             raise ValueError("custom must be 64 KB or smaller")
         return v
@@ -152,7 +152,7 @@ def get_infra_hosts(
                 for r in rows
             ]
         else:
-            rows = db.execute(
+            host_rows = db.execute(
                 text("""
                 SELECT host_id, MAX(ts) AS last_seen, COUNT(*) AS metric_count
                 FROM infra_metrics
@@ -168,7 +168,7 @@ def get_infra_hosts(
                     "last_seen": r[1].isoformat() if r[1] else None,
                     "metric_count": int(r[2]),
                 }
-                for r in rows
+                for r in host_rows
             ]
     except Exception:
         db.rollback()

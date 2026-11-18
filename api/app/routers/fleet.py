@@ -4,6 +4,7 @@ Health score and daily briefing endpoints.
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
@@ -19,8 +20,11 @@ router = APIRouter(prefix="/fleet", tags=["fleet"])
 
 
 def _compute_fleet_score(
-    agents: list, cost_delta_pct, alert_count_24h: int, latency_cv: float
-) -> dict:
+    agents: list[Any],
+    cost_delta_pct: float | None,
+    alert_count_24h: int,
+    latency_cv: float | None,
+) -> dict[str, Any]:
     """
     Composite Health Score 0-100:
       success_rate_component   (40%) - avg success rate across all agents
@@ -74,7 +78,7 @@ def _compute_fleet_score(
 def get_fleet_health(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Health Score (0-100) with component breakdown."""
     org_id = str(org.id)
 
@@ -125,9 +129,9 @@ def get_fleet_health(
                 f"SELECT COUNT(*) FROM alert_events WHERE org_id = :org_id AND fired_at >= {_briefing_sql_parts()[0]}",
                 {"org_id": org_uuid.hex},
             )
-            latency_cv = 0.0
+            latency_cv: float | None = 0.0
         else:
-            agent_rows = (
+            agent_mappings = (
                 db.execute(
                     text("""
                 SELECT
@@ -150,7 +154,7 @@ def get_fleet_health(
                 .mappings()
                 .all()
             )
-            agents = [dict(r) for r in agent_rows]
+            agents = [dict(r) for r in agent_mappings]
 
             cost_row = db.execute(
                 text("""
@@ -163,7 +167,7 @@ def get_fleet_health(
                   AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
             """),
                 {"org_id": org_id},
-            ).fetchone()
+            ).one()
             cur_cost, prev_cost = float(cost_row[0] or 0), float(cost_row[1] or 0)
             cost_delta_pct = None
             if prev_cost > 0:
@@ -175,7 +179,7 @@ def get_fleet_health(
                 WHERE org_id = :org_id AND fired_at >= NOW() - INTERVAL '24 hours'
             """),
                 {"org_id": org_id},
-            ).fetchone()
+            ).one()
             alert_count_24h = int(alert_row[0] or 0)
 
             latency_row = db.execute(
@@ -188,7 +192,7 @@ def get_fleet_health(
                   AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
             """),
                 {"org_id": org_id},
-            ).fetchone()
+            ).one()
             stddev, avg_dur = latency_row[0], latency_row[1]
             latency_cv = None
             if avg_dur and avg_dur > 0 and stddev is not None:
@@ -224,7 +228,7 @@ def get_fleet_health(
         }
 
 
-def _count_or_zero(db: Session, sql: str, params: dict) -> int:
+def _count_or_zero(db: Session, sql: str, params: dict[str, Any]) -> int:
     """COUNT query that returns 0 when the table does not exist.
 
     On SQLite the alert and recommendation tables are never created (they only exist via the
@@ -233,7 +237,7 @@ def _count_or_zero(db: Session, sql: str, params: dict) -> int:
     from sqlalchemy.exc import OperationalError, ProgrammingError
 
     try:
-        row = db.execute(text(sql), params).fetchone()
+        row = db.execute(text(sql), params).one()
         return int(row[0] or 0)
     except (OperationalError, ProgrammingError):
         db.rollback()
@@ -250,7 +254,7 @@ def _briefing_sql_parts() -> tuple[str, str]:
 def get_fleet_briefing(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Template-generated morning briefing narrative."""
     # SQLite stores UUIDs as dashless hex; raw SQL must use the same form to match rows.
     org_id = org.id.hex if IS_SQLITE else str(org.id)
@@ -271,7 +275,7 @@ def get_fleet_briefing(
               AND {_NOT_SESSION_METRICS}
         """),
             {"org_id": org_id},
-        ).fetchone()
+        ).one()
 
         total_runs = int(stats_row[0] or 0)
         agent_count = int(stats_row[1] or 0)

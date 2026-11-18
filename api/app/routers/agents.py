@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -26,7 +28,7 @@ def list_agents(
     platform: str | None = Query(default=None),
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, Any]]:
     result = [
         a.model_dump()
         for a in get_agents_summary(org.id, db, limit=limit, offset=offset, platform=platform)
@@ -37,10 +39,11 @@ def list_agents(
 @router.get("/names", response_model=dict[str, str])
 def get_agent_names(
     org: Organization = Depends(get_current_org_from_jwt),
-):
+) -> dict[str, str]:
     """Return the org's custom agent name map: { agent_id: display_name }"""
     settings = org.settings or {}
-    return settings.get("agent_names", {})
+    names: dict[str, str] = settings.get("agent_names", {})
+    return names
 
 
 @router.get("/{agent_id}/hourly")
@@ -48,7 +51,7 @@ def get_hourly_runs(
     agent_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, Any]]:
     """Return run counts and cost bucketed by hour for the last 24 hours."""
     since_expr = interval_hours_ago(24)
     if IS_SQLITE:
@@ -113,7 +116,7 @@ def list_agent_runs(
     platform: str | None = Query(default=None),
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     from app.services.agent_service import get_agent_runs
 
     runs, total = get_agent_runs(
@@ -133,7 +136,7 @@ def get_agent(
     agent_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> AgentDetail:
     detail = get_agent_detail(org.id, agent_id, db)
     if not detail:
         raise HTTPException(status_code=404, detail=f"Agent '{agent_id}' not found")
@@ -147,7 +150,7 @@ def rename_agent(
     body: RenameAgentRequest,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, str]:
     """Set a custom display name for an agent. Pass empty string to reset to default."""
     name = body.name.strip()
     settings = dict(org.settings or {})
@@ -172,7 +175,7 @@ def delete_agent(
     agent_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> None:
     deleted = (
         db.query(Event)
         .filter(

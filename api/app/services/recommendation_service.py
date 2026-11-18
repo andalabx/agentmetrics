@@ -5,11 +5,13 @@ Rules use actual usage data (model, token ratios, cache hit rate) for honest sav
 
 import logging
 import uuid
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db_compat import IS_SQLITE, id_param, json_sql_not_eq
+from app.database import IS_SQLITE
+from app.db_compat import id_param, json_sql_not_eq
 from app.schemas.agent import Recommendation
 
 logger = logging.getLogger(__name__)
@@ -42,7 +44,9 @@ def _find_cheaper_alternative(model: str) -> tuple[str, float] | None:
     return None
 
 
-def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> list[dict]:
+def enrich_agents_data(
+    org_id: uuid.UUID | str, agents_data: list[dict[str, Any]], db: Session
+) -> list[dict[str, Any]]:
     """
     Adds per-agent enrichment fields to agents_data dicts:
     - top_model: the model used in the most runs
@@ -57,7 +61,7 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
     org_id = id_param(org_id)
     agent_ids = [a["agent_id"] for a in agents_data]
     placeholders = ", ".join(f":id_{i}" for i in range(len(agent_ids)))
-    params: dict = {"org_id": org_id}
+    params: dict[str, Any] = {"org_id": org_id}
     for i, aid in enumerate(agent_ids):
         params[f"id_{i}"] = aid
 
@@ -87,7 +91,7 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
             params,
         ).fetchall()
 
-        top_models: dict[str, dict] = {}
+        top_models: dict[str, dict[str, Any]] = {}
         for row in model_rows:
             aid = row[0]
             if aid not in top_models:
@@ -109,7 +113,7 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
             params,
         ).fetchall()
 
-        cache_data: dict[str, dict] = {
+        cache_data: dict[str, dict[str, Any]] = {
             row[0]: {
                 "input_tokens": int(row[1] or 0),
                 "cache_read": int(row[2] or 0),
@@ -136,7 +140,7 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
     return agents_data
 
 
-def run_basic_rules(agents_data: list) -> list[Recommendation]:
+def run_basic_rules(agents_data: list[Any]) -> list[Recommendation]:
     """
     Deterministic rules based on actual per-agent metrics.
     Savings estimates are derived from real usage data, not magic percentages.
@@ -299,7 +303,9 @@ _ACTIVE_STATUSES = ("open", "in_progress")
 _CLEARED = "cleared"
 
 
-def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> list[Recommendation]:
+def sync_recommendations(
+    org_id: uuid.UUID | str, recs: list[Recommendation], db: Session
+) -> list[Recommendation]:
     """Persist the live recommendations and return them all, each with its real id and status.
 
     Recommendations are computed from current data on every request. This keeps a row per

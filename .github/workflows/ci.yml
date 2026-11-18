@@ -236,11 +236,8 @@ jobs:
       - run: ./gitleaks detect --source . --no-banner --redact
 
   api-types:
-    name: "API - mypy (informational)"
+    name: "Python - mypy strict"
     runs-on: ubuntu-latest
-    # The code standard requires mypy --strict, but the API does not pass it yet. The job
-    # reports the error count without blocking until it has been burned down.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
         with:
@@ -248,10 +245,13 @@ jobs:
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
         with:
           python-version: "3.12"
+      - run: pip install -r api/requirements-dev.txt -e packages/shared/python -e packages/integrations/hermes mypy==2.4.1
       - working-directory: api
-        run: |
-          pip install -r requirements-dev.txt mypy==2.4.1
-          mypy --strict app
+        run: mypy app
+      - working-directory: packages/shared/python
+        run: mypy agentmetrics_shared
+      - working-directory: packages/integrations/hermes
+        run: mypy agentmetrics_hermes
 
   # ── Docker ───────────────────────────────────────────────────────────────────
 

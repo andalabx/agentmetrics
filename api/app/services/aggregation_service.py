@@ -11,6 +11,7 @@ import logging
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -152,7 +153,7 @@ def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime
         return
 
     # Group by (org_id, agent_id)
-    groups: dict[tuple, dict] = defaultdict(
+    groups: dict[tuple[Any, ...], dict[str, Any]] = defaultdict(
         lambda: {
             "durations": [],
             "costs": [],

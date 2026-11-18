@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,7 +19,7 @@ def list_audit_log(
     action: str | None = Query(default=None, max_length=64),
     org: Organization = Depends(get_current_org_from_api_key),
     db: Session = Depends(get_db),
-) -> dict:
+) -> dict[str, Any]:
     """Newest first: who changed or deleted what, and from which address."""
     query = select(AuditLog).where(AuditLog.org_id == org.id)
     if action:

@@ -3,6 +3,7 @@ Individual run detail endpoint - exposes a single event by trace_id.
 """
 
 import logging
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
@@ -23,7 +24,7 @@ def get_run(
     trace_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> dict[str, Any]:
     """Full detail for a single run by trace_id."""
     org_id = str(org.id)
 

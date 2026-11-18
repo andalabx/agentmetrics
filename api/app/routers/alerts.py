@@ -4,13 +4,15 @@ Alert evaluation runs in the background via the aggregation job.
 """
 
 import uuid
+from collections.abc import Mapping
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.db_compat import id_param
+from app.db_compat import id_param, rowcount
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 from app.schemas.agent import AlertRule, AlertRuleCreate, AlertRulePatch
@@ -19,8 +21,10 @@ from app.services import audit_log
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
-def _to_rule(row) -> AlertRule:
+def _to_rule(row: Mapping[Any, Any] | None) -> AlertRule:
     """PostgreSQL returns uuid columns as UUID objects, SQLite as text; the schema wants a str id."""
+    if row is None:
+        raise HTTPException(status_code=404, detail="Alert rule not found")
     data = dict(row)
     data["id"] = str(data["id"])
     return AlertRule(**data)
@@ -30,7 +34,7 @@ def _to_rule(row) -> AlertRule:
 def list_alert_rules(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> list[AlertRule]:
     from app.hooks import _provision_default_alert_rules
 
     _provision_default_alert_rules(str(org.id), db)
@@ -52,7 +56,7 @@ def create_alert_rule(
     body: AlertRuleCreate,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> AlertRule:
     valid_metrics = {"error_rate", "cost_usd", "duration_ms", "run_count", "loop_count"}
     valid_operators = {"gt", "lt", "gte", "lte"}
     if body.metric not in valid_metrics:
@@ -112,7 +116,7 @@ def update_alert_rule(
     body: AlertRulePatch,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> AlertRule:
     try:
         rule_id = id_param(rule_id)
     except ValueError:
@@ -133,7 +137,7 @@ def update_alert_rule(
         text(f"UPDATE alert_rules SET {set_clause} WHERE id = :rule_id AND org_id = :org_id"),
         params,
     )
-    if result.rowcount:
+    if rowcount(result):
         audit_log.record(
             db,
             org,
@@ -144,7 +148,7 @@ def update_alert_rule(
             request,
         )
     db.commit()
-    if result.rowcount == 0:
+    if rowcount(result) == 0:
         raise HTTPException(status_code=404, detail="Alert rule not found")
 
     row = (
@@ -164,7 +168,7 @@ def delete_alert_rule(
     rule_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> None:
     try:
         rule_id = id_param(rule_id)
     except ValueError:
@@ -173,20 +177,20 @@ def delete_alert_rule(
         text("DELETE FROM alert_rules WHERE id = :id AND org_id = :org_id"),
         {"id": rule_id, "org_id": id_param(org.id)},
     )
-    if result.rowcount:
+    if rowcount(result):
         audit_log.record(db, org, "alert_rule.deleted", "alert_rule", rule_id, None, request)
     db.commit()
-    if result.rowcount == 0:
+    if rowcount(result) == 0:
         raise HTTPException(status_code=404, detail="Alert rule not found")
 
 
-@router.get("/history", response_model=list[dict])
+@router.get("/history", response_model=list[dict[str, Any]])
 def get_alert_history(
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
-):
+) -> list[dict[str, Any]]:
     """Return recent fired alert events with rule context."""
     try:
         rows = (
