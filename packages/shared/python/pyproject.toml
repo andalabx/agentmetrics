@@ -12,3 +12,13 @@ build-backend = "hatchling.build"
 
 [tool.uv]
 exclude-newer = "7 days"
+
+[tool.mypy]
+strict = true
+warn_return_any = true
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+# litellm is an optional dependency that publishes no stubs here.
+module = ["litellm"]
+ignore_missing_imports = true

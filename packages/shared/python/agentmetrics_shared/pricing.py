@@ -194,11 +194,13 @@ def register_prices(
     for model, pricing in catalog.items():
         key = model.lower()
         if isinstance(pricing, dict):
+            cache_read = pricing.get("cache_read")
+            cache_write = pricing.get("cache_write")
             entry: _T = (
                 float(pricing.get("input") or 0),
                 float(pricing.get("output") or 0),
-                float(pricing["cache_read"]) if pricing.get("cache_read") is not None else None,
-                float(pricing["cache_write"]) if pricing.get("cache_write") is not None else None,
+                None if cache_read is None else float(cache_read),
+                None if cache_write is None else float(cache_write),
             )
         else:
             entry = pricing
@@ -220,7 +222,7 @@ def _try_litellm(
     """Try litellm's model cost database. Returns None if litellm is not installed
     or the model is not in its database."""
     try:
-        import litellm  # type: ignore[import-not-found] — litellm is an optional dependency
+        import litellm  # type: ignore[import-not-found]  # litellm is an optional dependency
 
         cost_map: dict[str, Any] = getattr(litellm, "model_cost", None) or {}
         if not cost_map:
@@ -280,7 +282,7 @@ def populate_from_openrouter(
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data: dict = json.loads(resp.read())
+            data: dict[str, Any] = json.loads(resp.read())
     except Exception as exc:
         logger.warning("agentmetrics: populate_from_openrouter failed: %s", exc)
         return 0

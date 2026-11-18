@@ -67,3 +67,9 @@ markers = [
     "integration: hits a real AgentMetrics API",
 ]
 testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+# These modules only exist inside a running Hermes (hermes_cli, agent) or are an optional
+# extra (cryptography), so there is nothing to type-check against.
+module = ["hermes_cli", "hermes_cli.*", "agent", "agent.*", "cryptography", "cryptography.*"]
+ignore_missing_imports = true

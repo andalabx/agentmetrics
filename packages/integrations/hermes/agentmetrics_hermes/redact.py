@@ -108,7 +108,7 @@ def scrub_event(payload: dict[str, Any], mode: RedactionMode) -> dict[str, Any]:
     if mode == RedactionMode.DEBUG:
         return payload
     result, _ = _scrub_dict_and_count(payload, mode)
-    return result  # type: ignore[no-any-return] — _scrub_dict_and_count is typed Any but returns a dict for dict input
+    return result  # type: ignore[no-any-return]  # _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
 def scrub_event_and_count(
@@ -121,7 +121,7 @@ def scrub_event_and_count(
     if mode == RedactionMode.DEBUG:
         return payload, 0
     result, total = _scrub_dict_and_count(payload, mode)
-    return result, total  # type: ignore[return-value] — _scrub_dict_and_count is typed Any but returns a dict for dict input
+    return result, total  # type: ignore[return-value]  # _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
 def _scrub_dict(obj: Any, mode: RedactionMode) -> Any:

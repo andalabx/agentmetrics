@@ -4,10 +4,17 @@ import logging
 import re
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
-if TYPE_CHECKING:
-    from .config import AgentMetricsConfig
+
+class RedactionConfig(Protocol):
+    """The settings the redaction helpers read; any integration's config object fits."""
+
+    redaction_mode: str
+    debug_expires_at: float | None
+    exported_tool_names: str
+    redact_tool_names: list[str]
+
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +48,7 @@ class RedactionMode(str, Enum):  # noqa: UP042 — StrEnum would change str() of
     DEBUG = "debug"
 
 
-def active_mode(cfg: AgentMetricsConfig) -> RedactionMode:
+def active_mode(cfg: RedactionConfig) -> RedactionMode:
     """Return current redaction mode, honouring debug auto-expiry."""
     try:
         mode = RedactionMode(cfg.redaction_mode)
@@ -79,7 +86,7 @@ def scrub_secrets_and_count(text: str, mode: RedactionMode) -> tuple[str, int]:
     return result, total
 
 
-def redact_tool_name(name: str, cfg: AgentMetricsConfig) -> str | None:
+def redact_tool_name(name: str, cfg: RedactionConfig) -> str | None:
     """Apply tool name export policy. Returns None when the name must not be sent."""
     policy = cfg.exported_tool_names
 
@@ -108,7 +115,7 @@ def scrub_event(payload: dict[str, Any], mode: RedactionMode) -> dict[str, Any]:
     if mode == RedactionMode.DEBUG:
         return payload
     result, _ = _scrub_dict_and_count(payload, mode)
-    return result  # type: ignore[return-value] — _scrub_dict_and_count is typed Any but returns a dict for dict input
+    return result  # type: ignore[no-any-return]  # _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
 def scrub_event_and_count(
@@ -121,7 +128,7 @@ def scrub_event_and_count(
     if mode == RedactionMode.DEBUG:
         return payload, 0
     result, total = _scrub_dict_and_count(payload, mode)
-    return result, total  # type: ignore[return-value] — _scrub_dict_and_count is typed Any but returns a dict for dict input
+    return result, total  # type: ignore[return-value]  # _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
 def _scrub_dict(obj: Any, mode: RedactionMode) -> Any:

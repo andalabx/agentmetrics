@@ -62,7 +62,7 @@ class AgentMetricsConfig:
     def load(cls) -> AgentMetricsConfig:
         """Read from Hermes config.yaml plugins.agentmetrics.* section."""
         try:
-            from hermes_cli.config import cfg_get, load_config  # type: ignore[import-not-found] — hermes_cli only exists inside a running Hermes, so there is no stub
+            from hermes_cli.config import cfg_get, load_config  # type: ignore[import-not-found]  # hermes_cli only exists inside a running Hermes, so there is no stub
 
             config = load_config()
             raw = cfg_get(config, "plugins", "agentmetrics", default={})

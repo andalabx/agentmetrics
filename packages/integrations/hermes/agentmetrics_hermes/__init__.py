@@ -79,7 +79,7 @@ _HOOK_NAMES = [
 
 def _supported_hooks() -> set[str] | None:
     try:
-        from hermes_cli.plugins import VALID_HOOKS  # type: ignore[import-not-found] — hermes_cli only exists inside a running Hermes, so there is no stub
+        from hermes_cli.plugins import VALID_HOOKS  # type: ignore[import-not-found]  # hermes_cli only exists inside a running Hermes, so there is no stub
 
         return set(VALID_HOOKS)
     except Exception:

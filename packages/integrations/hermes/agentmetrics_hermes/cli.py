@@ -131,7 +131,7 @@ def cmd_cost(cfg: AgentMetricsConfig, pipeline: EventPipeline) -> str:
     if cfg.cost_provider_table:
         lines.append("")
         lines.append("  Custom overrides:")
-        for model, prices in cfg.cost_provider_table.items():
-            lines.append(f"    {model}: {prices}")
+        for model, override in cfg.cost_provider_table.items():
+            lines.append(f"    {model}: {override}")
 
     return "\n".join(lines)

@@ -24,7 +24,7 @@ def test_queue_full_drops_oldest(cfg: AgentMetricsConfig, tmp_path: pytest.TempP
             return 201, ""
 
     wal = WriteAheadLog(str(tmp_path / "wal.jsonl"))
-    p = EventPipeline(cfg, _OkClient(), wal, str(tmp_path / "dlq.json"))  # type: ignore[arg-type] — test double for AgentMetricsClient
+    p = EventPipeline(cfg, _OkClient(), wal, str(tmp_path / "dlq.json"))  # type: ignore[arg-type]  # test double for AgentMetricsClient
 
     for i in range(5):
         p.enqueue({"event_id": str(i)})
@@ -71,7 +71,7 @@ def test_retry_moves_to_dlq_after_max_attempts(
             return 500, "server error"
 
     wal = WriteAheadLog(str(tmp_path / "wal.jsonl"))
-    p = EventPipeline(cfg, _FailClient(), wal, str(tmp_path / "dlq.json"))  # type: ignore[arg-type] — test double for AgentMetricsClient
+    p = EventPipeline(cfg, _FailClient(), wal, str(tmp_path / "dlq.json"))  # type: ignore[arg-type]  # test double for AgentMetricsClient
     p.enqueue({"event_id": "x"})
 
     # Flush 3 times: first flush retries, second exceeds limit → DLQ.

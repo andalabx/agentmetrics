@@ -44,5 +44,5 @@ def pipeline(
             return 201, ""
 
     dlq_path = str(tmp_path / "dlq.json")
-    p = EventPipeline(cfg, _OkClient(), tmp_wal, dlq_path)  # type: ignore[arg-type] — _OkClient is a test double for AgentMetricsClient
+    p = EventPipeline(cfg, _OkClient(), tmp_wal, dlq_path)  # type: ignore[arg-type]  # _OkClient is a test double for AgentMetricsClient
     return p
