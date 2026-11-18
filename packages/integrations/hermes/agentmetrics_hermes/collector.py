@@ -31,6 +31,9 @@ logger = logging.getLogger(__name__)
 SDK_VERSION = "agentmetrics-hermes/0.3.0"
 
 _STALE_SECONDS = 3600.0
+# After a failed model request, how long to wait for anything further (a retry, a fallback model)
+# before deciding the turn is over. Hermes fires no end hook for a turn that dies on an API error.
+_FAIL_GRACE_SECONDS = 15.0
 _MAX_OPEN_TURNS = 500
 _TEXT_LIMIT = 4000
 _TOOL_TEXT_LIMIT = 1000
@@ -103,6 +106,9 @@ class Turn:
     steps: int = 0
     errors: int = 0
     last_error: str = ""
+    # The most recent model request failed; cleared by the next one that succeeds.
+    last_call_failed: bool = False
+    last_activity: float = 0.0
     done: bool = False
 
     @property
@@ -110,11 +116,25 @@ class Turn:
         return self.rollup is not None
 
 
+def _timer(delay: float, fn: Callable[[], None]) -> None:
+    """Run `fn` once after `delay` seconds on a daemon thread, so it never holds the process open."""
+    timer = threading.Timer(delay, fn)
+    timer.daemon = True
+    timer.start()
+
+
 class Collector:
-    def __init__(self, cfg: Config, transport: Transport, clock: Callable[[], float] = time.time):
+    def __init__(
+        self,
+        cfg: Config,
+        transport: Transport,
+        clock: Callable[[], float] = time.time,
+        schedule: Callable[[float, Callable[[], None]], None] | None = None,
+    ):
         self._cfg = cfg
         self._out = transport
         self._clock = clock
+        self._schedule = schedule or _timer
         self._lock = threading.RLock()
         self._turns: dict[str, Turn] = {}
         self._by_session: dict[str, str] = {}
@@ -194,6 +214,7 @@ class Collector:
                 self._by_session[session_id] = turn_id
                 self._prune()
             if turn is not None:
+                turn.last_activity = self._clock()
                 platform = str(kw.get("platform") or "")
                 if platform and not turn.platform:
                     turn.platform = platform
@@ -324,7 +345,11 @@ class Collector:
         now = self._clock()
         if status is None:
             # A turn where every provider request failed did not produce an answer.
-            status = "failed" if turn.errors and not turn.llm_calls else "success"
+            status = (
+                "failed"
+                if turn.errors and (not turn.llm_calls or turn.last_call_failed)
+                else "success"
+            )
         self._emit(
             turn,
             kind="run",
@@ -396,6 +421,7 @@ class Collector:
         usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
         model = str(kw.get("model") or "")
         provider = str(kw.get("provider") or "")
+        turn.last_call_failed = False
         self._add_usage(turn, usage, model, provider)
         first_chunk = _float(kw.get("first_chunk_at"))
         span = _span_id(self._request_key(turn, kw))
@@ -440,6 +466,8 @@ class Collector:
         text = clean(text, 500)
         turn.errors += 1
         turn.last_error = text
+        turn.last_call_failed = True
+        self._watch_for_abandoned(turn)
         self._emit(
             turn,
             kind="span",
@@ -462,6 +490,30 @@ class Collector:
             model_provider=str(kw.get("provider") or "") or None,
             error=text,
         )
+
+    def _watch_for_abandoned(self, turn: Turn) -> None:
+        """If a failed request is followed by nothing, the turn is over: close it as failed."""
+        if turn.is_child:
+            return
+        seen = turn.last_activity
+
+        def check() -> None:
+            try:
+                with self._lock:
+                    abandoned = (
+                        not turn.done
+                        and turn.last_call_failed
+                        and turn.last_activity == seen
+                        and self._turns.get(turn.turn_id) is turn
+                    )
+                if abandoned:
+                    self._finish_root(
+                        turn, status="failed", metadata={"abandoned_after_error": True}
+                    )
+            except Exception:
+                logger.exception("agentmetrics: closing an abandoned turn failed")
+
+        self._schedule(_FAIL_GRACE_SECONDS, check)
 
     # ── tools ─────────────────────────────────────────────────────────────────────────────────
 

@@ -372,3 +372,54 @@ def test_replaying_the_same_turn_gives_the_same_event_ids(make, out, clock):
         h["post_llm_call"](session_id=SESSION, turn_id=TURN)
         ids.append([e["event_id"] for e in out.events])
     assert ids[0] == ids[1]
+
+
+def test_a_turn_that_dies_on_an_api_error_is_closed_as_failed_after_a_pause(
+    make, out, clock, timers
+):
+    """Hermes fires no end hook for a turn that dies on a hard error (seen live with a bad model id)."""
+    h = make()
+    h["pre_llm_call"](session_id=SESSION, turn_id=TURN)
+    h["pre_api_request"](**api_kwargs(n=1))
+    h["api_request_error"](
+        **api_kwargs(
+            n=1,
+            api_duration=0.3,
+            status_code=404,
+            error={"type": "NotFoundError", "message": "Model not found"},
+        )
+    )
+    assert out.by_name("agent_end") == []
+    timers.fire()
+    run = out.by_name("agent_end")[0]
+    assert run["status"] == "failed" and "NotFoundError: Model not found" in run["error"]
+    assert run["metadata"]["abandoned_after_error"] is True
+    timers.fire()
+    assert len(out.by_name("agent_end")) == 1
+
+
+def test_a_retry_or_fallback_after_an_error_cancels_the_early_close(make, out, clock, timers):
+    h = make()
+    h["pre_llm_call"](session_id=SESSION, turn_id=TURN)
+    h["api_request_error"](
+        **api_kwargs(n=1, api_duration=0.3, error={"type": "RateLimitError", "message": "slow"})
+    )
+    one_request(h, clock, n=2)  # the retry (or a fallback model) worked
+    timers.fire()
+    assert out.by_name("agent_end") == [], "still running: the pause check must not close it"
+    h["post_llm_call"](session_id=SESSION, turn_id=TURN)
+    run = out.by_name("agent_end")[0]
+    assert run["status"] == "success" and "error" not in run
+    timers.fire()
+    assert len(out.by_name("agent_end")) == 1
+
+
+def test_a_turn_that_succeeded_then_failed_on_the_last_request_is_failed(make, out, clock):
+    h = make()
+    h["pre_llm_call"](session_id=SESSION, turn_id=TURN)
+    one_request(h, clock, n=1)
+    h["api_request_error"](
+        **api_kwargs(n=2, api_duration=0.2, error={"type": "Overloaded", "message": "busy"})
+    )
+    h["post_llm_call"](session_id=SESSION, turn_id=TURN)
+    assert out.by_name("agent_end")[0]["status"] == "failed"

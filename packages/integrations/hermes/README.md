@@ -32,6 +32,12 @@ Restart the gateway or CLI session. `hermes plugins list` should show `agentmetr
 
 `AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file.
 
+Or let Hermes fetch it from the repository (the plugin lives in a subdirectory, which Hermes supports with `#`):
+
+```bash
+hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable
+```
+
 It also installs as a pip package (`pip install ./packages/integrations/hermes`) that declares the `hermes_agent.plugins` entry point. Do not use both: when the same name comes from a directory and from pip, pip wins.
 
 ## What it sends
@@ -45,7 +51,9 @@ It also installs as a pip package (`pip install ./packages/integrations/hermes`)
 | `subagent_start` / `subagent_stop` | an `invoke_agent` step; the child's own steps nest under it and its tokens roll up into the parent run |
 | `on_session_end` / `agent_loop_stopped` | closes an interrupted turn as `cancelled` |
 
-A run is `success`, `failed` (no model request produced an answer) or `cancelled` (interrupted or stopped).
+A run is `success`, `failed` (no model request produced an answer, or the last one failed) or `cancelled` (interrupted or stopped).
+
+Hermes fires no end hook for a turn that dies on a hard API error (a wrong model id, for example). After a failed request the plugin waits 15 seconds for a retry or a fallback model; if nothing follows it closes the run as `failed` with the error text.
 
 ## Privacy
 

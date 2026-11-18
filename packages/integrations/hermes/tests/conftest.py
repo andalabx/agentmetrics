@@ -42,13 +42,33 @@ def clock() -> Clock:
     return Clock()
 
 
+class Timers:
+    """Captures what the collector schedules, so a test decides when the delay has passed."""
+
+    def __init__(self) -> None:
+        self.pending: list[Any] = []
+
+    def __call__(self, delay: float, fn: Any) -> None:
+        self.pending.append(fn)
+
+    def fire(self) -> None:
+        pending, self.pending = self.pending, []
+        for fn in pending:
+            fn()
+
+
 @pytest.fixture()
-def make(out: FakeTransport, clock: Clock):
+def timers() -> Timers:
+    return Timers()
+
+
+@pytest.fixture()
+def make(out: FakeTransport, clock: Clock, timers: Timers):
     """Build a collector, optionally with settings changed, and return its hook handlers."""
 
     def build(**changes: Any) -> dict[str, Any]:
         base = Config(api_key="am_test_key_1234567890", agent_id="aboki")
         cfg = Config(**{**base.__dict__, **changes})
-        return Collector(cfg, out, clock).handlers()  # type: ignore[arg-type]  # FakeTransport has the same emit()
+        return Collector(cfg, out, clock, timers).handlers()  # type: ignore[arg-type]  # FakeTransport has the same emit()
 
     return build
