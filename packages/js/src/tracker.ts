@@ -57,7 +57,7 @@ type ALS = {
 
 let _als: ALS | null = null;
 try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- async_hooks is Node-only; other runtimes use the fallback stack below
   const ah = require("async_hooks") as {
     AsyncLocalStorage: new <T>() => {
       getStore: () => T | undefined;
@@ -180,7 +180,7 @@ export class AgentMetrics {
 
   private _patchOpenAI(): void {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
       const mod = require("openai") as {
         OpenAI?: { prototype: Record<string, unknown> };
         default?: { prototype: Record<string, unknown> };
@@ -209,7 +209,7 @@ export class AgentMetrics {
 
   private _patchAnthropic(): void {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
       const mod = require("@anthropic-ai/sdk") as {
         Anthropic?: { prototype: Record<string, unknown> };
         default?: { prototype: Record<string, unknown> };

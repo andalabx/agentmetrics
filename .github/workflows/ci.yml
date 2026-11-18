@@ -126,6 +126,25 @@ jobs:
         working-directory: dashboard
         run: npm run build
 
+  sdk-js:
+    name: "SDK JS - types, lint, tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1  # v4
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
+        with:
+          node-version: "20"
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter ./packages/js... --filter ./packages/shared/typescript
+      - run: pnpm --filter @agentmetrics/core build
+      - working-directory: packages/js
+        run: |
+          pnpm exec tsc --noEmit
+          pnpm exec eslint src
+          pnpm exec vitest run
+
   # ── Supply chain and hygiene ─────────────────────────────────────────────────
 
   dependency-audit:

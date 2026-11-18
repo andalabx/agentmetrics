@@ -4,6 +4,8 @@ import tsParser from "@typescript-eslint/parser";
 
 /** @type {import("eslint").Linter.FlatConfig[]} */
 export default [
+  // Tests are linted by the test tsconfig, not the one parserOptions.project points at.
+  { ignores: ["src/**/*.test.ts"] },
   {
     files: ["src/**/*.ts"],
     languageOptions: {

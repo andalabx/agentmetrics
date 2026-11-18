@@ -11,9 +11,11 @@ function backoff(attempt: number, base = 1000, cap = 16000): number {
   return Math.random() * Math.min(cap, base * 2 ** attempt);
 }
 
-function _tryGzip(data: string): { body: BodyInit; encoding?: string } {
+type RequestBody = string | Uint8Array;
+
+function _tryGzip(data: string): { body: RequestBody; encoding?: string } {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded lazily so a runtime without zlib still sends uncompressed
     const zlib = require("zlib") as { gzipSync: (buf: Buffer) => Buffer };
     const compressed = zlib.gzipSync(Buffer.from(data));
     return { body: compressed, encoding: "gzip" };
@@ -124,7 +126,7 @@ export class HttpClient {
     const raw = JSON.stringify(payload);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
-    let body: BodyInit = raw;
+    let body: RequestBody = raw;
     if (this.compress && raw.length > 1024) {
       const { body: compressed, encoding } = _tryGzip(raw);
       body = compressed;
