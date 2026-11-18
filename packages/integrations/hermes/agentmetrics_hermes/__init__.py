@@ -1,85 +1,43 @@
-"""AgentMetrics observability plugin for Hermes Agent.
+"""AgentMetrics for Hermes Agent.
 
-Drop-in Python plugin for Hermes' native plugin system. After installation:
+A Hermes plugin that turns each turn of an agent into a trace: one `agent_end` run with the
+totals, and `chat` / `execute_tool` / `invoke_agent` steps inside it. It uses only the standard
+library, so it works from a plain plugin directory with nothing extra installed:
 
-    pip install agentmetrics-hermes
-
-Add to your Hermes config.yaml:
-
+    mkdir -p ~/.hermes/plugins && cp -r agentmetrics_hermes ~/.hermes/plugins/agentmetrics
+    # config.yaml
     plugins:
+      enabled: [agentmetrics]
       agentmetrics:
-        enabled: true
         endpoint: http://localhost:8099
-        api_key: am_your_key_here
-      enabled:
-        - agentmetrics
+        api_key: am_...
+        agent_id: my-agent        # optional
+        capture_content: false    # true also sends prompts, answers and tool arguments (scrubbed)
 
-Events flow automatically from the next gateway restart.
+It also installs as a pip package that declares the `hermes_agent.plugins` entry point.
 """
 
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
-from .client import AgentMetricsClient
-from .config import AgentMetricsConfig
-from .hooks import AgentMetricsHooks
-from .pipeline import EventPipeline
-from .state import StateStore
-from .wal import WriteAheadLog
+from .collector import Collector
+from .config import Config
+from .transport import Transport
 
-__version__ = "0.2.2"
+__version__ = "0.3.0"
 __all__ = ["register"]
 
 logger = logging.getLogger(__name__)
 
-# Module-level references so CLI commands can reach the live pipeline and store.
-_pipeline: EventPipeline | None = None
-_store: StateStore | None = None
-_cfg: AgentMetricsConfig | None = None
-
-_HOOK_NAMES = [
-    ("on_session_start", "on_session_start"),
-    ("on_session_end", "on_session_end"),
-    ("pre_llm_call", "pre_llm_call"),
-    ("post_llm_call", "post_llm_call"),
-    ("pre_api_request", "pre_api_request"),
-    ("post_api_request", "post_api_request"),
-    ("api_request_error", "api_request_error"),
-    ("pre_tool_call", "pre_tool_call"),
-    ("post_tool_call", "post_tool_call"),
-    # Hermes's own names for lifecycle events (kwargs differ; see the adapters in hooks.py).
-    ("subagent_start", "hermes_subagent_start"),
-    ("subagent_stop", "hermes_subagent_stop"),
-    ("on_skill_lifecycle", "hermes_skill_lifecycle"),
-    ("post_compaction", "hermes_post_compaction"),
-    ("on_session_reset", "hermes_session_reset"),
-    ("agent_loop_stopped", "hermes_agent_loop_stopped"),
-    # Hooks no known Hermes version defines — skipped unless a version exposes them.
-    ("on_subagent_spawn", "on_subagent_spawn"),
-    ("on_subagent_end", "on_subagent_end"),
-    ("on_skill_load", "on_skill_load"),
-    ("on_memory_write", "on_memory_write"),
-    ("on_session_search", "on_session_search"),
-    ("on_cron_start", "on_cron_start"),
-    ("on_cron_end", "on_cron_end"),
-    ("on_gateway_connect", "on_gateway_connect"),
-    ("on_gateway_disconnect", "on_gateway_disconnect"),
-    ("on_gateway_reconnect", "on_gateway_reconnect"),
-    ("on_retry", "on_retry"),
-    ("on_timeout", "on_timeout"),
-    ("on_cancel", "on_cancel"),
-    ("on_failure", "on_failure"),
-    ("on_before_compaction", "on_before_compaction"),
-    ("on_before_reset", "on_before_reset"),
-]
+_transport: Transport | None = None
 
 
-def _supported_hooks() -> set[str] | None:
+def _valid_hooks() -> set[str] | None:
+    """The hook names this Hermes defines, or None outside Hermes."""
     try:
-        from hermes_cli.plugins import VALID_HOOKS  # type: ignore[import-not-found]  # hermes_cli only exists inside a running Hermes, so there is no stub
+        from hermes_cli.plugins import VALID_HOOKS  # type: ignore[import-not-found]  # only exists inside a running Hermes
 
         return set(VALID_HOOKS)
     except Exception:
@@ -87,105 +45,38 @@ def _supported_hooks() -> set[str] | None:
 
 
 def register(ctx: Any) -> None:
-    """Hermes plugin entry point. Called once by the gateway on startup."""
-    global _pipeline, _store, _cfg
-
-    cfg = AgentMetricsConfig.load()
-
+    """Hermes plugin entry point, called once at startup."""
+    global _transport
+    cfg = Config.load()
     if not cfg.enabled:
-        logger.info("agentmetrics: disabled — set plugins.agentmetrics.enabled=true")
+        logger.info("agentmetrics: disabled (plugins.agentmetrics.enabled is false)")
         return
-
     if not cfg.api_key:
         logger.warning(
-            "agentmetrics: no API key configured — set AGENTMETRICS_API_KEY or "
-            "plugins.agentmetrics.api_key in config.yaml"
+            "agentmetrics: no API key; set plugins.agentmetrics.api_key or AGENTMETRICS_API_KEY"
         )
         return
 
-    hermes_home = os.environ.get("HERMES_HOME") or os.path.join(
-        os.environ.get("HOME") or os.path.expanduser("~"), ".hermes"
-    )
-    wal_path = os.path.join(hermes_home, "agentmetrics-wal.jsonl")
-    dlq_path = os.path.join(hermes_home, "agentmetrics-dlq.json")
+    transport = Transport(cfg)
+    transport.start()
+    handlers = Collector(cfg, transport).handlers()
 
-    wal = WriteAheadLog.from_api_key(wal_path, cfg.api_key)
-
-    # Recover any events that were queued but not flushed before last shutdown.
-    recovered = wal.recover()
-
-    client = AgentMetricsClient(cfg)
-    store = StateStore()
-    pipeline = EventPipeline(cfg, client, wal, dlq_path)
-    pipeline.start()
-
-    if recovered:
-        logger.info("agentmetrics: recovering %d event(s) from WAL", len(recovered))
-        from .pipeline import QueueItem
-
-        for event in recovered:
-            pipeline._queue.put_nowait(QueueItem(event=event))
-        pipeline.emit_audit("wal_recovery", {"recovered_count": len(recovered)})
-
-    hooks = AgentMetricsHooks(cfg, pipeline, store)
-
-    # Hermes logs a warning for every hook it does not define, so only register the ones
-    # this Hermes version supports. If the list cannot be read, fall back to trying all.
-    supported = _supported_hooks()
-    registered = 0
-    skipped: list[str] = []
-    for hermes_hook, method_name in _HOOK_NAMES:
-        handler = getattr(hooks, method_name, None)
-        if handler is None:
-            continue
-        if supported is not None and hermes_hook not in supported:
-            skipped.append(hermes_hook)
+    known = _valid_hooks()
+    registered = []
+    for name, handler in handlers.items():
+        # Hermes warns about every hook it does not define, so register only the ones it has.
+        if known is not None and name not in known:
             continue
         try:
-            ctx.register_hook(hermes_hook, handler)
-            registered += 1
+            ctx.register_hook(name, handler)
+            registered.append(name)
         except Exception:
-            # Hermes may not expose all hooks yet — skip unknown ones silently.
-            pass
+            logger.exception("agentmetrics: could not register hook %s", name)
 
-    # Register CLI commands via Hermes plugin API when available.
-    _register_cli(ctx, cfg, pipeline, store)
-
-    # Store for CLI/introspection access.
-    _pipeline = pipeline
-    _store = store
-    _cfg = cfg
-
-    if skipped:
-        logger.debug(
-            "agentmetrics: hooks not supported by this Hermes, skipped: %s", ", ".join(skipped)
-        )
+    _transport = transport
     logger.info(
-        "agentmetrics: plugin registered — %d hooks active, %d WAL event(s) recovered",
-        registered,
-        len(recovered),
+        "agentmetrics: sending agent %r to %s (%d hooks)",
+        cfg.agent_id,
+        cfg.endpoint,
+        len(registered),
     )
-
-
-def _register_cli(
-    ctx: Any, cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore
-) -> None:
-    """Register `agentmetrics <command>` in Hermes CLI when the API supports it."""
-    from . import cli
-
-    commands = {
-        "status": lambda **_: cli.cmd_status(cfg, pipeline, store),
-        "flush": lambda **_: cli.cmd_flush(pipeline),
-        "tail": lambda **_: cli.cmd_tail(store),
-        "test": lambda **_: cli.cmd_test(cfg),
-        "redaction-check": lambda **_: cli.cmd_redaction_check(cfg),
-        "drain": lambda **_: cli.cmd_drain(pipeline),
-        "cost": lambda **_: cli.cmd_cost(cfg, pipeline),
-    }
-
-    for name, handler in commands.items():
-        try:
-            ctx.register_command(f"agentmetrics {name}", handler)
-        except (AttributeError, TypeError):
-            # Hermes version without register_command — CLI commands unavailable until updated.
-            break

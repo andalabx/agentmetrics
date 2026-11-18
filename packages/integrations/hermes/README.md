@@ -1,69 +1,67 @@
-# agentmetrics-hermes
+# AgentMetrics for Hermes Agent
 
-[![PyPI](https://img.shields.io/pypi/v/agentmetrics-hermes?color=6366f1&label=pypi&logo=python&logoColor=white)](https://pypi.org/project/agentmetrics-hermes)
-[![License: MIT](https://img.shields.io/badge/license-MIT-6366f1)](../../LICENSE)
+Turns every Hermes turn into a trace on your own [AgentMetrics](../../../README.md) server.
 
-AgentMetrics observability plugin for [Hermes](https://github.com/andalabx/hermes) agents. Auto-discovered via the `hermes_agent.plugins` entry-point — no code changes needed.
-
----
+- One **run** per turn (`agent_end`): duration, tokens, cache tokens, steps, status.
+- A **step** for every model request (`chat`), tool call (`execute_tool`) and delegated subagent (`invoke_agent`), nested the way they ran.
+- Built on Hermes's documented observer hooks (`hermes.observer.v1`): `turn_id`, `api_request_id`, `tool_call_id` and the parent/child session ids tie the pieces together.
+- Standard library only. It runs from a plain plugin directory and needs nothing installed into Hermes.
 
 ## Install
 
 ```bash
-pip install agentmetrics-hermes
+mkdir -p ~/.hermes/plugins
+cp -r agentmetrics_hermes ~/.hermes/plugins/agentmetrics
 ```
 
----
-
-## Configuration
-
-Create `~/.config/hermes/agentmetrics.yaml`:
+Enable it in `~/.hermes/config.yaml` (general plugins are opt-in):
 
 ```yaml
-api_key: am_your_key
-server_url: http://localhost:4000
-agent_id: my-hermes-agent
-environment: production
+plugins:
+  enabled:
+    - agentmetrics
+  agentmetrics:
+    endpoint: http://localhost:8099
+    api_key: am_your_key
+    agent_id: my-agent        # optional, default "hermes"
+    environment: production   # optional
+    capture_content: false    # see below
 ```
 
-Or set environment variables (take precedence over the file):
+Restart the gateway or CLI session. `hermes plugins list` should show `agentmetrics` as enabled.
 
-| Variable | Description |
-|---|---|
-| `AGENTMETRICS_API_KEY` | API key |
-| `AGENTMETRICS_SERVER_URL` | Server URL |
-| `AGENTMETRICS_AGENT_ID` | Agent identifier |
-| `AGENTMETRICS_ENVIRONMENT` | Deployment environment |
+`AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file.
 
----
+It also installs as a pip package (`pip install ./packages/integrations/hermes`) that declares the `hermes_agent.plugins` entry point. Do not use both: when the same name comes from a directory and from pip, pip wins.
 
-## What gets tracked
+## What it sends
 
-| Metric | Description |
-|---|---|
-| `input_tokens` / `output_tokens` | Aggregated LLM token usage |
-| `cache_read_tokens` / `cache_write_tokens` | Prompt cache statistics |
-| `estimated_cost_usd` | Computed from model pricing |
-| `duration_ms` | Session wall-clock time |
-| `tool_calls` / `tool_errors` | Per-step tool tracking |
-| `llm_calls` | Number of model API requests |
-| `secrets_blocked_count` | Credentials redacted before transmission |
-| `error` | Exception message on failure (secrets scrubbed) |
+| Hermes hook | Becomes |
+| --- | --- |
+| `pre_llm_call` / `post_llm_call` | the run (`agent_end`) for the turn |
+| `pre_api_request` / `post_api_request` / `api_request_error` | a `chat` step: model, provider, tokens (input, output, cache read/write, reasoning), latency, time to first token, finish reason, retry and status code on errors |
+| `pre_auxiliary_call` / `post_auxiliary_call` | a `chat` step marked with its task (titles, compression, vision) |
+| `pre_tool_call` / `post_tool_call` | an `execute_tool` step: tool, duration, outcome (ok, error, blocked, cancelled) |
+| `subagent_start` / `subagent_stop` | an `invoke_agent` step; the child's own steps nest under it and its tokens roll up into the parent run |
+| `on_session_end` / `agent_loop_stopped` | closes an interrupted turn as `cancelled` |
 
----
+A run is `success`, `failed` (no model request produced an answer) or `cancelled` (interrupted or stopped).
 
-## Durability
+## Privacy
 
-Events are written to a local WAL before transmission. If the server is unreachable the plugin retries automatically via an internal circuit breaker. Events that exhaust all retries go to a dead-letter queue and are surfaced as `audit_dlq_alert` events.
+By default only metadata leaves the machine: names, ids, token counts, timings, outcomes and short error text. Error text is scrubbed for credentials.
 
----
+`capture_content: true` also sends the user message, the final answer, tool arguments and tool results, scrubbed for credentials and cut to a few thousand characters. Turn it on only for agents whose content you are willing to store.
 
-## Security
+## Delivery
 
-All event payloads are scanned for API keys, JWTs, and passwords before transmission. Set `redaction_mode: debug` in the config to disable scrubbing during local development (expires automatically after a configurable TTL).
+Events are queued in memory and sent in batches by a background thread, so a slow or unreachable server never slows the agent. Failed batches retry with backoff and are dropped after the last retry; a rejected API key drops without retrying. The queue holds 5,000 events and drops the newest beyond that. Event ids are stable, so the server ignores any repeat.
 
----
+## Development
 
-## License
+```bash
+pip install pytest
+PYTHONPATH=. pytest tests
+```
 
-[MIT](../../LICENSE)
+Tests replay hook payloads shaped like Hermes's own call sites and check the exact events produced.

@@ -155,7 +155,7 @@ If you are using a framework like LangChain, CrewAI, or the OpenAI Agents SDK, d
 | **Anthropic** (JS) | `npm install agentmetrics-anthropic` |
 | **AutoGen** | `pip install agentmetrics-autogen` |
 | **OpenClaw** | `openclaw plugins install agentmetrics-openclaw` |
-| **Hermes** | `pip install agentmetrics-hermes` |
+| **Hermes** | plugin directory (copy `packages/integrations/hermes/agentmetrics_hermes` to `~/.hermes/plugins/agentmetrics`), or pip |
 
 See [`packages/integrations/`](packages/integrations/) for setup guides.
 

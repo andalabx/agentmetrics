@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
+
+import pytest
+
+import agentmetrics_hermes as plugin
+from agentmetrics_hermes import transport as transport_module
+from agentmetrics_hermes.config import Config
+from agentmetrics_hermes.redact import clean, scrub
+from agentmetrics_hermes.transport import Transport
+
+
+class Server:
+    """A throwaway AgentMetrics stand-in that records batches and answers with a scripted status."""
+
+    def __init__(self, statuses: list[int]) -> None:
+        self.statuses = list(statuses)
+        self.requests: list[dict[str, Any]] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.requests.append(
+                    {"path": self.path, "headers": dict(self.headers), "body": body}
+                )
+                status = outer.statuses.pop(0) if outer.statuses else 201
+                reply = json.dumps(
+                    {"status": "accepted", "accepted": len(body["events"]), "rejected": 0}
+                ).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+
+            def log_message(self, *args: Any) -> None:
+                pass
+
+        self.httpd = HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self.httpd.shutdown()
+
+
+@pytest.fixture()
+def server(request):
+    statuses = getattr(request, "param", [])
+    s = Server(statuses)
+    yield s
+    s.stop()
+
+
+def make_transport(url: str, **changes: Any) -> Transport:
+    cfg = Config(api_key="am_test_key_1234567890", endpoint=url, flush_interval=0.2, **changes)
+    t = Transport(cfg)
+    t.start()
+    return t
+
+
+def test_events_are_batched_and_sent_with_the_key(server):
+    t = make_transport(server.url, batch_size=10)
+    for i in range(25):
+        t.emit({"trace_id": f"t{i}", "event_name": "agent_end"})
+    assert t.flush(5)
+    assert t.sent == 25 and t.dropped == 0
+    sizes = [len(r["body"]["events"]) for r in server.requests]
+    assert sum(sizes) == 25 and max(sizes) <= 10
+    first = server.requests[0]
+    assert first["path"] == "/v1/events/batch"
+    assert first["headers"]["Authorization"] == "Bearer am_test_key_1234567890"
+
+
+@pytest.mark.parametrize("server", [[500, 201]], indirect=True)
+def test_a_server_error_is_retried(server, monkeypatch):
+    monkeypatch.setattr(transport_module, "_BACKOFF", (0.05, 0.05))
+    t = make_transport(server.url)
+    t.emit({"trace_id": "t", "event_name": "agent_end"})
+    assert t.flush(5)
+    assert t.sent == 1 and len(server.requests) == 2
+
+
+@pytest.mark.parametrize("server", [[401]], indirect=True)
+def test_a_rejected_key_drops_the_batch_without_retrying(server):
+    t = make_transport(server.url)
+    t.emit({"trace_id": "t", "event_name": "agent_end"})
+    assert t.flush(5)
+    assert t.dropped == 1 and t.sent == 0 and len(server.requests) == 1
+
+
+def test_an_unreachable_server_never_blocks_and_drops_after_retries(monkeypatch):
+    monkeypatch.setattr(transport_module, "_BACKOFF", (0.01, 0.01))
+    t = make_transport("http://127.0.0.1:9")
+    t.emit({"trace_id": "t", "event_name": "agent_end"})
+    assert t.flush(5)
+    assert t.dropped == 1
+
+
+def test_a_full_queue_drops_new_events_instead_of_blocking():
+    cfg = Config(api_key="am_test_key_1234567890", queue_size=100)
+    t = Transport(cfg)  # never started, so nothing drains the queue
+    for i in range(130):
+        t.emit({"n": i})
+    assert t.dropped == 30
+
+
+def test_config_precedence_and_endpoint_checks():
+    raw = {
+        "endpoint": "http://localhost:8099/",
+        "api_key": "am_from_file_12345678",
+        "agent_id": "from-file",
+    }
+    cfg = Config.from_mapping(
+        raw,
+        env={"AGENTMETRICS_AGENT_ID": "from-env", "AGENTMETRICS_URL": "https://am.example.com/"},
+    )
+    assert (cfg.agent_id, cfg.endpoint, cfg.api_key) == (
+        "from-env",
+        "https://am.example.com",
+        "am_from_file_12345678",
+    )
+    assert Config.from_mapping({"endpoint": "ftp://x"}, env={}).endpoint == "http://localhost:8099"
+    assert Config.from_mapping({}, env={}).capture_content is False
+    assert Config.from_mapping({"capture_content": True}, env={}).capture_content is True
+    assert (
+        Config.from_mapping({"batch_size": "nope", "flush_interval": -3}, env={}).flush_interval
+        == 0.2
+    )
+
+
+def test_scrub_and_clean():
+    assert scrub("key sk-abcdefghijklmnopqrstuv here") == "key [REDACTED] here"
+    assert "hunter2hunter2" not in scrub("password=hunter2hunter2")
+    assert "abcdefghijklmnopqrstuvwxyz" not in scrub(
+        "Authorization: Bearer abcdefghijklmnopqrstuvwxyz"
+    )
+    assert clean("x" * 10, 4).startswith("xxxx") and "6 more characters" in clean("x" * 10, 4)
+    assert clean(None, 10) == "None"
+
+
+class Ctx:
+    def __init__(self) -> None:
+        self.hooks: dict[str, Any] = {}
+
+    def register_hook(self, name: str, fn: Any) -> None:
+        self.hooks[name] = fn
+
+
+def test_register_only_hooks_hermes_defines(monkeypatch):
+    monkeypatch.setattr(
+        plugin.Config, "load", classmethod(lambda cls: Config(api_key="am_test_key_1234567890"))
+    )
+    monkeypatch.setattr(
+        plugin, "_valid_hooks", lambda: {"pre_llm_call", "post_llm_call", "post_tool_call"}
+    )
+    monkeypatch.setattr(plugin.Transport, "start", lambda self: None)
+    ctx = Ctx()
+    plugin.register(ctx)
+    assert set(ctx.hooks) == {"pre_llm_call", "post_llm_call", "post_tool_call"}
+
+
+def test_register_does_nothing_when_disabled_or_without_a_key(monkeypatch):
+    for cfg in (Config(enabled=False, api_key="am_test_key_1234567890"), Config(api_key="")):
+        monkeypatch.setattr(plugin.Config, "load", classmethod(lambda cls, c=cfg: c))
+        ctx = Ctx()
+        plugin.register(ctx)
+        assert ctx.hooks == {}
+
+
+def test_the_manifest_lists_exactly_the_hooks_the_collector_handles():
+    import re
+    from pathlib import Path
+
+    from agentmetrics_hermes.collector import Collector
+
+    manifest = (Path(plugin.__file__).parent / "plugin.yaml").read_text()
+    declared = set(re.findall(r"^\s+- (\w+)$", manifest, re.M))
+    handled = set(Collector(Config(api_key="k"), Transport(Config(api_key="k"))).handlers())
+    assert declared == handled
