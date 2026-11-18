@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
@@ -40,32 +41,45 @@ def to_public(channel: NotificationChannel) -> dict[str, Any]:
     }
 
 
-def deliver(db: Session, channel: NotificationChannel, message: AlertMessage) -> str | None:
-    """Send to one channel and record the outcome. Returns the error text, or None on success.
-
-    The caller commits.
-    """
-    error: str | None = None
+def _attempt(channel_type: str, config: dict[str, Any], message: AlertMessage) -> str | None:
+    """One delivery attempt. Returns the error text, or None on success. Touches no database."""
     try:
-        notifiers.send(channel.type, channel.config, message)
+        notifiers.send(channel_type, config, message)
     except NotifyError as exc:
-        error = str(exc)
+        return str(exc)
     except Exception as exc:
         # A bug in one sender must not stop the other channels from being tried.
-        logger.exception("[notify] unexpected failure sending to %s channel", channel.type)
-        error = f"Unexpected error ({type(exc).__name__})"
+        logger.exception("[notify] unexpected failure sending to %s channel", channel_type)
+        return f"Unexpected error ({type(exc).__name__})"
+    return None
+
+
+def _record(channel: NotificationChannel, error: str | None) -> None:
     channel.last_status = "error" if error else "ok"
     channel.last_error = error[:500] if error else None
     channel.last_sent_at = datetime.now(UTC)
     if error:
         logger.warning("[notify] %s channel %s failed: %s", channel.type, channel.id, error)
+
+
+def deliver(db: Session, channel: NotificationChannel, message: AlertMessage) -> str | None:
+    """Send to one channel and record the outcome. Returns the error text, or None on success.
+
+    The caller commits.
+    """
+    error = _attempt(channel.type, dict(channel.config), message)
+    _record(channel, error)
     return error
 
 
 def dispatch_alert(
     db: Session, org_id: uuid.UUID | str, rule: dict[str, Any], actual: float, threshold: float
 ) -> int:
-    """Send a fired alert to every enabled channel of the org. Returns how many accepted it."""
+    """Send a fired alert to every enabled channel of the org. Returns how many accepted it.
+
+    Channels are contacted in parallel so one slow service cannot hold up the rest. The caller
+    commits.
+    """
     channels = db.scalars(
         select(NotificationChannel).where(
             NotificationChannel.org_id == uuid.UUID(str(org_id)),
@@ -75,9 +89,14 @@ def dispatch_alert(
     if not channels:
         return 0
     message = notifiers.build_message(rule, actual, threshold)
-    delivered = sum(1 for channel in channels if deliver(db, channel, message) is None)
+    # Plain values go to the worker threads; the ORM objects stay in this thread.
+    jobs = [(c.type, dict(c.config)) for c in channels]
+    with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as pool:
+        errors = list(pool.map(lambda job: _attempt(job[0], job[1], message), jobs))
+    for channel, error in zip(channels, errors, strict=True):
+        _record(channel, error)
     db.flush()
-    return delivered
+    return sum(1 for e in errors if e is None)
 
 
 def migrate_legacy_slack(db: Session) -> int:

@@ -213,7 +213,7 @@ def _slack_escape(text: str) -> str:
 
 
 def _send_slack(config: dict[str, Any], m: AlertMessage) -> None:
-    head = "Test notification" if m.is_test else f"Alert: {_slack_escape(m.title)}"
+    head = "Test notification" if m.is_test else f"Alert: {m.title}"
     fields = [
         ("Metric", m.metric),
         ("Value", m.value),
@@ -241,7 +241,8 @@ def _send_slack(config: dict[str, Any], m: AlertMessage) -> None:
             ],
         },
     ]
-    fallback = f"{head}: {m.metric} {m.value} ({m.condition})"
+    # The top-level text is mrkdwn, so it needs the escaping that the plain_text header must not have.
+    fallback = f"{_slack_escape(head)}: {m.metric} {m.value} ({m.condition})"
     _post(config["webhook_url"], {"text": fallback, "blocks": blocks}, "Slack")
 
 

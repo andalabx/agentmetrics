@@ -110,6 +110,45 @@ def _load_rules(db: Session) -> list[dict[str, Any]]:
         raise
 
 
+def _fire_alert(
+    db: Session, rule: dict[str, Any], actual_value: float, threshold: float, source: str
+) -> None:
+    """Record that a rule fired and tell the org's channels.
+
+    The firing is committed before any network call. An open write transaction would otherwise
+    block event ingestion on SQLite for as long as a slow webhook takes to answer.
+    """
+    event_id = id_param(uuid.uuid4())
+    db.execute(
+        text("""
+        INSERT INTO alert_events (id, rule_id, org_id, value, notified, fired_at)
+        VALUES (:id, :rule_id, :org_id, :value, false, CURRENT_TIMESTAMP)
+    """),
+        {
+            "id": event_id,
+            "rule_id": str(rule["id"]),
+            "org_id": str(rule["org_id"]),
+            "value": float(actual_value),
+        },
+    )
+    db.commit()
+
+    logger.info(
+        "[%s] Rule '%s' fired: %s %s %s (actual=%.4f)",
+        source,
+        rule.get("name", rule["id"]),
+        rule["metric"],
+        rule["operator"],
+        threshold,
+        actual_value,
+    )
+
+    # Only mark notified if a channel actually accepted it
+    if _send_alert_notification(db, rule, actual_value, threshold):
+        db.execute(text("UPDATE alert_events SET notified = true WHERE id = :id"), {"id": event_id})
+    db.commit()
+
+
 def _evaluate_rule(db: Session, rule: dict[str, Any]) -> None:
     metric_col = _METRIC_COLUMN.get(rule["metric"])
     if not metric_col:
@@ -161,42 +200,7 @@ def _evaluate_rule(db: Session, rule: dict[str, Any]) -> None:
     if already_fired:
         return
 
-    db.execute(
-        text("""
-        INSERT INTO alert_events (id, rule_id, org_id, value, notified, fired_at)
-        VALUES (:id, :rule_id, :org_id, :value, false, CURRENT_TIMESTAMP)
-    """),
-        {
-            "id": id_param(uuid.uuid4()),
-            "rule_id": str(rule["id"]),
-            "org_id": str(rule["org_id"]),
-            "value": float(actual_value),
-        },
-    )
-
-    # Flush so the row exists before we try to update notified
-    db.flush()
-
-    logger.info(
-        "[alerts] Rule '%s' fired: %s %s %s (actual=%.4f)",
-        rule.get("name", rule["id"]),
-        rule["metric"],
-        rule["operator"],
-        threshold,
-        actual_value,
-    )
-
-    sent = _send_alert_notification(db, rule, actual_value, threshold)
-
-    # Only mark notified if a channel actually accepted it
-    if sent:
-        db.execute(
-            text("""
-            UPDATE alert_events SET notified = true
-            WHERE rule_id = :rule_id AND fired_at >= :recent
-        """),
-            {"rule_id": str(rule["id"]), "recent": timestamp_cutoff(minutes=1)},
-        )
+    _fire_alert(db, rule, actual_value, threshold, "alerts")
 
 
 def _query_metrics_hourly(
@@ -433,35 +437,4 @@ def _evaluate_rule_realtime(db: Session, rule: dict[str, Any]) -> None:
     if already_fired:
         return
 
-    db.execute(
-        text("""
-        INSERT INTO alert_events (id, rule_id, org_id, value, notified, fired_at)
-        VALUES (:id, :rule_id, :org_id, :value, false, CURRENT_TIMESTAMP)
-    """),
-        {
-            "id": id_param(uuid.uuid4()),
-            "rule_id": str(rule["id"]),
-            "org_id": str(rule["org_id"]),
-            "value": float(actual_value),
-        },
-    )
-
-    db.flush()
-    logger.info(
-        "[alerts:realtime] Rule '%s' fired: %s %s %s (actual=%.4f)",
-        rule.get("name", rule["id"]),
-        metric,
-        rule["operator"],
-        threshold,
-        actual_value,
-    )
-
-    sent = _send_alert_notification(db, rule, actual_value, threshold)
-    if sent:
-        db.execute(
-            text("""
-            UPDATE alert_events SET notified = true
-            WHERE rule_id = :rule_id AND fired_at >= :recent
-        """),
-            {"rule_id": str(rule["id"]), "recent": timestamp_cutoff(minutes=1)},
-        )
+    _fire_alert(db, rule, actual_value, threshold, "alerts:realtime")

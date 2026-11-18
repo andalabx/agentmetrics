@@ -284,3 +284,110 @@ def test_legacy_slack_webhook_is_moved_into_a_channel(db, org):
     assert channel.type == "slack" and channel.config == {"webhook_url": SLACK}
     assert migrate_legacy_slack(db) == 0
     assert db.query(Organization).count() == 1
+
+
+# ── audit: secrets, escaping, limits, failure isolation ────────────────────────────────────────────
+
+
+def test_request_urls_do_not_reach_the_logs(caplog):
+    """httpx logs each request URL at INFO, and for Slack, Discord and Telegram the URL is the secret."""
+    import logging
+
+    from app.main import _configure_logging
+
+    _configure_logging()
+    transport = httpx.MockTransport(lambda request: httpx.Response(200))
+    with caplog.at_level(logging.INFO), httpx.Client(transport=transport) as c:
+        c.post(SLACK, json={})
+        c.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", json={})
+    assert "SECRET" not in caplog.text and TG_TOKEN not in caplog.text
+
+
+def test_slack_header_is_not_html_escaped_but_fallback_text_is(http):
+    message = notifiers.build_message({**RULE, "name": "R&D <team>"}, 0.5, 0.1)
+    notifiers.send("slack", {"webhook_url": SLACK}, message)
+    payload = http.calls[0][1]
+    assert (
+        payload["blocks"][0]["text"]["text"] == "Alert: R&D <team>"
+    )  # plain_text shows it as typed
+    assert payload["text"].startswith("Alert: R&amp;D &lt;team&gt;")  # mrkdwn needs it escaped
+
+
+def test_longest_possible_messages_stay_inside_service_limits(http):
+    rule = {**RULE, "name": "n" * 100, "agent_id": "a" * 255}
+    message = notifiers.build_message(rule, 123456789.123, 0.1)
+    notifiers.send("slack", {"webhook_url": SLACK}, message)
+    notifiers.send("discord", {"webhook_url": DISCORD}, message)
+    notifiers.send("telegram", {"bot_token": TG_TOKEN, "chat_id": "1"}, message)
+    slack, discord, telegram = (c[1] for c in http.calls)
+    assert len(slack["blocks"][0]["text"]["text"]) <= 150
+    assert all(len(f["text"]) <= 2000 for f in slack["blocks"][1]["fields"])
+    embed = discord["embeds"][0]
+    assert len(embed["title"]) <= 256 and all(len(f["value"]) <= 1024 for f in embed["fields"])
+    assert (
+        sum(
+            len(embed["title"]) + sum(len(f["name"]) + len(f["value"]) for f in embed["fields"])
+            for _ in [0]
+        )
+        <= 6000
+    )
+    assert len(telegram["text"]) <= 4096
+
+
+def test_one_crashing_sender_does_not_stop_the_others(client, org, db, monkeypatch):
+    sent = []
+
+    def flaky(channel_type, config, message):
+        if channel_type == "slack":
+            raise RuntimeError("bug in the slack sender")
+        sent.append(channel_type)
+
+    monkeypatch.setattr(notifiers, "send", flaky)
+    _create(client, "slack", {"webhook_url": SLACK}, "S")
+    _create(client, "discord", {"webhook_url": DISCORD}, "D")
+    assert dispatch_alert(db, org.id, RULE, 0.5, 0.1) == 1
+    db.commit()
+    assert sent == ["discord"]
+    by_name = {c["name"]: c for c in client.get("/v1/channels").json()["channels"]}
+    assert by_name["S"]["last_status"] == "error" and "RuntimeError" in by_name["S"]["last_error"]
+    assert "bug in the slack sender" not in by_name["S"]["last_error"]
+
+
+def test_channels_are_contacted_in_parallel(client, org, db, monkeypatch):
+    import time
+
+    def slow(channel_type, config, message):
+        time.sleep(0.4)
+
+    monkeypatch.setattr(notifiers, "send", slow)
+    for i in range(4):
+        _create(client, "slack", {"webhook_url": SLACK}, f"s{i}")
+    started = time.monotonic()
+    assert dispatch_alert(db, org.id, RULE, 0.5, 0.1) == 4
+    assert time.monotonic() - started < 1.2  # four sequential sends would take 1.6s
+
+
+def test_firing_is_committed_before_any_network_call(client, org, db, monkeypatch):
+    """A slow webhook must not keep a write transaction open (it would stall ingestion on SQLite)."""
+    order = []
+    real_commit = db.commit
+    monkeypatch.setattr(db, "commit", lambda: (order.append("commit"), real_commit())[1])
+    monkeypatch.setattr(notifiers, "send", lambda *a, **k: order.append("send"))
+    _create(client, "slack", {"webhook_url": SLACK})
+    for i in range(4):
+        client.post("/v1/events", json={"trace_id": f"o{i}", "agent_id": "a", "status": "failed"})
+    client.post(
+        "/v1/alerts",
+        json={
+            "name": "e",
+            "metric": "error_rate",
+            "operator": "gt",
+            "threshold": 0.1,
+            "window_minutes": 60,
+        },
+    )
+    order.clear()
+    alert_service._last_realtime_eval.clear()
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+    assert "send" in order
+    assert order.index("commit") < order.index("send")

@@ -118,6 +118,10 @@ def _configure_logging() -> None:
     # Suppress loggers that would otherwise flood stdout
     logging.getLogger("uvicorn.access").propagate = False  # we log requests ourselves
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+    # httpx logs the full URL of every request at INFO. Slack and Discord webhook URLs and
+    # Telegram bot tokens are secrets that live in the URL, so keep that out of the logs.
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 def _ensure_sqlite_event_idempotency_schema() -> None:
