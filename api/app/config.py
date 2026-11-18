@@ -1,13 +1,28 @@
+import os
+import platform
 from pathlib import Path as _Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
+def _data_dir() -> _Path:
+    """Per-user data directory. Must match agentmetrics/daemon.py so that a server started by
+    hand and the installed service open the same database."""
+    system = platform.system()
+    if system == "Windows":
+        d = _Path(os.environ.get("APPDATA", _Path.home())) / "AgentMetrics"
+    elif system == "Darwin":
+        d = _Path.home() / "Library" / "Application Support" / "AgentMetrics"
+    else:
+        xdg = os.environ.get("XDG_DATA_HOME", "")
+        d = (_Path(xdg) if xdg else _Path.home() / ".local" / "share") / "agentmetrics"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def _default_db_url() -> str:
-    data_dir = _Path.home() / ".local" / "share" / "agentmetrics"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    return f"sqlite:///{data_dir / 'agentmetrics.db'}"
+    return f"sqlite:///{_data_dir() / 'agentmetrics.db'}"
 
 
 class Settings(BaseSettings):

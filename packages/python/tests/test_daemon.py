@@ -63,3 +63,15 @@ def test_windows_private_file_is_restricted_to_the_current_user(tmp_path):
     acl = subprocess.run(["icacls", str(target)], capture_output=True, text=True).stdout
     assert os.environ["USERNAME"].lower() in acl.lower()
     assert "Everyone" not in acl and "BUILTIN\\Users" not in acl
+
+
+def test_the_server_package_ships_an_identical_copy_of_this_module():
+    """api/daemon.py is a copy so the server wheel is self-contained; the two must not drift."""
+    repo = Path(__file__).resolve().parents[3]
+    ours = (
+        (repo / "packages" / "python" / "agentmetrics" / "daemon.py")
+        .read_bytes()
+        .replace(b"\r\n", b"\n")
+    )
+    theirs = (repo / "api" / "daemon.py").read_bytes().replace(b"\r\n", b"\n")
+    assert ours == theirs, "copy packages/python/agentmetrics/daemon.py over api/daemon.py"
