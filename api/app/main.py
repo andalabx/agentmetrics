@@ -3,6 +3,7 @@ from __future__ import annotations
 import gzip
 import logging
 import os
+import pathlib
 import sys
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -18,6 +19,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import settings
 from app.core.body_limit import BodySizeLimitMiddleware
+from app.dashboard import mount_dashboard
 from app.routers import (
     activity,
     agents,
@@ -216,12 +218,12 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 _IS_DEV = settings.ENVIRONMENT == "development"
 
 # JSON endpoints never render anything. The bundled dashboard needs its own scripts and styles,
-# inline styles (React/recharts set them at runtime) and Google Fonts.
+# inline styles (React/recharts set them at runtime). Fonts are served from the bundle.
 _API_CSP = "default-src 'none'; frame-ancestors 'none'"
 _DASHBOARD_CSP = (
     "default-src 'self'; script-src 'self'; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; "
+    "style-src 'self' 'unsafe-inline'; "
+    "font-src 'self' data:; img-src 'self' data: blob:; "
     "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 
@@ -381,23 +383,11 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# Serve pre-built dashboard SPA when bundled inside the pip package.
-# Build the dashboard with VITE_API_URL="" and copy dist/ → api/app/static/.
-# The /v1/* API routes above always take precedence.
-import pathlib as _pathlib  # noqa: E402 — placed after the routers so the SPA catch-all is registered last
-
-_static_dir = _pathlib.Path(__file__).parent / "static"
+# Serve the pre-built dashboard when it is bundled inside the pip package: build it with
+# VITE_API_URL="" and copy dist/ to api/app/static/. The /v1/* routes above take precedence.
+_static_dir = pathlib.Path(__file__).parent / "static"
 if _static_dir.is_dir():
-    from fastapi.responses import FileResponse as _FileResponse
-    from fastapi.staticfiles import StaticFiles as _StaticFiles
-
-    _assets = _static_dir / "assets"
-    if _assets.is_dir():
-        app.mount("/assets", _StaticFiles(directory=str(_assets)), name="vite-assets")
-
-    @app.get("/{full_path:path}", include_in_schema=False)
-    def _spa(full_path: str) -> _FileResponse:
-        return _FileResponse(str(_static_dir / "index.html"))
+    mount_dashboard(app, _static_dir)
 else:
 
     @app.get("/", include_in_schema=False)
