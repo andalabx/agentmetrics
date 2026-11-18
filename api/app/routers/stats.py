@@ -283,6 +283,10 @@ def get_week_comparison(
         return {"current": {}, "previous": {}, "delta": {}}
 
 
+# Interpolated into SQL as a column name, so it must stay an allowlist and never user input.
+_DIMENSION_FIELDS = frozenset({"workflow_id", "skill_name", "toolset", "host_id"})
+
+
 def _stats_by_dimension(
     field: str,
     window_hours: int,
@@ -290,6 +294,8 @@ def _stats_by_dimension(
     db: Session,
 ) -> dict[str, Any]:
     """Shared implementation for all by-dimension stat endpoints."""
+    if field not in _DIMENSION_FIELDS:
+        raise ValueError(f"unsupported stats dimension: {field!r}")
     org_id = str(org.id)
     try:
         if IS_SQLITE:

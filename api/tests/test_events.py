@@ -59,3 +59,14 @@ def test_fleet_briefing_works_on_sqlite(client):
     assert r.status_code == 200
     body = r.json()
     assert "2 runs" in body["headline"]
+
+
+def test_stats_dimension_is_an_allowlist(client, org, db):
+    import pytest
+    from app.routers.stats import _stats_by_dimension
+
+    with pytest.raises(ValueError, match="unsupported stats dimension"):
+        _stats_by_dimension("model; DROP TABLE events; --", 24, org, db)
+    # the four real dimensions are still served
+    for route in ("by-workflow", "by-skill", "by-toolset", "by-host"):
+        assert client.get(f"/v1/stats/{route}").status_code == 200, route

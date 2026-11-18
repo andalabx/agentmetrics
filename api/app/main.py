@@ -164,7 +164,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     if IS_SQLITE:
         import app.models.event
         import app.models.metrics
-        import app.models.organization  # noqa: F401
+        import app.models.organization  # noqa: F401 — the import registers the table on Base.metadata for create_all
         Base.metadata.create_all(bind=engine)
         _ensure_sqlite_event_idempotency_schema()
         logger.info("[startup] SQLite schema ready")
@@ -360,7 +360,7 @@ def health() -> dict[str, str]:
 # Serve pre-built dashboard SPA when bundled inside the pip package.
 # Build the dashboard with VITE_API_URL="" and copy dist/ → api/app/static/.
 # The /v1/* API routes above always take precedence.
-import pathlib as _pathlib  # noqa: E402
+import pathlib as _pathlib  # noqa: E402 — placed after the routers so the SPA catch-all is registered last
 
 _static_dir = _pathlib.Path(__file__).parent / "static"
 if _static_dir.is_dir():
