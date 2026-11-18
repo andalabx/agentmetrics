@@ -1,3 +1,5 @@
+import { logWarn } from "./log";
+
 const MAX_ERROR_LEN = 500;
 
 function sanitizeError(msg: unknown): string {
@@ -106,8 +108,7 @@ export class HttpClient {
 
   private _track(p: Promise<void>): void {
     const tracked = p.catch((err) => {
-      // eslint-disable-next-line no-console -- safety net: _post handles its own errors, but log anything unexpected that slips through
-      console.warn(`[agentmetrics] unexpected delivery error: ${err instanceof Error ? err.message : String(err)}`);
+      logWarn(`[agentmetrics] unexpected delivery error: ${err instanceof Error ? err.message : String(err)}`);
     });
     this.pending.push(tracked);
     void tracked.finally(() => {
@@ -139,15 +140,13 @@ export class HttpClient {
         });
         if (resp.ok) return;
         if (attempt === retries - 1) {
-          // eslint-disable-next-line no-console -- surface delivery failure to the library user; no logger available in this zero-dependency package
-          console.warn(`[agentmetrics] failed to deliver event after ${retries} attempts (HTTP ${resp.status}): ${url}`);
+          logWarn(`[agentmetrics] failed to deliver event after ${retries} attempts (HTTP ${resp.status}): ${url}`);
         }
       } catch (err) {
         if (attempt < retries - 1) {
           await new Promise((r) => setTimeout(r, backoff(attempt)));
         } else {
-          // eslint-disable-next-line no-console -- surface delivery failure to the library user; no logger available in this zero-dependency package
-          console.warn(`[agentmetrics] failed to deliver event after ${retries} attempts: ${err instanceof Error ? err.message : String(err)}`);
+          logWarn(`[agentmetrics] failed to deliver event after ${retries} attempts: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
     }

@@ -184,8 +184,7 @@ export function _walAppend(payload: Record<string, unknown>): void {
     }
     appendFileSync(_cfg.walPath, line + "\n", "utf8");
   } catch (err) {
-    // eslint-disable-next-line no-console -- WAL failure notifies the operator without crashing the agent
-    console.warn(`AgentMetrics: WAL append failed - ${err instanceof Error ? err.message : String(err)}`);
+    logWarn(`AgentMetrics: WAL append failed - ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -215,8 +214,7 @@ export function _walCompact(sentIds: Set<string>): void {
     });
     writeFileSync(_cfg.walPath, kept.length ? kept.join("\n") + "\n" : "", "utf8");
   } catch (err) {
-    // eslint-disable-next-line no-console -- WAL compact failure notifies the operator
-    console.warn(`AgentMetrics: WAL compact failed - ${err instanceof Error ? err.message : String(err)}`);
+    logWarn(`AgentMetrics: WAL compact failed - ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -229,12 +227,10 @@ export function _walRecover(): void {
       if (payload) _enqueue(payload, true);
     }
     if (lines.length > 0) {
-      // eslint-disable-next-line no-console -- startup recovery count informs the user how many events were replayed
-      console.log(`AgentMetrics: recovered ${lines.length} event(s) from WAL`);
+      logInfo(`AgentMetrics: recovered ${lines.length} event(s) from WAL`);
     }
   } catch (err) {
-    // eslint-disable-next-line no-console -- WAL recovery failure notifies the operator
-    console.warn(`AgentMetrics: WAL recovery failed - ${err instanceof Error ? err.message : String(err)}`);
+    logWarn(`AgentMetrics: WAL recovery failed - ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -276,8 +272,7 @@ export function _cbIsOpen(): boolean {
 
 export function _cbOnSuccess(): void {
   if (_cb.state !== "closed") {
-    // eslint-disable-next-line no-console -- state transition informs operators that delivery has resumed
-    console.log("AgentMetrics: circuit breaker closed - delivery resumed");
+    logInfo("AgentMetrics: circuit breaker closed - delivery resumed");
   }
   _cb.state       = "closed";
   _cb.consecFails = 0;
@@ -289,8 +284,7 @@ export function _cbOnFailure(): void {
   if (_cb.state === "half-open" || _cb.consecFails >= CB_THRESHOLD) {
     _cb.state  = "open";
     _cb.openAt = Date.now();
-    // eslint-disable-next-line no-console -- circuit breaker opening is a critical delivery failure operators must see
-    console.log(
+    logInfo(
       `AgentMetrics: circuit breaker opened after ${_cb.consecFails} consecutive failures - ` +
       `probing again in ${CB_PROBE_MS / 60_000}min`,
     );
@@ -425,8 +419,7 @@ export function _activeMode(): "strict" | "moderate" | "debug" {
   if (_cfg.debugExpiresAt !== null) {
     if (Date.now() < _cfg.debugExpiresAt) return "debug";
     _cfg.debugExpiresAt = null;
-    // eslint-disable-next-line no-console -- debug mode expiry is a security-relevant event operators must see
-    console.log("AgentMetrics: debug mode expired - reverting to strict redaction");
+    logInfo("AgentMetrics: debug mode expired - reverting to strict redaction");
   }
   return _cfg.redactionMode;
 }
@@ -502,4 +495,13 @@ export function _registerModelPrices(
     if (!Object.prototype.hasOwnProperty.call(catalog, model)) continue;
     _cfg.costProviderTable[model.toLowerCase()] = catalog[model];
   }
+}
+
+// Library diagnostics go to stderr so they never mix with the host application's stdout.
+function logWarn(message: string): void {
+  process.stderr.write(`${message}\n`);
+}
+
+function logInfo(message: string): void {
+  process.stderr.write(`${message}\n`);
 }

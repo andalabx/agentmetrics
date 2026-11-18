@@ -164,8 +164,7 @@ const plugin = {
 
   register(api: PluginApi) {
     if (_cfg.registered) {
-      // eslint-disable-next-line no-console -- duplicate registration is an operator-visible misconfiguration warning
-      console.warn(
+      logWarn(
         "\n  AgentMetrics: ⚠ register() called twice - possible duplicate instrumentation.\n" +
         "  If you have both the plugin and an SDK hook active, remove one to avoid\n" +
         "  double-counting runs and inflated token/cost totals.\n",
@@ -192,8 +191,7 @@ const plugin = {
 
     if (_cfg.redactionMode === "debug") {
       _cfg.debugExpiresAt = Date.now() + 60 * 60 * 1000;
-      // eslint-disable-next-line no-console -- security-relevant: debug mode exposes unredacted data
-      console.log("AgentMetrics: ⚠ debug redaction mode active - expires in 1 hour");
+      out("AgentMetrics: ⚠ debug redaction mode active - expires in 1 hour");
     }
 
     if (typeof api.registerAutoEnableProbe === "function") {
@@ -201,14 +199,12 @@ const plugin = {
     }
 
     if (!_cfg.enabled) {
-      // eslint-disable-next-line no-console -- startup status must be visible to the developer
-      console.log("\n  AgentMetrics: disabled via config (metrics.enabled: false)\n");
+      out("\n  AgentMetrics: disabled via config (metrics.enabled: false)\n");
       return;
     }
 
     if (!_cfg.apiKey) {
-      // eslint-disable-next-line no-console -- startup status must be visible to the developer
-      console.log(
+      out(
         "\n  AgentMetrics: no API key found.\n" +
         "  Your agent runs are not being tracked.\n" +
         "  Start AgentMetrics (see README) and set AGENTMETRICS_API_KEY.\n" +
@@ -230,15 +226,13 @@ const plugin = {
       (_cfg.flushTimer as unknown as { unref: () => void }).unref();
     }
 
-    // eslint-disable-next-line no-console -- startup confirmation must be visible to the developer
-    console.log(
+    out(
       `\n  AgentMetrics active - sending data to ${_cfg.baseUrl}\n` +
       `  Queue: max ${_cfg.maxQueueSize} events, batch ${_cfg.maxBatchSize}, flush every ${_cfg.flushIntervalMs / 1000}s\n` +
       `  View your dashboard → http://localhost:3099\n`,
     );
 
     if (typeof api.registerCli === "function") {
-      /* eslint-disable no-console -- CLI command handlers write directly to the terminal */
       api.registerCli({
         name:        "agentmetrics",
         description: "AgentMetrics observability commands",
@@ -254,24 +248,24 @@ const plugin = {
               const cbInfo = _cb.state === "open" && _cb.openAt
                 ? ` (opens probe at ${new Date(_cb.openAt + CB_PROBE_MS).toLocaleTimeString()})`
                 : "";
-              console.log("AgentMetrics - status");
-              console.log(`  API key          : ${keyPreview}`);
-              console.log(`  Endpoint         : ${_cfg.baseUrl}`);
-              console.log(`  Redaction        : ${mode}${mode === "debug" && _cfg.debugExpiresAt ? ` (expires ${new Date(_cfg.debugExpiresAt).toLocaleTimeString()})` : ""}`);
-              console.log(`  Tool names       : ${_cfg.exportedToolNames}`);
-              console.log(`  Compress payloads: ${_cfg.compressPayloads}`);
-              console.log(`  Flush interval   : ${_cfg.flushIntervalMs / 1000}s`);
-              console.log(`  WAL path         : ${_cfg.walPath ?? "(unavailable)"}`);
-              console.log("");
-              console.log(`  Circuit breaker  : ${_cb.state}${cbInfo}`);
-              console.log(`  Queue depth      : ${_queue.length} / ${_cfg.maxQueueSize}`);
-              console.log(`  DLQ depth        : ${_dlq.length}`);
-              console.log(`  Sessions tracked : ${sessions.size}`);
-              console.log(`  Runs in flight   : ${runs.size}`);
-              console.log("");
-              console.log(`  Sent             : ${_metrics.sent}`);
-              console.log(`  Failed           : ${_metrics.failed}`);
-              console.log(`  Dropped (overflow): ${_metrics.dropped}`);
+              out("AgentMetrics - status");
+              out(`  API key          : ${keyPreview}`);
+              out(`  Endpoint         : ${_cfg.baseUrl}`);
+              out(`  Redaction        : ${mode}${mode === "debug" && _cfg.debugExpiresAt ? ` (expires ${new Date(_cfg.debugExpiresAt).toLocaleTimeString()})` : ""}`);
+              out(`  Tool names       : ${_cfg.exportedToolNames}`);
+              out(`  Compress payloads: ${_cfg.compressPayloads}`);
+              out(`  Flush interval   : ${_cfg.flushIntervalMs / 1000}s`);
+              out(`  WAL path         : ${_cfg.walPath ?? "(unavailable)"}`);
+              out("");
+              out(`  Circuit breaker  : ${_cb.state}${cbInfo}`);
+              out(`  Queue depth      : ${_queue.length} / ${_cfg.maxQueueSize}`);
+              out(`  DLQ depth        : ${_dlq.length}`);
+              out(`  Sessions tracked : ${sessions.size}`);
+              out(`  Runs in flight   : ${runs.size}`);
+              out("");
+              out(`  Sent             : ${_metrics.sent}`);
+              out(`  Failed           : ${_metrics.failed}`);
+              out(`  Dropped (overflow): ${_metrics.dropped}`);
             },
           },
           {
@@ -280,18 +274,18 @@ const plugin = {
             async handler() {
               const before = _queue.length;
               if (before === 0) {
-                console.log("AgentMetrics flush - queue empty, nothing to flush");
+                out("AgentMetrics flush - queue empty, nothing to flush");
                 return;
               }
               if (_cbIsOpen()) {
-                console.log(`AgentMetrics flush - circuit breaker is ${_cb.state}, skipping`);
+                out(`AgentMetrics flush - circuit breaker is ${_cb.state}, skipping`);
                 return;
               }
-              console.log(`AgentMetrics flush - flushing ${before} event(s)…`);
+              out(`AgentMetrics flush - flushing ${before} event(s)…`);
               while (_queue.length > 0 && !_cbIsOpen()) {
                 await _flush();
               }
-              console.log(`  Done - sent: ${_metrics.sent}, failed: ${_metrics.failed}, queued: ${_queue.length}`);
+              out(`  Done - sent: ${_metrics.sent}, failed: ${_metrics.failed}, queued: ${_queue.length}`);
             },
           },
           {
@@ -299,21 +293,21 @@ const plugin = {
             description: "Show recent in-flight run state",
             handler() {
               if (runs.size === 0 && sessions.size === 0) {
-                console.log("AgentMetrics tail - no active sessions or runs");
+                out("AgentMetrics tail - no active sessions or runs");
                 return;
               }
-              console.log("AgentMetrics tail - active state");
+              out("AgentMetrics tail - active state");
               if (sessions.size > 0) {
-                console.log(`  Sessions (${sessions.size}):`);
+                out(`  Sessions (${sessions.size}):`);
                 for (const [key, s] of sessions) {
-                  console.log(`    ${key.slice(0, 12)}… agent=${s.agentId} compactions=${s.compactions} resets=${s.resets}`);
+                  out(`    ${key.slice(0, 12)}… agent=${s.agentId} compactions=${s.compactions} resets=${s.resets}`);
                 }
               }
               if (runs.size > 0) {
-                console.log(`  Runs in flight (${runs.size}):`);
+                out(`  Runs in flight (${runs.size}):`);
                 for (const [id, r] of runs) {
                   const age = Math.round((Date.now() - r.startedAt) / 1000);
-                  console.log(`    ${id.slice(0, 12)}… llm=${r.llmCalls} tools=${r.toolCalls} ${age}s elapsed`);
+                  out(`    ${id.slice(0, 12)}… llm=${r.llmCalls} tools=${r.toolCalls} ${age}s elapsed`);
                 }
               }
             },
@@ -323,10 +317,10 @@ const plugin = {
             description: "Send a test event and verify end-to-end delivery",
             async handler() {
               if (!_cfg.apiKey) {
-                console.log("AgentMetrics test - no API key set, cannot send");
+                out("AgentMetrics test - no API key set, cannot send");
                 return;
               }
-              console.log(`AgentMetrics test - sending to ${_cfg.baseUrl}…`);
+              out(`AgentMetrics test - sending to ${_cfg.baseUrl}…`);
               try {
                 const resp = await fetch(`${_cfg.baseUrl}/v1/events`, {
                   method: "POST",
@@ -347,13 +341,13 @@ const plugin = {
                   }),
                 });
                 if (resp.ok) {
-                  console.log(`  ✓ Delivered - HTTP ${resp.status}`);
+                  out(`  ✓ Delivered - HTTP ${resp.status}`);
                 } else {
                   const body = await resp.text().catch(() => "");
-                  console.log(`  ✗ Failed - HTTP ${resp.status} ${body.slice(0, 200)}`);
+                  out(`  ✗ Failed - HTTP ${resp.status} ${body.slice(0, 200)}`);
                 }
               } catch (err) {
-                console.log(`  ✗ Failed - ${err}`);
+                out(`  ✗ Failed - ${err}`);
               }
             },
           },
@@ -364,18 +358,18 @@ const plugin = {
               const mode        = _activeMode();
               const sampleError = "Connection failed: Bearer sk-ant-abc123exampletoken and api_key=supersecret";
               const sampleTools = ["bash", "read_file", "write_file", "send_email"];
-              console.log("AgentMetrics redaction-check");
-              console.log(`  Mode          : ${mode}`);
-              console.log(`  Tool export   : ${_cfg.exportedToolNames}`);
-              console.log(`  Blocked names : ${_cfg.redactToolNames.length ? _cfg.redactToolNames.join(", ") : "(none)"}`);
-              console.log("");
-              console.log("  Error sample:");
-              console.log(`    Input  : ${sampleError}`);
-              console.log(`    Output : ${_redactError(sampleError)}`);
-              console.log("");
-              console.log("  Tool name sample:");
+              out("AgentMetrics redaction-check");
+              out(`  Mode          : ${mode}`);
+              out(`  Tool export   : ${_cfg.exportedToolNames}`);
+              out(`  Blocked names : ${_cfg.redactToolNames.length ? _cfg.redactToolNames.join(", ") : "(none)"}`);
+              out("");
+              out("  Error sample:");
+              out(`    Input  : ${sampleError}`);
+              out(`    Output : ${_redactError(sampleError)}`);
+              out("");
+              out("  Tool name sample:");
               sampleTools.forEach((t, i) =>
-                console.log(`    ${t.padEnd(16)} → ${_redactToolNames(sampleTools)[i]}`),
+                out(`    ${t.padEnd(16)} → ${_redactToolNames(sampleTools)[i]}`),
               );
             },
           },
@@ -384,11 +378,11 @@ const plugin = {
             description: "Retry all events in the dead-letter queue",
             async handler() {
               if (_dlq.length === 0) {
-                console.log("AgentMetrics drain - DLQ is empty");
+                out("AgentMetrics drain - DLQ is empty");
                 return;
               }
               const count = _dlq.length;
-              console.log(`AgentMetrics drain - retrying ${count} DLQ event(s)…`);
+              out(`AgentMetrics drain - retrying ${count} DLQ event(s)…`);
               const items = _dlq.splice(0, _dlq.length);
               for (const item of items) {
                 item.attempt = 0;
@@ -397,12 +391,11 @@ const plugin = {
               while (_queue.length > 0 && !_cbIsOpen()) {
                 await _flush();
               }
-              console.log(`  Done - sent: ${_metrics.sent}, failed: ${_metrics.failed}, remaining DLQ: ${_dlq.length}`);
+              out(`  Done - sent: ${_metrics.sent}, failed: ${_metrics.failed}, remaining DLQ: ${_dlq.length}`);
             },
           },
         ],
       });
-      /* eslint-enable no-console */
     }
 
     api.on("gateway_start", (event: GatewayStartEvent, _ctx: GatewayContext) => {
@@ -663,3 +656,12 @@ const plugin = {
 };
 
 export default plugin;
+
+// The command handlers above print their results for the user (stdout); diagnostics go to stderr.
+function out(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
+
+function logWarn(message: string): void {
+  process.stderr.write(`${message}\n`);
+}

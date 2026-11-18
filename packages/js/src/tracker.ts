@@ -1,4 +1,5 @@
 import { HttpClient } from "./http-client";
+import { logWarn } from "./log";
 import type { AgentEndEvent } from "@agentmetrics/core";
 import { estimateCost } from "@agentmetrics/core";
 
@@ -154,7 +155,7 @@ export class AgentMetrics {
    */
   configure(options: AgentMetricsOptions): void {
     if (this._client !== null) {
-      console.warn("agentmetrics: configure() called more than once; overwriting previous configuration");
+      logWarn("agentmetrics: configure() called more than once; overwriting previous configuration");
     }
     this._sampleRate = options.sampleRate ?? 1.0;
     this._client = new HttpClient({
@@ -240,7 +241,7 @@ export class AgentMetrics {
   score(name: string, value: number): void {
     const ctx = _getCtx();
     if (!ctx) {
-      console.warn(`agentmetrics: score() called outside a tracked function; score "${name}" ignored`);
+      logWarn(`agentmetrics: score() called outside a tracked function; score "${name}" ignored`);
       return;
     }
     ctx.scores[name] = value;
@@ -309,7 +310,7 @@ export class AgentMetrics {
     const self = this;
     return async function (...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
       if (!self.isConfigured) {
-        console.warn(`agentmetrics: configure() was not called before tracking agent "${opts.agentId}". Call agentmetrics.configure() at startup.`);
+        logWarn(`agentmetrics: configure() was not called before tracking agent "${opts.agentId}". Call agentmetrics.configure() at startup.`);
         return (await fn(...args)) as Awaited<ReturnType<T>>;
       }
       const effectiveRate = opts.sampleRate ?? self._sampleRate;
