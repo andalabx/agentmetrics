@@ -1,12 +1,12 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import IS_SQLITE, get_db
-from app.db_compat import interval_hours_ago
+from app.db_compat import id_param, interval_hours_ago
 from app.deps import get_current_org_from_jwt
 from app.models.event import Event
 from app.models.organization import Organization
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/agents", tags=["agents"])
 
 
 class RenameAgentRequest(BaseModel):
-    name: str
+    name: str = Field(max_length=100)
 
 
 @router.get("", response_model=list[AgentSummary])
@@ -68,7 +68,7 @@ def get_hourly_runs(
               AND timestamp >= {since_expr}
             GROUP BY hour ORDER BY hour
         """),
-                {"org_id": str(org.id), "agent_id": agent_id},
+                {"org_id": id_param(org.id), "agent_id": agent_id},
             )
             .mappings()
             .all()
@@ -89,7 +89,7 @@ def get_hourly_runs(
                    OR run_metadata->>'event_name' != 'session_metrics')
             GROUP BY hour ORDER BY hour
         """),
-                {"org_id": str(org.id), "agent_id": agent_id},
+                {"org_id": id_param(org.id), "agent_id": agent_id},
             )
             .mappings()
             .all()

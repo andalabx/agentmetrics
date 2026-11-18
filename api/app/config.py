@@ -33,6 +33,16 @@ class Settings(BaseSettings):
     API_URL: str = "http://localhost:8099"
     bind_host: str = "127.0.0.1"
     MAX_REQUEST_BYTES: int = 10 * 1024 * 1024
+    # Days to keep events; 0 keeps everything. Set AGENTMETRICS_RETENTION_DAYS to enable expiry.
+    # Outgoing mail for email alert channels. Email channels are unavailable until SMTP_HOST is set.
+    SMTP_HOST: str | None = Field(default=None, validation_alias="AGENTMETRICS_SMTP_HOST")
+    SMTP_PORT: int = Field(default=587, validation_alias="AGENTMETRICS_SMTP_PORT")
+    SMTP_USER: str | None = Field(default=None, validation_alias="AGENTMETRICS_SMTP_USER")
+    SMTP_PASSWORD: str | None = Field(default=None, validation_alias="AGENTMETRICS_SMTP_PASSWORD")
+    SMTP_FROM: str | None = Field(default=None, validation_alias="AGENTMETRICS_SMTP_FROM")
+    # Port 465 always uses implicit TLS; otherwise STARTTLS is used unless turned off.
+    SMTP_STARTTLS: bool = Field(default=True, validation_alias="AGENTMETRICS_SMTP_STARTTLS")
+    RETENTION_DAYS: int = Field(default=0, ge=0, validation_alias="AGENTMETRICS_RETENTION_DAYS")
 
     class Config:
         env_file = (".env.local", ".env")

@@ -163,25 +163,25 @@ def get_daily_cost(
     days = max(7, min(days, 90))  # clamp 7-90
 
     if IS_SQLITE:
-        import uuid as _uuid
         from datetime import timedelta
 
-        from sqlalchemy import Date, cast, func
+        from sqlalchemy import func
 
         from app.models.event import Event
 
         try:
-            org_uuid = _uuid.UUID(org_id) if isinstance(org_id, str) else org_id
             cutoff = datetime.now(UTC) - timedelta(days=days)
+            # strftime keeps the day as plain text; casting to DATE makes the ORM parse it back and fail.
+            day = func.strftime("%Y-%m-%d", Event.timestamp)
             rows = (
                 db.query(
-                    cast(Event.timestamp, Date).label("day"),
+                    day.label("day"),
                     func.coalesce(func.sum(Event.cost_usd), 0).label("cost"),
                     func.count(Event.id).label("runs"),
                 )
-                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff)
-                .group_by(cast(Event.timestamp, Date))
-                .order_by(cast(Event.timestamp, Date))
+                .filter(Event.org_id == org.id, Event.timestamp >= cutoff)
+                .group_by(day)
+                .order_by(day)
                 .all()
             )
             return [

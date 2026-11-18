@@ -1,5 +1,6 @@
 import json
 import re
+import uuid
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -70,6 +71,13 @@ class EventCreate(BaseModel):
     pii_detected_count: int | None = Field(None, ge=0, le=1_000_000)
     # Catch-all for future fields
     metadata: dict[str, Any] | None = None
+
+    @field_validator("trace_id")
+    @classmethod
+    def fill_blank_trace_id(cls, v: str) -> str:
+        # Some integrations emit lifecycle events without a trace. Keep them, but give each its
+        # own id so they do not collapse into one blank run that no page can open.
+        return v if v.strip() else f"auto-{uuid.uuid4().hex[:16]}"
 
     @field_validator("metadata")
     @classmethod

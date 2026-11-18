@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from typing import Any
 
@@ -11,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.activity_store import store
 from app.core.rate_limit import check_rate_limit
 from app.database import IS_SQLITE, get_db
 from app.deps import get_current_org_from_api_key
@@ -93,6 +95,34 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
         toolset=body.toolset,
         secrets_blocked_count=body.secrets_blocked_count,
         pii_detected_count=body.pii_detected_count,
+    )
+
+
+def _publish_activity(org_id: str, item: EventCreate) -> None:
+    """Show an ingested run in the live Activity feed.
+
+    OpenClaw posts its own activity events, so its runs are skipped to avoid duplicates.
+    """
+    if item.platform == "openclaw":
+        return
+    store.publish(
+        org_id,
+        {
+            "org_id": org_id,
+            "type": "run_end",
+            "agent_id": item.agent_id,
+            "session_key": item.session_id,
+            "run_id": item.run_id,
+            "ts": item.ts or int(time.time() * 1000),
+            "data": {
+                "trace_id": item.trace_id,
+                "status": item.status,
+                "cost_usd": item.cost_usd,
+                "duration_ms": item.duration_ms,
+                "model": item.model,
+                "error": item.error,
+            },
+        },
     )
 
 
@@ -242,6 +272,7 @@ def ingest_event(
         raise
     db.refresh(event)
 
+    _publish_activity(str(org.id), body)
     background_tasks.add_task(_run_realtime_alerts, str(org.id))
     if body.event_name and body.event_name.startswith("audit_"):
         background_tasks.add_task(
@@ -301,6 +332,7 @@ def ingest_events_batch(
             seen.add(("trace", tid, aid))
 
     accepted = 0
+    stored: list[EventCreate] = []
     for item in parsed:
         key = _dedup_key(item)
         if key in seen:
@@ -327,6 +359,7 @@ def ingest_events_batch(
             db.add(event)
             sp.commit()
             seen.add(key)
+            stored.append(item)
             accepted += 1
         except Exception as exc:
             sp.rollback()
@@ -335,6 +368,8 @@ def ingest_events_batch(
 
     if accepted > 0:
         db.commit()
+        for item in stored:
+            _publish_activity(str(org.id), item)
         background_tasks.add_task(_run_realtime_alerts, str(org.id))
 
     return BatchEventResponse(status="accepted", accepted=accepted, rejected=rejected)

@@ -28,6 +28,7 @@ from app.routers import (
     audit,
     audit_log,
     auth,
+    channels,
     events,
     fleet,
     infra,
@@ -209,6 +210,14 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         logger.warning("[startup] Backfill warning (non-fatal): %s", e)
 
     _provision_default_org()
+    try:
+        from app.database import SessionLocal
+        from app.services.notification_service import migrate_legacy_slack
+
+        with SessionLocal() as migrate_db:
+            migrate_legacy_slack(migrate_db)
+    except Exception:
+        logger.exception("[startup] Could not migrate the saved Slack webhook (non-fatal)")
     start_worker()
 
     yield
@@ -376,6 +385,7 @@ app.include_router(runs.router, prefix="/v1")
 app.include_router(slo.router, prefix="/v1")
 app.include_router(audit.router, prefix="/v1")
 app.include_router(audit_log.router, prefix="/v1")
+app.include_router(channels.router, prefix="/v1")
 app.include_router(infra.router, prefix="/v1")
 
 

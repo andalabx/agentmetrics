@@ -2,6 +2,7 @@
 Individual run detail endpoint - exposes a single event by trace_id.
 """
 
+import json
 import logging
 from typing import Any
 
@@ -11,12 +12,22 @@ from sqlalchemy.orm import Session
 
 from app.core.pricing import price_status
 from app.database import get_db
+from app.db_compat import id_param
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/runs", tags=["runs"])
+
+
+def _iso(value: Any) -> str | None:
+    """ISO timestamp; raw SQL yields a datetime on PostgreSQL but plain text on SQLite."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value.replace(" ", "T", 1)
+    return str(value.isoformat())
 
 
 @router.get("/{trace_id}")
@@ -26,7 +37,7 @@ def get_run(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Full detail for a single run by trace_id."""
-    org_id = str(org.id)
+    org_id = id_param(org.id)
 
     row = (
         db.execute(
@@ -57,6 +68,14 @@ def get_run(
     r = dict(row)
 
     metadata = r.get("run_metadata") or {}
+    if isinstance(metadata, str):
+        # SQLite returns JSON columns as text from raw SQL.
+        try:
+            metadata = json.loads(metadata)
+        except ValueError:
+            metadata = {}
+    if not isinstance(metadata, dict):
+        metadata = {}
     parent_trace_id = metadata.get("parent_trace_id")
     llm_calls_meta = metadata.get("llm_calls") or r.get("llm_calls")
 
@@ -99,7 +118,7 @@ def get_run(
         "tool_calls": r["tool_calls"],
         "environment": r["environment"],
         "version": r["version"],
-        "timestamp": r["timestamp"].isoformat() if r["timestamp"] else None,
+        "timestamp": _iso(r["timestamp"]),
         # v2 promoted columns (fall back to JSONB for events before migration 012)
         "loop_count": r.get("loop_count"),
         "cache_read_tokens": r.get("cache_read_tokens") or metadata.get("cache_read_tokens"),

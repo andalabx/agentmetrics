@@ -12,13 +12,6 @@ def test_update_company_name(client):
     assert res.json()["company_name"] == "Updated Co"
 
 
-def test_update_slack_webhook(client):
-    webhook = "https://hooks.slack.com/services/T00/B00/xxx"
-    res = client.patch("/v1/auth/me", json={"slack_webhook": webhook})
-    assert res.status_code == 200
-    assert res.json()["slack_webhook"] == webhook
-
-
 def test_me_deleted_org_returns_401(client, db):
     from app.models.organization import Organization
 

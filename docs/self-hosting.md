@@ -115,9 +115,45 @@ docker compose up -d
 
 On PostgreSQL, Alembic migrations run automatically on startup. SQLite creates its schema on startup.
 
+## Alert notifications
+
+Fired alerts are delivered to **notification channels**, added on the Alerts page (Notifications > Add channel). Each channel has a **Test** button that sends a sample alert, and shows whether the last delivery worked. Every enabled channel receives every alert.
+
+| Channel | You need |
+| --- | --- |
+| Slack | An incoming webhook URL (`https://hooks.slack.com/services/...`) |
+| Discord | A channel webhook URL (`https://discord.com/api/webhooks/...`) |
+| Telegram | A bot token from @BotFather and the chat ID (or `@channelname`) to post to |
+| Email | SMTP settings on the server (below) and up to 5 recipient addresses |
+
+Webhook hosts are fixed per channel type, so a channel cannot be pointed at an internal address. Webhook URLs and bot tokens are stored in the database and are only ever shown masked in the dashboard and API.
+
+### Email (SMTP)
+
+Email channels stay unavailable until the server knows how to send mail:
+
+```bash
+AGENTMETRICS_SMTP_HOST=smtp.example.com
+AGENTMETRICS_SMTP_PORT=587            # 465 uses implicit TLS
+AGENTMETRICS_SMTP_USER=alerts@example.com
+AGENTMETRICS_SMTP_PASSWORD=...
+AGENTMETRICS_SMTP_FROM=alerts@example.com   # defaults to the user
+AGENTMETRICS_SMTP_STARTTLS=true       # on by default for ports other than 465
+```
+
+### Links in messages
+
+Alert messages link back to the dashboard. They use `APP_URL` when you set it, and otherwise the server's own address (`API_URL`, default `http://localhost:8099`). Set `APP_URL` to the address your team opens in a browser.
+
+### Upgrading from the single Slack webhook
+
+A webhook saved under the old Slack setting is moved into a Slack channel automatically on the first start after upgrading.
+
 ## Data Retention
 
 Events are stored until you delete them. There is no automatic expiry by default.
+
+To expire old events, set `AGENTMETRICS_RETENTION_DAYS` (for example `90`). A daily job at 03:30 UTC then deletes events older than that many days, for the whole instance. `0` or unset keeps everything.
 
 ## Backup
 

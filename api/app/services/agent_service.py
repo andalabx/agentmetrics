@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.database import IS_SQLITE
 from app.db_compat import (
     epoch_diff_ms,
+    id_param,
     json_extract_text,
     json_sql_extract,
     json_sql_not_eq,
@@ -191,7 +192,7 @@ def _percentiles(
                 f"AND {sm} "
                 "ORDER BY duration_ms"
             ),
-            {"org_id": str(org_id), "agent_id": agent_id, "since": since},
+            {"org_id": id_param(org_id), "agent_id": agent_id, "since": since},
         ).fetchall()
         vals = sorted(float(r[0]) for r in rows if r[0] is not None)
         if not vals:
@@ -214,7 +215,7 @@ def _percentiles(
             "AND duration_ms IS NOT NULL AND timestamp >= :since "
             f"AND {sm}"
         ),
-        {"org_id": str(org_id), "agent_id": agent_id, "since": since},
+        {"org_id": id_param(org_id), "agent_id": agent_id, "since": since},
     ).fetchone()
 
     def _r(v: Any) -> float | None:
@@ -269,7 +270,9 @@ def _meta_aggregates(
               AND timestamp >= :since
               AND {sm}
         """)
-    return db.execute(sql, {"org_id": str(org_id), "agent_id": agent_id, "since": since}).fetchone()
+    return db.execute(
+        sql, {"org_id": id_param(org_id), "agent_id": agent_id, "since": since}
+    ).fetchone()
 
 
 def _mttr(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) -> float | None:
@@ -291,7 +294,9 @@ def _mttr(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) 
         FROM ordered
         WHERE status = 'success' AND prev_status = 'failed'
     """)
-    result = db.execute(sql, {"org_id": str(org_id), "agent_id": agent_id, "since": since}).scalar()
+    result = db.execute(
+        sql, {"org_id": id_param(org_id), "agent_id": agent_id, "since": since}
+    ).scalar()
     return round(float(result), 2) if result is not None else None
 
 
@@ -307,7 +312,7 @@ def _top_tools(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datet
                 f"AND {json_sql_extract('run_metadata', 'tool_names', is_sqlite=True)} IS NOT NULL "
                 "AND timestamp >= :since"
             ),
-            {"org_id": str(org_id), "agent_id": agent_id, "since": since},
+            {"org_id": id_param(org_id), "agent_id": agent_id, "since": since},
         ).fetchall()
         counts: dict[str, int] = {}
         for (raw,) in rows:
@@ -333,7 +338,7 @@ def _top_tools(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datet
             ORDER BY cnt DESC
             LIMIT 10
         """),
-        {"org_id": str(org_id), "agent_id": agent_id, "since": since},
+        {"org_id": id_param(org_id), "agent_id": agent_id, "since": since},
     ).fetchall()
     return [r[0] for r in rows]
 

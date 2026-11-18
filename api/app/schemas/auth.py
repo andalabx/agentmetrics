@@ -10,12 +10,10 @@ class OrgResponse(BaseModel):
     email: str
     company_name: str
     plan: str
-    slack_webhook: str | None = None
 
 
 class UpdateOrgRequest(BaseModel):
     company_name: _Name | None = None
-    slack_webhook: str | None = None
 
 
 class RotateKeyResponse(BaseModel):

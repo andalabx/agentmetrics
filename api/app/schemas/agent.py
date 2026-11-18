@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, Field, computed_field
 
 
 class AgentSummary(BaseModel):
@@ -132,17 +132,18 @@ class AlertRule(BaseModel):
 
 class AlertRuleCreate(BaseModel):
     agent_id: str | None = None
-    name: str
+    name: str = Field(max_length=100)
     metric: str
     operator: str
     threshold: float
-    window_minutes: int = 60
-    notify_email: bool = True
+    window_minutes: int = Field(default=60, ge=5, le=10080)
+    # Accepted for older clients. Only Slack notifications are sent; no email is ever delivered.
+    notify_email: bool = False
 
 
 class AlertRulePatch(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=100)
     threshold: float | None = None
-    window_minutes: int | None = None
+    window_minutes: int | None = Field(default=None, ge=5, le=10080)
     notify_email: bool | None = None
     enabled: bool | None = None

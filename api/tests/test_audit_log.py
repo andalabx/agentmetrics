@@ -46,13 +46,16 @@ def test_alert_rule_lifecycle_is_recorded(client):
     assert updated["details"] == {"fields": ["threshold"]}
 
 
-def test_webhook_change_logs_that_it_changed_never_the_url(client):
+def test_channel_changes_are_logged_without_the_secret_target(client):
     url = "https://hooks.slack.com/services/T0/B0/very-secret-token"
-    assert client.patch("/v1/auth/me", json={"slack_webhook": url}).status_code == 200
+    created = client.post(
+        "/v1/channels", json={"type": "slack", "name": "Ops", "config": {"webhook_url": url}}
+    )
+    assert created.status_code == 201
 
-    entry = next(e for e in _entries(client) if e["action"] == "org.updated")
-    assert entry["details"] == {"company_name_changed": False, "slack_webhook_changed": True}
-    assert "very-secret-token" not in str(entry)
+    entry = next(e for e in _entries(client) if e["action"] == "channel.created")
+    assert entry["details"] == {"type": "slack", "name": "Ops"}
+    assert "very-secret-token" not in str(_entries(client))
 
 
 def test_key_rotation_is_recorded_and_the_old_key_stops_working(client):

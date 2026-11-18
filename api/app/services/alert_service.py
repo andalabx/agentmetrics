@@ -4,7 +4,6 @@ Reads enabled alert_rules, checks metrics_hourly data,
 fires alert_events when thresholds are crossed.
 """
 
-import json
 import logging
 import time
 import uuid
@@ -14,25 +13,10 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.database import IS_SQLITE
 from app.db_compat import hour_cutoff, id_param, json_sql_not_eq, timestamp_cutoff
 
 logger = logging.getLogger(__name__)
-
-_ALLOWED_SLACK_PREFIXES = ("https://hooks.slack.com/", "https://hooks.slack-gov.com/")
-
-
-def _org_settings(value: object) -> dict[str, Any]:
-    """organizations.settings comes back as a dict on PostgreSQL but a JSON string on SQLite."""
-    if isinstance(value, str):
-        try:
-            value = json.loads(value)
-        except ValueError:
-            return {}
-    return value if isinstance(value, dict) else {}
-
-
-def _is_safe_webhook(url: str) -> bool:
-    return any(url.startswith(p) for p in _ALLOWED_SLACK_PREFIXES)
 
 
 # NOTE: Per-process in-memory debounce. In multi-replica deployments each replica
@@ -117,8 +101,7 @@ def _load_rules(db: Session) -> list[dict[str, Any]]:
         rules = []
         for row in rows:
             d = dict(row._mapping)
-            settings = _org_settings(d.pop("org_settings", None))
-            d["slack_webhook"] = settings.get("slack_webhook")
+            d.pop("org_settings", None)
             rules.append(d)
         return rules
     except Exception as exc:
@@ -203,9 +186,9 @@ def _evaluate_rule(db: Session, rule: dict[str, Any]) -> None:
         actual_value,
     )
 
-    sent = _send_alert_notification(rule=rule, actual_value=actual_value, threshold=threshold)
+    sent = _send_alert_notification(db, rule, actual_value, threshold)
 
-    # Only mark notified if email actually succeeded
+    # Only mark notified if a channel actually accepted it
     if sent:
         db.execute(
             text("""
@@ -244,6 +227,35 @@ def _query_metrics_hourly(
         if "does not exist" in str(exc).lower() or "no such table" in str(exc).lower():
             return None
         raise
+
+
+def _p95_duration(db: Session, params: dict[str, Any]) -> float | None:
+    """95th-percentile run duration over the window, from raw events."""
+    where = """
+        WHERE org_id = :org_id
+          AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+          AND timestamp >= :cutoff
+          AND duration_ms IS NOT NULL
+    """
+    if not IS_SQLITE:
+        row = db.execute(
+            text(
+                f"SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) FROM events {where}"
+            ),
+            params,
+        ).fetchone()
+        return float(row[0]) if row and row[0] is not None else None
+    # SQLite has no percentile function; interpolate in Python.
+    values = sorted(
+        float(r[0])
+        for r in db.execute(text(f"SELECT duration_ms FROM events {where}"), params).fetchall()
+    )
+    if not values:
+        return None
+    idx = (len(values) - 1) * 0.95
+    lo = int(idx)
+    hi = min(lo + 1, len(values) - 1)
+    return values[lo] + (values[hi] - values[lo]) * (idx - lo)
 
 
 def _query_events_fallback(
@@ -306,6 +318,8 @@ def _query_events_fallback(
             """),
                 base_params,
             ).fetchone()
+        elif metric == "duration_ms":
+            return _p95_duration(db, base_params)
         elif metric == "secrets_blocked_count":
             row = db.execute(
                 text(f"""
@@ -326,27 +340,13 @@ def _query_events_fallback(
         return None
 
 
-def _send_alert_notification(rule: dict[str, Any], actual_value: float, threshold: float) -> bool:
-    """Send Slack notification if a webhook is configured."""
-    webhook_url = rule.get("slack_webhook") or rule.get("org_settings", {}).get("slack_webhook", "")
-    if not webhook_url:
-        return False
-    if _is_safe_webhook(webhook_url):
-        from app.services.email_service import send_slack_notification
+def _send_alert_notification(
+    db: Session, rule: dict[str, Any], actual_value: float, threshold: float
+) -> bool:
+    """Deliver a fired alert to the org's notification channels. True if any accepted it."""
+    from app.services.notification_service import dispatch_alert
 
-        return send_slack_notification(
-            webhook_url=webhook_url,
-            rule=rule,
-            actual_value=actual_value,
-            threshold=threshold,
-        )
-    else:
-        logger.warning(
-            "[alerts] Rejected webhook URL that does not match allowed Slack prefixes "
-            "(SSRF guard): %.80s",
-            webhook_url,
-        )
-        return False
+    return dispatch_alert(db, rule["org_id"], rule, actual_value, threshold) > 0
 
 
 def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
@@ -383,8 +383,7 @@ def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
         rules = []
         for row in rows:
             d = dict(row._mapping)
-            settings = _org_settings(d.pop("org_settings", None))
-            d["slack_webhook"] = settings.get("slack_webhook")
+            d.pop("org_settings", None)
             rules.append(d)
         for rule in rules:
             try:
@@ -457,7 +456,7 @@ def _evaluate_rule_realtime(db: Session, rule: dict[str, Any]) -> None:
         actual_value,
     )
 
-    sent = _send_alert_notification(rule=rule, actual_value=actual_value, threshold=threshold)
+    sent = _send_alert_notification(db, rule, actual_value, threshold)
     if sent:
         db.execute(
             text("""
