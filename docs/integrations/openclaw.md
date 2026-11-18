@@ -30,7 +30,7 @@ Enable it in `~/.openclaw/openclaw.json`:
 }
 ```
 
-`allowConversationAccess` is required. OpenClaw only delivers `agent_end` and the token usage (`llm_output`) to plugins that have it. Without it the plugin loads but sees nothing.
+`allowConversationAccess` is required. OpenClaw only delivers `agent_end` and the token usage (`llm_output`) to plugins that have it. Without it the plugin still loads and still sends model and tool steps, but no run ever appears, because OpenClaw withholds the end-of-run event. The plugin logs a warning at startup when the grant is missing, and OpenClaw logs each blocked hook.
 
 Restart the gateway (`openclaw gateway restart`), run an agent, and the run appears under **Traces**.
 
