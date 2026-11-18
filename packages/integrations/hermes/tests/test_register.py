@@ -29,7 +29,7 @@ def _make_cfg(**kwargs: object) -> AgentMetricsConfig:
         enabled=True,
         endpoint="http://localhost:8099",
         api_key="am_test_key_1234567890",
-        **kwargs,  # type: ignore[arg-type]
+        **kwargs,  # type: ignore[arg-type] — tests pass arbitrary overrides straight to the dataclass
     )
 
 

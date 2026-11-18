@@ -201,7 +201,7 @@ def _try_litellm(
     """Try litellm's model cost database. Returns None if litellm is not installed
     or the model is not in its database."""
     try:
-        import litellm  # type: ignore[import-not-found]
+        import litellm  # type: ignore[import-not-found] — litellm is an optional dependency
         cost_map: dict[str, Any] = getattr(litellm, "model_cost", None) or {}
         if not cost_map:
             return None

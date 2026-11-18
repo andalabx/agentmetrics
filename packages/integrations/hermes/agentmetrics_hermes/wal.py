@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 try:
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # type: ignore[import-not-found]
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # type: ignore[import-not-found] — cryptography is an optional extra
 
     _HAS_CRYPTO = True
 except ImportError:
@@ -138,6 +138,6 @@ class WriteAheadLog:
             else:
                 # Encrypted but no key — cannot decrypt; skip.
                 return None
-            return json.loads(plaintext)  # type: ignore[no-any-return]
+            return json.loads(plaintext)  # type: ignore[no-any-return] — json.loads is typed Any; WAL records are always JSON objects
         except Exception:
             return None

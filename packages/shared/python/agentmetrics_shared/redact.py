@@ -108,7 +108,7 @@ def scrub_event(payload: dict[str, Any], mode: RedactionMode) -> dict[str, Any]:
     if mode == RedactionMode.DEBUG:
         return payload
     result, _ = _scrub_dict_and_count(payload, mode)
-    return result  # type: ignore[return-value]
+    return result  # type: ignore[return-value] — _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
 def scrub_event_and_count(payload: dict[str, Any], mode: RedactionMode) -> tuple[dict[str, Any], int]:
@@ -119,7 +119,7 @@ def scrub_event_and_count(payload: dict[str, Any], mode: RedactionMode) -> tuple
     if mode == RedactionMode.DEBUG:
         return payload, 0
     result, total = _scrub_dict_and_count(payload, mode)
-    return result, total  # type: ignore[return-value]
+    return result, total  # type: ignore[return-value] — _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
 def _scrub_dict(obj: Any, mode: RedactionMode) -> Any:  # noqa: ANN401 — recursive Any is intentional
@@ -127,7 +127,7 @@ def _scrub_dict(obj: Any, mode: RedactionMode) -> Any:  # noqa: ANN401 — recur
     return result
 
 
-def _scrub_dict_and_count(obj: Any, mode: RedactionMode) -> tuple[Any, int]:  # noqa: ANN401
+def _scrub_dict_and_count(obj: Any, mode: RedactionMode) -> tuple[Any, int]:
     if isinstance(obj, str):
         return scrub_secrets_and_count(obj, mode)
     if isinstance(obj, dict):

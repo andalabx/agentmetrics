@@ -52,7 +52,7 @@ def test_compact_removes_acked(tmp_path: pytest.TempPathFactory) -> None:
 @pytest.mark.unit
 def test_encrypted_wal_roundtrip(tmp_path: pytest.TempPathFactory) -> None:
     try:
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: F401
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: F401 — imported only to probe whether cryptography is installed
     except ImportError:
         pytest.skip("cryptography package not installed")
 
