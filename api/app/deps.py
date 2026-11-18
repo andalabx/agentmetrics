@@ -1,8 +1,9 @@
 import hashlib
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core import auth_throttle
 from app.database import get_db
 from app.models.organization import Organization
 
@@ -21,13 +22,17 @@ def _extract_key(authorization: str | None, x_api_key: str | None) -> str | None
 
 
 def get_current_org_from_api_key(
+    request: Request,
     authorization: str | None = Header(None, alias="Authorization"),
     x_api_key: str | None = Header(None, alias="X-API-Key"),
     db: Session = Depends(get_db),
 ) -> Organization:
     """Validate the API key and return the owning org. Used by ingest + dashboard routes."""
+    addr = request.client.host if request.client else "unknown"
+    auth_throttle.check_not_blocked(addr)
     raw_key = _extract_key(authorization, x_api_key)
     if not raw_key:
+        auth_throttle.record_failure(addr)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="API key required — pass 'Authorization: Bearer <key>' or 'X-API-Key: <key>'",
@@ -36,11 +41,13 @@ def get_current_org_from_api_key(
     key_hash = _hash_key(raw_key)
     org = db.query(Organization).filter(Organization.sdk_key_hash == key_hash).first()
     if not org:
+        auth_throttle.record_failure(addr)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid API key",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    auth_throttle.clear(addr)
     return org
 
 

@@ -23,6 +23,7 @@ from app.routers import (
     agents,
     alerts,
     audit,
+    audit_log,
     auth,
     events,
     fleet,
@@ -347,6 +348,7 @@ app.include_router(fleet.router, prefix="/v1")
 app.include_router(runs.router, prefix="/v1")
 app.include_router(slo.router, prefix="/v1")
 app.include_router(audit.router, prefix="/v1")
+app.include_router(audit_log.router, prefix="/v1")
 app.include_router(infra.router, prefix="/v1")
 
 

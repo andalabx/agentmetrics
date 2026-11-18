@@ -66,6 +66,15 @@ def setup_db():
         conn.execute(text("TRUNCATE TABLE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE"))
 
 
+@pytest.fixture(autouse=True)
+def reset_auth_throttle():
+    from app.core import auth_throttle
+
+    auth_throttle.reset_all()
+    yield
+    auth_throttle.reset_all()
+
+
 @pytest.fixture
 def db():
     session = TestingSessionLocal()

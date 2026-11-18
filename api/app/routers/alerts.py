@@ -4,7 +4,7 @@ Alert evaluation runs in the background via the aggregation job.
 """
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from app.db_compat import id_param
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 from app.schemas.agent import AlertRule, AlertRuleCreate, AlertRulePatch
+from app.services import audit_log
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -41,6 +42,7 @@ def list_alert_rules(
 
 @router.post("", response_model=AlertRule, status_code=201)
 def create_alert_rule(
+    request: Request,
     body: AlertRuleCreate,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
@@ -75,6 +77,8 @@ def create_alert_rule(
             "enabled": True,
         },
     )
+    audit_log.record(db, org, "alert_rule.created", "alert_rule", rule_id,
+                     {"name": body.name, "metric": body.metric, "threshold": body.threshold}, request)
     db.commit()
 
     row = db.execute(
@@ -86,6 +90,7 @@ def create_alert_rule(
 
 @router.patch("/{rule_id}", response_model=AlertRule)
 def update_alert_rule(
+    request: Request,
     rule_id: str,
     body: AlertRulePatch,
     org: Organization = Depends(get_current_org_from_jwt),
@@ -111,6 +116,9 @@ def update_alert_rule(
         text(f"UPDATE alert_rules SET {set_clause} WHERE id = :rule_id AND org_id = :org_id"),
         params,
     )
+    if result.rowcount:
+        audit_log.record(db, org, "alert_rule.updated", "alert_rule", rule_id,
+                         {"fields": sorted(k for k in params if k not in ("rule_id", "org_id"))}, request)
     db.commit()
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Alert rule not found")
@@ -124,6 +132,7 @@ def update_alert_rule(
 
 @router.delete("/{rule_id}", status_code=204)
 def delete_alert_rule(
+    request: Request,
     rule_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
@@ -136,6 +145,8 @@ def delete_alert_rule(
         text("DELETE FROM alert_rules WHERE id = :id AND org_id = :org_id"),
         {"id": rule_id, "org_id": id_param(org.id)},
     )
+    if result.rowcount:
+        audit_log.record(db, org, "alert_rule.deleted", "alert_rule", rule_id, None, request)
     db.commit()
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Alert rule not found")

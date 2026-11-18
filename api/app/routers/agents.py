@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -9,6 +9,7 @@ from app.deps import get_current_org_from_jwt
 from app.models.event import Event
 from app.models.organization import Organization
 from app.schemas.agent import AgentDetail, AgentSummary
+from app.services import audit_log
 from app.services.agent_service import get_agent_detail, get_agents_summary
 
 router = APIRouter(prefix="/agents", tags=["agents"])
@@ -107,6 +108,7 @@ def get_agent(
 
 @router.put("/{agent_id}/name", response_model=dict[str, str])
 def rename_agent(
+    request: Request,
     agent_id: str,
     body: RenameAgentRequest,
     org: Organization = Depends(get_current_org_from_jwt),
@@ -125,11 +127,13 @@ def rename_agent(
     settings["agent_names"] = agent_names
     org.settings = settings
     db.add(org)
+    audit_log.record(db, org, "agent.renamed", "agent", agent_id, {"name": name}, request)
     db.commit()
     return agent_names
 
 @router.delete("/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_agent(
+    request: Request,
     agent_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
@@ -140,4 +144,5 @@ def delete_agent(
     ).delete(synchronize_session=False)
     if deleted == 0:
         raise HTTPException(status_code=404, detail=f"Agent '{agent_id}' not found")
+    audit_log.record(db, org, "agent.deleted", "agent", agent_id, {"events_deleted": deleted}, request)
     db.commit()

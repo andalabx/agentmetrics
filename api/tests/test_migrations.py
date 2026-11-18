@@ -31,7 +31,7 @@ def test_full_downgrade_and_upgrade_cycle(alembic_cfg):
     assert "events" not in inspect(engine).get_table_names()
     command.upgrade(alembic_cfg, "head")
     tables = set(inspect(engine).get_table_names())
-    assert {"events", "organizations", "alert_rules", "alert_events", "recommendations"} <= tables
+    assert {"events", "organizations", "alert_rules", "alert_events", "recommendations", "audit_log"} <= tables
 
 
 def test_017_adds_event_id_and_unique_indexes(alembic_cfg):
