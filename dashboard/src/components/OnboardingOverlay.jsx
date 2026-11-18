@@ -100,19 +100,27 @@ def query(input):
       ];
     case "openclaw":
       return [
-        { label: "1. Install plugin", code: "openclaw plugins install agentmetrics-openclaw" },
-        { label: "2. Set server URL", code: `# In your shell or OpenClaw config
-export AGENTMETRICS_BASE_URL=http://localhost:8099
+        { label: "1. Install plugin", code: "openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities" },
+        { label: "2. Enable and configure", code: `# ~/.openclaw/openclaw.json
+"plugins": { "entries": { "agentmetrics": {
+  "enabled": true,
+  "hooks": { "allowConversationAccess": true },
+  "config": { "endpoint": "http://localhost:8099", "apiKey": "am_your_key" }
+} } }
 
-# No other code changes. Every session is tracked automatically.` },
+# Then: openclaw gateway restart` },
       ];
     case "hermes":
       return [
-        { label: "1. Install plugin", code: "pip install agentmetrics-hermes" },
-        { label: "2. Set server URL", code: `# In your shell or Hermes config
-export AGENTMETRICS_BASE_URL=http://localhost:8099
+        { label: "1. Add plugin", code: "cp -r packages/integrations/hermes/agentmetrics_hermes ~/.hermes/plugins/agentmetrics" },
+        { label: "2. Enable and configure", code: `# ~/.hermes/config.yaml
+plugins:
+  enabled: [agentmetrics]
+  agentmetrics:
+    endpoint: http://localhost:8099
+    api_key: am_your_key
 
-# AgentMetrics auto-attaches to every Hermes run.` },
+# Then restart the gateway.` },
       ];
     default:
       return [{ label: "Install", code: "pip install agentmetrics" }];

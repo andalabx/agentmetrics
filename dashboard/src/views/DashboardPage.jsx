@@ -73,7 +73,7 @@ function EmptyState() {
     {
       id: "openclaw", label: "OpenClaw",
       icon: <img src="/logos/openclaw.svg" className="h-3.5 w-3.5 shrink-0" alt="" />,
-      snippet: `openclaw plugins install agentmetrics-openclaw\n\nexport AGENTMETRICS_BASE_URL=http://localhost:8099\n\n# Run your agent as normal — no code changes needed.`,
+      snippet: `openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities\n\n# ~/.openclaw/openclaw.json: plugins.entries.agentmetrics =\n#   { enabled: true, hooks: { allowConversationAccess: true },\n#     config: { endpoint: "http://localhost:8099", apiKey: "am_your_key" } }\n\nopenclaw gateway restart`,
     },
     {
       id: "langchain", label: "LangChain",

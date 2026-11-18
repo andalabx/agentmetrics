@@ -218,93 +218,44 @@ import agentmetrics, { type TrackOptions } from "agentmetrics";`;
 }
 
 function OpenClawContent() {
-  const install     = `openclaw plugins install agentmetrics-openclaw`;
-  const restart     = `openclaw gateway restart`;
-  const verify      = `openclaw plugins list\n# Look for: AgentMetrics | agentmetrics | loaded | 0.3.0`;
-  const envTemp     = `export AGENTMETRICS_BASE_URL=http://localhost:8099`;
-  const envPermanent = `echo 'export AGENTMETRICS_BASE_URL=http://localhost:8099' >> ~/.bashrc\nsource ~/.bashrc`;
-  const allowCli    = `openclaw config set plugins.allow '["agentmetrics"]'`;
-  const allowFallback = `# If the CLI command above is not supported, edit directly:\n# /home/<user>/.openclaw/openclaw.json\n{\n  "plugins": {\n    "allow": ["agentmetrics"]\n  }\n}`;
-  const agentConfig = `// In your agent's openclaw.json\n{\n  "name": "my-agent"\n}`;
-  const optionalConfig = `// In your agent's openclaw.json — all fields optional\n{\n  "name": "my-agent",\n  "agentmetrics": {\n    "redactionMode": "strict",\n    "toolNameExport": "blocklist",\n    "redactToolNames": [],\n    "flushIntervalSeconds": 10,\n    "retryMaxAttempts": 5\n  }\n}`;
-  const cliStatus   = `openclaw agentmetrics status\n# Shows: endpoint, sessions tracked, runs in flight\n\nopenclaw agentmetrics test\n# Sends a test event and confirms end-to-end delivery\n\nopenclaw agentmetrics tail\n# Streams the last N real-time activity events\n\nopenclaw agentmetrics flush\n# Force-flush the event queue immediately`;
+  const install = `# from a checkout of the AgentMetrics repo
+openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities`;
+  const config = `// ~/.openclaw/openclaw.json (merge into your existing "plugins" block)
+{
+  "plugins": {
+    "entries": {
+      "agentmetrics": {
+        "enabled": true,
+        "hooks": { "allowConversationAccess": true },
+        "config": {
+          "endpoint": "http://localhost:8099",
+          "apiKey": "am_your_key",
+          "agentId": "my-agent"
+        }
+      }
+    }
+  }
+}`;
+  const restart = `openclaw gateway restart
+openclaw plugins inspect agentmetrics`;
 
   return (
     <div className="space-y-0">
-      <StepProgress current={5} total={5} />
-
-      <p className="mb-5 text-[13px] text-t2">No code changes. The plugin hooks into every session automatically.</p>
-
-      <div className="mb-6 rounded-2xl border border-cost/25 bg-cost/[0.04] px-4 py-3">
-        <p className="text-xs font-semibold text-cost">Upgrading from 0.2.x?</p>
-        <p className="mt-1 text-xs text-t2">
-          v0.3.0 removes the legacy hook path. If you previously installed <code className="text-accent">agentmetrics-openclaw</code> as both a plugin <em>and</em> a hook, remove the hook installation to avoid duplicate telemetry. Re-install the plugin only — no hook needed.
-        </p>
-      </div>
-
+      <p className="mb-5 text-[13px] text-t2">Each agent run becomes one run with a step for every model call, tool call and subagent. No code changes.</p>
       <Step number={1} title="Install the plugin">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">Requires OpenClaw ≥ 2026.3.2 and Node.js ≥ 22. This installs v0.3.0+.</p>
+        <p className="text-xs text-t2">It is plain JavaScript with no build step and no dependencies. Requires OpenClaw ≥ 2026.3.2.</p>
       </Step>
-
-      <Step number={2} title="Restart the gateway">
+      <Step number={2} title="Enable it and point it at your server">
+        <CodeBlock code={config} />
+        <p className="text-xs text-t2">
+          <code className="text-accent">allowConversationAccess</code> is required: OpenClaw only delivers <code className="text-accent">agent_end</code> and the token usage to plugins that have it. <code className="text-accent">agentId</code> is optional; without it the OpenClaw agent's own id is used. <code className="text-accent">AGENTMETRICS_URL</code>, <code className="text-accent">AGENTMETRICS_API_KEY</code> and <code className="text-accent">AGENTMETRICS_AGENT_ID</code> override the file.
+        </p>
+      </Step>
+      <Step number={3} title="Restart the gateway and run your agent">
         <CodeBlock code={restart} />
-        <p className="text-xs text-t2">The plugin loads at gateway startup. A restart is required after install or update.</p>
+        <p className="text-xs text-t2">The run appears under Traces within a few seconds. Set <code className="text-accent">captureContent: true</code> in the plugin config to also send prompts, answers and tool arguments (secrets scrubbed).</p>
       </Step>
-
-      <Step number={3} title="Verify the plugin loaded">
-        <CodeBlock code={verify} />
-      </Step>
-
-      <Step number={4} title="Set the server URL (permanent)">
-        <CodeBlock code={envPermanent} />
-        <p className="text-xs text-t2">Replace <code className="text-accent">http://localhost:8099</code> with your AgentMetrics server URL if it's running elsewhere. For a single session only, use:</p>
-        <CodeBlock code={envTemp} />
-        <p className="text-xs text-t2">The gateway must be restarted after setting the variable for the first time.</p>
-      </Step>
-
-      <Step number={5} title="Trust the plugin (silences install warnings)">
-        <CodeBlock code={allowCli} />
-        <p className="text-xs text-t2">
-          Silences the <em>"plugins.allow is empty"</em> advisory and the <em>"dangerous code patterns"</em> scan. Run once; persists across updates.
-        </p>
-        <p className="text-xs text-t2 mt-2">If the CLI command isn't supported on your version, edit the file directly:</p>
-        <CodeBlock code={allowFallback} />
-      </Step>
-
-      <div className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Agent name (recommended)</p>
-        <p className="text-xs text-t2">The <code className="text-accent">name</code> field becomes the agent ID in your dashboard. Give each agent a distinct name if you run more than one.</p>
-        <CodeBlock code={agentConfig} />
-      </div>
-
-      <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Optional configuration</p>
-        <p className="text-xs text-t2">
-          All telemetry is <strong className="text-t1">redacted by default</strong> (strict mode). Tool names and error snippets are scrubbed before leaving your machine. To see full detail during development, set <code className="text-accent">redactionMode: "debug"</code> — it auto-expires after 1 hour.
-        </p>
-        <CodeBlock code={optionalConfig} />
-      </div>
-
-      <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Observability CLI</p>
-        <p className="text-xs text-t2">Use these commands to inspect the plugin's live state and verify delivery.</p>
-        <CodeBlock code={cliStatus} />
-      </div>
-
-      <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Expected install warnings</p>
-        <div className="space-y-2">
-          <div>
-            <p className="text-xs font-medium text-t1">"dangerous code patterns: Environment variable access combined with network send"</p>
-            <p className="text-xs text-t2 mt-0.5">Safe to ignore. OpenClaw flags any plugin that reads env vars and makes network calls. The plugin reads your server URL from <code className="text-accent">AGENTMETRICS_BASE_URL</code> and sends telemetry to it. This is expected behaviour.</p>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-t1">"Plugin manifest id 'agentmetrics' differs from npm package name 'agentmetrics-openclaw'"</p>
-            <p className="text-xs text-t2 mt-0.5">Not an error. Use <code className="text-accent">agentmetrics</code> (the manifest id, not the npm name) in <code className="text-accent">plugins.allow</code>.</p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
