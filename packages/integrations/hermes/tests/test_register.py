@@ -44,9 +44,11 @@ def test_register_uses_hooks_not_middleware(tmp_path: pytest.TempPathFactory) ->
     ctx = _make_ctx()
     cfg = _make_cfg()
 
-    with patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg), \
-         patch("agentmetrics_hermes.WriteAheadLog") as MockWAL, \
-         patch("agentmetrics_hermes.EventPipeline") as MockPipeline:
+    with (
+        patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg),
+        patch("agentmetrics_hermes.WriteAheadLog") as MockWAL,
+        patch("agentmetrics_hermes.EventPipeline") as MockPipeline,
+    ):
         MockWAL.from_api_key.return_value = MagicMock(recover=MagicMock(return_value=[]))
         mock_pipeline = MagicMock()
         mock_pipeline.start = MagicMock()
@@ -67,9 +69,11 @@ def test_post_api_request_hook_registered(tmp_path: pytest.TempPathFactory) -> N
     ctx = _make_ctx()
     cfg = _make_cfg()
 
-    with patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg), \
-         patch("agentmetrics_hermes.WriteAheadLog") as MockWAL, \
-         patch("agentmetrics_hermes.EventPipeline") as MockPipeline:
+    with (
+        patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg),
+        patch("agentmetrics_hermes.WriteAheadLog") as MockWAL,
+        patch("agentmetrics_hermes.EventPipeline") as MockPipeline,
+    ):
         MockWAL.from_api_key.return_value = MagicMock(recover=MagicMock(return_value=[]))
         mock_pipeline = MagicMock()
         mock_pipeline.start = MagicMock()
@@ -106,10 +110,12 @@ def test_only_hooks_the_host_defines_are_registered() -> None:
     cfg = _make_cfg()
     supported = {"pre_tool_call", "subagent_start", "agent_loop_stopped"}
 
-    with patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg), \
-         patch("agentmetrics_hermes._supported_hooks", return_value=supported), \
-         patch("agentmetrics_hermes.WriteAheadLog") as MockWAL, \
-         patch("agentmetrics_hermes.EventPipeline") as MockPipeline:
+    with (
+        patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg),
+        patch("agentmetrics_hermes._supported_hooks", return_value=supported),
+        patch("agentmetrics_hermes.WriteAheadLog") as MockWAL,
+        patch("agentmetrics_hermes.EventPipeline") as MockPipeline,
+    ):
         MockWAL.from_api_key.return_value = MagicMock(recover=MagicMock(return_value=[]))
         MockPipeline.return_value = MagicMock()
 
@@ -124,10 +130,12 @@ def test_all_hooks_are_tried_when_host_list_is_unavailable() -> None:
     ctx = _make_ctx()
     cfg = _make_cfg()
 
-    with patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg), \
-         patch("agentmetrics_hermes._supported_hooks", return_value=None), \
-         patch("agentmetrics_hermes.WriteAheadLog") as MockWAL, \
-         patch("agentmetrics_hermes.EventPipeline") as MockPipeline:
+    with (
+        patch("agentmetrics_hermes.AgentMetricsConfig.load", return_value=cfg),
+        patch("agentmetrics_hermes._supported_hooks", return_value=None),
+        patch("agentmetrics_hermes.WriteAheadLog") as MockWAL,
+        patch("agentmetrics_hermes.EventPipeline") as MockPipeline,
+    ):
         MockWAL.from_api_key.return_value = MagicMock(recover=MagicMock(return_value=[]))
         MockPipeline.return_value = MagicMock()
 

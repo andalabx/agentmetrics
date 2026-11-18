@@ -2,6 +2,7 @@
 Cross-dialect SQL helpers. Use these instead of PostgreSQL-specific functions
 so the codebase works on both PostgreSQL (production) and SQLite (local/dev).
 """
+
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -17,7 +18,9 @@ def json_extract_text(col, key: str):
     return cast(col[key], String)
 
 
-def json_sql_not_eq(column_name: str, key: str, value: str, *, is_sqlite: bool | None = None) -> str:
+def json_sql_not_eq(
+    column_name: str, key: str, value: str, *, is_sqlite: bool | None = None
+) -> str:
     """Raw SQL fragment: column JSON key != value (returns NULL-safe expression)."""
     use_sqlite = IS_SQLITE if is_sqlite is None else is_sqlite
     if use_sqlite:
@@ -100,4 +103,3 @@ def hour_cutoff(hours: float):
     """Same as timestamp_cutoff but for metrics_hourly.hour, which SQLite stores as ISO text."""
     cutoff = (datetime.now(UTC) - timedelta(hours=hours)).replace(minute=0, second=0, microsecond=0)
     return cutoff.isoformat() if IS_SQLITE else cutoff
-

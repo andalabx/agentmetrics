@@ -12,6 +12,7 @@ Usage:
   agentmetrics restart               Restart the installed service
   agentmetrics status                Show service state and HTTP health check
 """
+
 import shutil
 import subprocess
 import sys
@@ -28,20 +29,23 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     sub.add_parser("dashboard", help="Start the server and open the dashboard")
-    sub.add_parser("start",     help="Alias for dashboard")
+    sub.add_parser("start", help="Alias for dashboard")
 
     p_install = sub.add_parser(
         "install",
         help="Install as OS service — auto-starts on boot, restarts on crash",
     )
-    p_install.add_argument("--port", default=8099, type=int,
-                           help="Port to bind (default: 8099)")
-    p_install.add_argument("--db", default=None, metavar="URL",
-                           help="Database URL (default: SQLite in user data directory)")
+    p_install.add_argument("--port", default=8099, type=int, help="Port to bind (default: 8099)")
+    p_install.add_argument(
+        "--db",
+        default=None,
+        metavar="URL",
+        help="Database URL (default: SQLite in user data directory)",
+    )
 
     sub.add_parser("uninstall", help="Remove the installed OS service")
-    sub.add_parser("stop",      help="Stop the installed service")
-    sub.add_parser("restart",   help="Restart the installed service")
+    sub.add_parser("stop", help="Stop the installed service")
+    sub.add_parser("restart", help="Restart the installed service")
 
     p_status = sub.add_parser("status", help="Show service state and HTTP health check")
     p_status.add_argument("--port", default=8099, type=int)
@@ -74,6 +78,7 @@ def main() -> None:
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _has_server() -> bool:
     """Return True if agentmetrics-server is available on PATH."""
@@ -127,7 +132,8 @@ def _has_docker_compose() -> bool:
     try:
         subprocess.run(
             ["docker", "compose", "version"],
-            capture_output=True, check=True,
+            capture_output=True,
+            check=True,
         )
         return True
     except (FileNotFoundError, subprocess.CalledProcessError):
@@ -137,6 +143,7 @@ def _has_docker_compose() -> bool:
 def _repo_root() -> str | None:
     """Walk up from this file looking for docker-compose.yml."""
     import os
+
     current = os.path.dirname(os.path.abspath(__file__))
     for _ in range(10):
         if os.path.exists(os.path.join(current, "docker-compose.yml")):

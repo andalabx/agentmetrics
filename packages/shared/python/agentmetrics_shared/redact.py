@@ -35,7 +35,7 @@ _FNV_OFFSET = 2166136261
 _FNV_PRIME = 16777619
 
 
-class RedactionMode(str, Enum):
+class RedactionMode(str, Enum):  # noqa: UP042 — StrEnum would change str() of members, so it is not swapped in blindly
     STRICT = "strict"
     MODERATE = "moderate"
     DEBUG = "debug"
@@ -111,7 +111,9 @@ def scrub_event(payload: dict[str, Any], mode: RedactionMode) -> dict[str, Any]:
     return result  # type: ignore[return-value] — _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
-def scrub_event_and_count(payload: dict[str, Any], mode: RedactionMode) -> tuple[dict[str, Any], int]:
+def scrub_event_and_count(
+    payload: dict[str, Any], mode: RedactionMode
+) -> tuple[dict[str, Any], int]:
     """Scrub secrets from all string fields, returning (scrubbed_payload, total_blocked).
 
     Used by _enqueue() to populate secrets_blocked_count on agent_end events.
@@ -122,7 +124,7 @@ def scrub_event_and_count(payload: dict[str, Any], mode: RedactionMode) -> tuple
     return result, total  # type: ignore[return-value] — _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
-def _scrub_dict(obj: Any, mode: RedactionMode) -> Any:  # noqa: ANN401 — recursive Any is intentional
+def _scrub_dict(obj: Any, mode: RedactionMode) -> Any:
     result, _ = _scrub_dict_and_count(obj, mode)
     return result
 

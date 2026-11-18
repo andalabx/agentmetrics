@@ -38,19 +38,19 @@ class _RunState:
     )
 
     def __init__(self, agent_id: str) -> None:
-        self.agent_id         = agent_id
-        self.start_ms         = time.monotonic()
-        self.input_tokens     = 0
-        self.output_tokens    = 0
-        self.cache_read_tokens  = 0
+        self.agent_id = agent_id
+        self.start_ms = time.monotonic()
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cache_read_tokens = 0
         self.cache_write_tokens = 0
-        self.llm_calls        = 0
-        self.tool_calls       = 0
-        self.tool_errors      = 0
+        self.llm_calls = 0
+        self.tool_calls = 0
+        self.tool_errors = 0
         self.tool_names: set[str] = set()
         self._counted_errors: set[str] = set()  # INT-19: dedup error IDs
         self.model: str | None = None
-        self.status           = "success"
+        self.status = "success"
         self.error: str | None = None
 
 
@@ -74,7 +74,7 @@ class AgentMetricsCallback(BaseCallbackHandler):
         base_url: str = "http://localhost:8099",
     ) -> None:
         super().__init__()
-        self._client   = HttpClient(api_key=api_key, base_url=base_url)
+        self._client = HttpClient(api_key=api_key, base_url=base_url)
         self._agent_id = agent_id
         # run_id (str) → RunState for top-level chains
         self._runs: dict[str, _RunState] = {}
@@ -82,7 +82,6 @@ class AgentMetricsCallback(BaseCallbackHandler):
         self._parent_map: dict[str, str] = {}
         # tool run_id → tool name (resolved in on_tool_end)
         self._tool_names_pending: dict[str, str] = {}
-
 
     def _track_run(self, run_id: str, data: _RunState) -> None:
         """INT-17: Store a run state with a safety cap to prevent unbounded memory growth."""
@@ -133,9 +132,8 @@ class AgentMetricsCallback(BaseCallbackHandler):
             run = self._runs.get(str(run_id))
             if run:
                 run.status = "failed"
-                run.error  = str(error)[:500]
+                run.error = str(error)[:500]
             self._emit(str(run_id))  # _emit already pops from _runs (INT-17)
-
 
     def on_llm_start(
         self,
@@ -178,13 +176,13 @@ class AgentMetricsCallback(BaseCallbackHandler):
         for gen_list in response.generations:
             for gen in gen_list:
                 # Path 1: ChatGeneration → message.usage_metadata (Anthropic / OpenAI)
-                msg  = getattr(gen, "message", None)
+                msg = getattr(gen, "message", None)
                 umeta = getattr(msg, "usage_metadata", None) if msg else None
                 if umeta:
-                    run.input_tokens       += umeta.get("input_tokens", 0) or 0
-                    run.output_tokens      += umeta.get("output_tokens", 0) or 0
+                    run.input_tokens += umeta.get("input_tokens", 0) or 0
+                    run.output_tokens += umeta.get("output_tokens", 0) or 0
                     details = umeta.get("input_token_details") or {}
-                    run.cache_read_tokens  += details.get("cache_read", 0) or 0
+                    run.cache_read_tokens += details.get("cache_read", 0) or 0
                     run.cache_write_tokens += details.get("cache_creation", 0) or 0
                     if not run.model:
                         rmeta = getattr(msg, "response_metadata", {}) or {}
@@ -194,23 +192,21 @@ class AgentMetricsCallback(BaseCallbackHandler):
             return
 
         # Path 2: llm_output dict (older models / non-chat)
-        lo    = response.llm_output or {}
+        lo = response.llm_output or {}
         usage = lo.get("token_usage") or lo.get("usage") or {}
-        run.input_tokens  += usage.get("prompt_tokens", 0) or 0
+        run.input_tokens += usage.get("prompt_tokens", 0) or 0
         run.output_tokens += usage.get("completion_tokens", 0) or 0
         # INT-16: also extract cache tokens from the llm_output token_usage path
         token_usage = lo.get("token_usage") or {}
         cache_read = (
-            token_usage.get("cache_read_input_tokens")
-            or token_usage.get("cache_read_tokens")
-            or 0
+            token_usage.get("cache_read_input_tokens") or token_usage.get("cache_read_tokens") or 0
         )
         cache_write = (
             token_usage.get("cache_creation_input_tokens")
             or token_usage.get("cache_write_tokens")
             or 0
         )
-        run.cache_read_tokens  += cache_read
+        run.cache_read_tokens += cache_read
         run.cache_write_tokens += cache_write
         if not run.model:
             run.model = lo.get("model_name") or lo.get("model")
@@ -225,7 +221,6 @@ class AgentMetricsCallback(BaseCallbackHandler):
     ) -> None:
         pass
 
-
     def on_tool_start(
         self,
         serialized: dict[str, Any],
@@ -235,7 +230,7 @@ class AgentMetricsCallback(BaseCallbackHandler):
         parent_run_id: UUID | None = None,
         **kwargs: Any,
     ) -> None:
-        rid  = str(run_id)
+        rid = str(run_id)
         name = serialized.get("name") or (serialized.get("id") or ["unknown"])[-1]
         self._tool_names_pending[rid] = str(name)
         if parent_run_id is not None:
@@ -280,7 +275,6 @@ class AgentMetricsCallback(BaseCallbackHandler):
         self._parent_map.pop(rid, None)
         self._tool_names_pending.pop(rid, None)
 
-
     def _find_top_run(self, run_id: str, depth: int = 0) -> _RunState | None:
         """Walk the parent chain from run_id upward to find a top-level RunState.
 
@@ -293,7 +287,8 @@ class AgentMetricsCallback(BaseCallbackHandler):
             if current_depth > _MAX_CHAIN_DEPTH:
                 logger.warning(
                     "agentmetrics: parent chain depth exceeded %d at run %s, stopping walk",
-                    _MAX_CHAIN_DEPTH, rid,
+                    _MAX_CHAIN_DEPTH,
+                    rid,
                 )
                 return None
             seen.add(rid)
@@ -314,23 +309,29 @@ class AgentMetricsCallback(BaseCallbackHandler):
 
         duration_ms = (time.monotonic() - run.start_ms) * 1000
         ev = AgentEndEvent(agent_id=run.agent_id, platform="langchain")
-        ev.trace_id            = run_id
-        ev.input_tokens        = run.input_tokens
-        ev.output_tokens       = run.output_tokens
-        ev.cache_read_tokens   = run.cache_read_tokens
-        ev.cache_write_tokens  = run.cache_write_tokens
-        ev.llm_calls           = run.llm_calls
-        ev.tool_calls          = run.tool_calls
-        ev.tool_errors         = run.tool_errors
-        ev.tool_names          = list(run.tool_names)
-        ev.status              = run.status
-        ev.duration_ms         = round(duration_ms, 2)
-        ev.error               = run.error
-        ev.model               = run.model
-        ev.estimated_cost_usd  = estimate_cost(
-            run.model or "", run.input_tokens, run.output_tokens,
-            run.cache_read_tokens, run.cache_write_tokens,
-        ) or None
+        ev.trace_id = run_id
+        ev.input_tokens = run.input_tokens
+        ev.output_tokens = run.output_tokens
+        ev.cache_read_tokens = run.cache_read_tokens
+        ev.cache_write_tokens = run.cache_write_tokens
+        ev.llm_calls = run.llm_calls
+        ev.tool_calls = run.tool_calls
+        ev.tool_errors = run.tool_errors
+        ev.tool_names = list(run.tool_names)
+        ev.status = run.status
+        ev.duration_ms = round(duration_ms, 2)
+        ev.error = run.error
+        ev.model = run.model
+        ev.estimated_cost_usd = (
+            estimate_cost(
+                run.model or "",
+                run.input_tokens,
+                run.output_tokens,
+                run.cache_read_tokens,
+                run.cache_write_tokens,
+            )
+            or None
+        )
         self._client.fire_and_forget(ev.to_payload())
 
     def flush(self, timeout: float = 10.0) -> None:

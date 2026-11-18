@@ -1,12 +1,19 @@
 """Alerts, recommendations and the briefing must work on the default SQLite install."""
+
 import uuid
 
 
 def _post_events(client, n=3, status="failed"):
     for i in range(n):
-        r = client.post("/v1/events", json={
-            "trace_id": f"al-{status}-{i}", "agent_id": "agent-a", "status": status, "cost_usd": 0.1,
-        })
+        r = client.post(
+            "/v1/events",
+            json={
+                "trace_id": f"al-{status}-{i}",
+                "agent_id": "agent-a",
+                "status": status,
+                "cost_usd": 0.1,
+            },
+        )
         assert r.status_code == 201
 
 
@@ -19,9 +26,16 @@ def test_default_rules_are_provisioned_and_listed(client):
 
 
 def test_alert_rule_crud_roundtrip(client):
-    created = client.post("/v1/alerts", json={
-        "name": "My rule", "metric": "run_count", "operator": "gt", "threshold": 1, "window_minutes": 60,
-    })
+    created = client.post(
+        "/v1/alerts",
+        json={
+            "name": "My rule",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 1,
+            "window_minutes": 60,
+        },
+    )
     assert created.status_code == 201
     rule_id = created.json()["id"]
 
@@ -41,9 +55,16 @@ def test_alert_rule_crud_roundtrip(client):
 def test_alert_fires_and_shows_in_history_and_briefing(client, db, org):
     from app.services import alert_service
 
-    client.post("/v1/alerts", json={
-        "name": "Any runs", "metric": "run_count", "operator": "gt", "threshold": 1, "window_minutes": 60,
-    })
+    client.post(
+        "/v1/alerts",
+        json={
+            "name": "Any runs",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 1,
+            "window_minutes": 60,
+        },
+    )
     _post_events(client, n=3)
 
     alert_service._last_realtime_eval.clear()
@@ -60,9 +81,16 @@ def test_alert_fires_and_shows_in_history_and_briefing(client, db, org):
 def test_alert_does_not_refire_inside_its_window(client, db, org):
     from app.services import alert_service
 
-    client.post("/v1/alerts", json={
-        "name": "Once", "metric": "run_count", "operator": "gt", "threshold": 1, "window_minutes": 60,
-    })
+    client.post(
+        "/v1/alerts",
+        json={
+            "name": "Once",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 1,
+            "window_minutes": 60,
+        },
+    )
     _post_events(client, n=3)
     for _ in range(2):
         alert_service._last_realtime_eval.clear()
@@ -75,9 +103,16 @@ def test_alert_does_not_refire_inside_its_window(client, db, org):
 def test_alert_not_fired_below_threshold(client, db, org):
     from app.services import alert_service
 
-    client.post("/v1/alerts", json={
-        "name": "Quiet", "metric": "run_count", "operator": "gt", "threshold": 1000, "window_minutes": 60,
-    })
+    client.post(
+        "/v1/alerts",
+        json={
+            "name": "Quiet",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 1000,
+            "window_minutes": 60,
+        },
+    )
     _post_events(client, n=2, status="success")
     alert_service._last_realtime_eval.clear()
     alert_service.evaluate_alerts_for_org(str(org.id), db)
@@ -86,9 +121,18 @@ def test_alert_not_fired_below_threshold(client, db, org):
 
 
 def test_recommendation_status_update_validates_and_404s(client):
-    assert client.patch("/v1/recommendations/not-a-uuid", json={"status": "resolved"}).status_code == 422
-    assert client.patch(f"/v1/recommendations/{uuid.uuid4()}", json={"status": "bogus"}).status_code == 422
-    assert client.patch(f"/v1/recommendations/{uuid.uuid4()}", json={"status": "resolved"}).status_code == 404
+    assert (
+        client.patch("/v1/recommendations/not-a-uuid", json={"status": "resolved"}).status_code
+        == 422
+    )
+    assert (
+        client.patch(f"/v1/recommendations/{uuid.uuid4()}", json={"status": "bogus"}).status_code
+        == 422
+    )
+    assert (
+        client.patch(f"/v1/recommendations/{uuid.uuid4()}", json={"status": "resolved"}).status_code
+        == 404
+    )
 
 
 def test_recommendations_get_real_ids_and_dismissal_sticks(client):
@@ -100,25 +144,37 @@ def test_recommendations_get_real_ids_and_dismissal_sticks(client):
     assert rec["id"] and rec["status"] == "open"
 
     # same ids on a refresh: the row is reused, not duplicated
-    assert [r["id"] for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"] == [rec["id"]]
+    assert [
+        r["id"] for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"
+    ] == [rec["id"]]
     assert client.get("/v1/fleet/briefing").json()["stats"]["rec_count"] >= 1
 
     # dismissal sticks, and the item is still returned (with its status) so the Insights
     # "Dismissed" tab and "Reopen" button have something to show
     dashed = str(uuid.UUID(rec["id"]))
-    assert client.patch(f"/v1/recommendations/{dashed}", json={"status": "dismissed"}).status_code == 200
+    assert (
+        client.patch(f"/v1/recommendations/{dashed}", json={"status": "dismissed"}).status_code
+        == 200
+    )
     after = [r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"]
     assert [(r["id"], r["status"]) for r in after] == [(rec["id"], "dismissed")]
     assert client.get("/v1/fleet/briefing").json()["stats"]["rec_count"] == 0
 
-    assert client.patch(f"/v1/recommendations/{rec['id']}", json={"status": "open"}).status_code == 200
-    assert [r["status"] for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"] == ["open"]
+    assert (
+        client.patch(f"/v1/recommendations/{rec['id']}", json={"status": "open"}).status_code == 200
+    )
+    assert [
+        r["status"] for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix"
+    ] == ["open"]
 
 
 def test_in_progress_stays_visible_and_keeps_its_status(client):
     _post_events(client, n=3, status="failed")
     rec = next(r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix")
-    assert client.patch(f"/v1/recommendations/{rec['id']}", json={"status": "in_progress"}).status_code == 200
+    assert (
+        client.patch(f"/v1/recommendations/{rec['id']}", json={"status": "in_progress"}).status_code
+        == 200
+    )
     again = next(r for r in client.get("/v1/recommendations").json() if r["type"] == "error_fix")
     assert again["status"] == "in_progress" and again["id"] == rec["id"]
 
@@ -130,7 +186,11 @@ def test_recommendation_clears_when_condition_goes_away_and_reopens(db, org):
 
     def rec():
         return Recommendation(
-            type="error_fix", title="t", description="d", estimated_savings_usd=1.0, agent_id="a",
+            type="error_fix",
+            title="t",
+            description="d",
+            estimated_savings_usd=1.0,
+            agent_id="a",
         )
 
     assert [r.status for r in sync_recommendations(org.id, [rec()], db)] == ["open"]

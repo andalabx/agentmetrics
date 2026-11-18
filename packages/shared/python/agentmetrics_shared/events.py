@@ -98,20 +98,20 @@ class AgentEndEvent:
         total_tokens is computed when any token count > 0.
         """
         payload: dict[str, Any] = {
-            "event_id":                 self.event_id,
-            "trace_id":                 self.trace_id,
-            "ts":                       self.ts,
-            "event_name":               self.event_name,
-            "agent_id":                 self.agent_id,
-            "platform":                 self.platform,
-            "status":                   self.status,
+            "event_id": self.event_id,
+            "trace_id": self.trace_id,
+            "ts": self.ts,
+            "event_name": self.event_name,
+            "agent_id": self.agent_id,
+            "platform": self.platform,
+            "status": self.status,
             "redaction_policy_version": self.redaction_policy_version,
-            "tool_calls":               self.tool_calls,
-            "tool_errors":              self.tool_errors,
-            "tool_names":               list(self.tool_names),
-            "input_tokens":             self.input_tokens,
-            "output_tokens":            self.output_tokens,
-            "duration_ms":              self.duration_ms,
+            "tool_calls": self.tool_calls,
+            "tool_errors": self.tool_errors,
+            "tool_names": list(self.tool_names),
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "duration_ms": self.duration_ms,
         }
 
         # Compute total_tokens when any token count is positive

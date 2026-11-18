@@ -157,7 +157,9 @@ def register(ctx: Any) -> None:
     _cfg = cfg
 
     if skipped:
-        logger.debug("agentmetrics: hooks not supported by this Hermes, skipped: %s", ", ".join(skipped))
+        logger.debug(
+            "agentmetrics: hooks not supported by this Hermes, skipped: %s", ", ".join(skipped)
+        )
     logger.info(
         "agentmetrics: plugin registered — %d hooks active, %d WAL event(s) recovered",
         registered,
@@ -165,7 +167,9 @@ def register(ctx: Any) -> None:
     )
 
 
-def _register_cli(ctx: Any, cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore) -> None:
+def _register_cli(
+    ctx: Any, cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore
+) -> None:
     """Register `agentmetrics <command>` in Hermes CLI when the API supports it."""
     from . import cli
 

@@ -4,6 +4,7 @@ Revision ID: 008
 Revises: 007
 Create Date: 2026-03-31
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -20,6 +21,7 @@ depends_on: str | Sequence[str] | None = None
 def _tables():
     return inspect(op.get_bind()).get_table_names()
 
+
 def _indexes(table):
     try:
         return [i["name"] for i in inspect(op.get_bind()).get_indexes(table)]
@@ -33,8 +35,18 @@ def upgrade() -> None:
     if "recommendations" not in tables:
         op.create_table(
             "recommendations",
-            sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
-            sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
+            sa.Column(
+                "id",
+                UUID(as_uuid=True),
+                primary_key=True,
+                server_default=sa.text("gen_random_uuid()"),
+            ),
+            sa.Column(
+                "org_id",
+                UUID(as_uuid=True),
+                sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+                nullable=False,
+            ),
             sa.Column("agent_id", sa.String(255), nullable=True),
             sa.Column("type", sa.String(50), nullable=False),
             sa.Column("priority", sa.String(20), default="medium"),
@@ -48,15 +60,29 @@ def upgrade() -> None:
         )
         indexes = _indexes("recommendations")
         if "ix_recommendations_org_status" not in indexes:
-            op.create_index("ix_recommendations_org_status", "recommendations", ["org_id", "status"])
+            op.create_index(
+                "ix_recommendations_org_status", "recommendations", ["org_id", "status"]
+            )
         if "ix_recommendations_org_agent" not in indexes:
-            op.create_index("ix_recommendations_org_agent", "recommendations", ["org_id", "agent_id"])
+            op.create_index(
+                "ix_recommendations_org_agent", "recommendations", ["org_id", "agent_id"]
+            )
 
     if "alert_rules" not in tables:
         op.create_table(
             "alert_rules",
-            sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
-            sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
+            sa.Column(
+                "id",
+                UUID(as_uuid=True),
+                primary_key=True,
+                server_default=sa.text("gen_random_uuid()"),
+            ),
+            sa.Column(
+                "org_id",
+                UUID(as_uuid=True),
+                sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+                nullable=False,
+            ),
             sa.Column("agent_id", sa.String(255), nullable=True),
             sa.Column("name", sa.String(255), nullable=False),
             sa.Column("metric", sa.String(100), nullable=False),
@@ -74,9 +100,24 @@ def upgrade() -> None:
     if "alert_events" not in tables:
         op.create_table(
             "alert_events",
-            sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
-            sa.Column("rule_id", UUID(as_uuid=True), sa.ForeignKey("alert_rules.id", ondelete="CASCADE"), nullable=False),
-            sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
+            sa.Column(
+                "id",
+                UUID(as_uuid=True),
+                primary_key=True,
+                server_default=sa.text("gen_random_uuid()"),
+            ),
+            sa.Column(
+                "rule_id",
+                UUID(as_uuid=True),
+                sa.ForeignKey("alert_rules.id", ondelete="CASCADE"),
+                nullable=False,
+            ),
+            sa.Column(
+                "org_id",
+                UUID(as_uuid=True),
+                sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+                nullable=False,
+            ),
             sa.Column("value", sa.Float, nullable=True),
             sa.Column("message", sa.Text, nullable=True),
             sa.Column("notified", sa.Boolean, default=False),

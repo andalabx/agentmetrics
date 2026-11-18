@@ -27,15 +27,15 @@ class _SessionState:
     )
 
     def __init__(self, agent_id: str, session_id: str) -> None:
-        self.agent_id   = agent_id
+        self.agent_id = agent_id
         self.session_id = session_id
-        self.start_ms   = time.monotonic()
-        self.input_tokens     = 0
-        self.output_tokens    = 0
-        self.cache_read_tokens  = 0
+        self.start_ms = time.monotonic()
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cache_read_tokens = 0
         self.cache_write_tokens = 0
-        self.llm_calls   = 0
-        self.tool_calls  = 0
+        self.llm_calls = 0
+        self.tool_calls = 0
         self.tool_errors = 0
         self.tool_names: set[str] = set()
         self.model: str | None = None
@@ -47,14 +47,14 @@ class _SessionState:
         """Extract token counts from span.model_request_end event."""
         usage = getattr(event, "usage", None) or {}
         if isinstance(usage, dict):
-            self.input_tokens       += usage.get("input_tokens", 0) or 0
-            self.output_tokens      += usage.get("output_tokens", 0) or 0
-            self.cache_read_tokens  += usage.get("cache_read_input_tokens", 0) or 0
+            self.input_tokens += usage.get("input_tokens", 0) or 0
+            self.output_tokens += usage.get("output_tokens", 0) or 0
+            self.cache_read_tokens += usage.get("cache_read_input_tokens", 0) or 0
             self.cache_write_tokens += usage.get("cache_creation_input_tokens", 0) or 0
         else:
-            self.input_tokens       += getattr(usage, "input_tokens", 0) or 0
-            self.output_tokens      += getattr(usage, "output_tokens", 0) or 0
-            self.cache_read_tokens  += getattr(usage, "cache_read_input_tokens", 0) or 0
+            self.input_tokens += getattr(usage, "input_tokens", 0) or 0
+            self.output_tokens += getattr(usage, "output_tokens", 0) or 0
+            self.cache_read_tokens += getattr(usage, "cache_read_input_tokens", 0) or 0
             self.cache_write_tokens += getattr(usage, "cache_creation_input_tokens", 0) or 0
         if not self.model:
             self.model = getattr(event, "model", None)
@@ -94,7 +94,7 @@ def _process_event(state: _SessionState, event: Any) -> bool:
     # Session error
     elif etype == "session.error":
         state.status = "failed"
-        state.error  = str(getattr(event, "error", ""))[:500] or None
+        state.error = str(getattr(event, "error", ""))[:500] or None
 
     # Session terminated → run complete
     elif etype == "session.status_terminated":
@@ -134,7 +134,7 @@ class AgentMetricsSessionTracker:
         agent_id: str = "anthropic-agent",
         base_url: str = "http://localhost:8099",
     ) -> None:
-        self._client   = HttpClient(api_key=api_key, base_url=base_url)
+        self._client = HttpClient(api_key=api_key, base_url=base_url)
         self._agent_id = agent_id
 
     def _fresh_state(self, session_id: str) -> _SessionState:
@@ -142,10 +142,14 @@ class AgentMetricsSessionTracker:
         return _SessionState(self._agent_id, session_id)
 
     def stream(self, client: Any, session_id: str, **kwargs: Any) -> _SyncStreamContext:
-        return _SyncStreamContext(self._client, self._agent_id, client, session_id, kwargs, self._fresh_state)
+        return _SyncStreamContext(
+            self._client, self._agent_id, client, session_id, kwargs, self._fresh_state
+        )
 
     def astream(self, client: Any, session_id: str, **kwargs: Any) -> _AsyncStreamContext:
-        return _AsyncStreamContext(self._client, self._agent_id, client, session_id, kwargs, self._fresh_state)
+        return _AsyncStreamContext(
+            self._client, self._agent_id, client, session_id, kwargs, self._fresh_state
+        )
 
     def flush(self, timeout: float = 10.0) -> None:
         self._client.flush(timeout=timeout)
@@ -161,11 +165,11 @@ class _SyncStreamContext:
         kwargs: dict,
         fresh_state: Any = None,
     ) -> None:
-        self._http        = http
-        self._agent_id    = agent_id
-        self._client      = client
-        self._session_id  = session_id
-        self._kwargs      = kwargs
+        self._http = http
+        self._agent_id = agent_id
+        self._client = client
+        self._session_id = session_id
+        self._kwargs = kwargs
         self._fresh_state = fresh_state
         self._state: _SessionState | None = None
 
@@ -175,16 +179,14 @@ class _SyncStreamContext:
             self._state = self._fresh_state(self._session_id)
         else:
             self._state = _SessionState(self._agent_id, self._session_id)
-        raw = self._client.beta.sessions.events.stream(
-            self._session_id, **self._kwargs
-        )
+        raw = self._client.beta.sessions.events.stream(self._session_id, **self._kwargs)
         return _SyncTrackingIter(raw, self._state, self._http)
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         if self._state:
             if exc_type is not None:
                 self._state.status = "failed"
-                self._state.error  = str(exc_val)[:500]
+                self._state.error = str(exc_val)[:500]
             if not self._state._emitted:
                 self._state._emitted = True
                 _emit(self._http, self._state)
@@ -192,10 +194,10 @@ class _SyncStreamContext:
 
 class _SyncTrackingIter:
     def __init__(self, raw: Any, state: _SessionState, http: HttpClient) -> None:
-        self._raw   = raw
+        self._raw = raw
         self._state = state
-        self._http  = http
-        self._done  = False
+        self._http = http
+        self._done = False
 
     def __iter__(self) -> _SyncTrackingIter:
         return self
@@ -204,7 +206,7 @@ class _SyncTrackingIter:
         if self._done:
             raise StopIteration
         event = next(self._raw)
-        done  = _process_event(self._state, event)
+        done = _process_event(self._state, event)
         if done:
             self._done = True
             if not self._state._emitted:
@@ -223,11 +225,11 @@ class _AsyncStreamContext:
         kwargs: dict,
         fresh_state: Any = None,
     ) -> None:
-        self._http        = http
-        self._agent_id    = agent_id
-        self._client      = client
-        self._session_id  = session_id
-        self._kwargs      = kwargs
+        self._http = http
+        self._agent_id = agent_id
+        self._client = client
+        self._session_id = session_id
+        self._kwargs = kwargs
         self._fresh_state = fresh_state
         self._state: _SessionState | None = None
 
@@ -237,16 +239,14 @@ class _AsyncStreamContext:
             self._state = self._fresh_state(self._session_id)
         else:
             self._state = _SessionState(self._agent_id, self._session_id)
-        raw = self._client.beta.sessions.events.stream(
-            self._session_id, **self._kwargs
-        )
+        raw = self._client.beta.sessions.events.stream(self._session_id, **self._kwargs)
         return _AsyncTrackingIter(raw, self._state, self._http)
 
     async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         if self._state:
             if exc_type is not None:
                 self._state.status = "failed"
-                self._state.error  = str(exc_val)[:500]
+                self._state.error = str(exc_val)[:500]
             if not self._state._emitted:
                 self._state._emitted = True
                 _emit(self._http, self._state)
@@ -254,10 +254,10 @@ class _AsyncStreamContext:
 
 class _AsyncTrackingIter:
     def __init__(self, raw: Any, state: _SessionState, http: HttpClient) -> None:
-        self._raw   = raw
+        self._raw = raw
         self._state = state
-        self._http  = http
-        self._done  = False
+        self._http = http
+        self._done = False
 
     def __aiter__(self) -> _AsyncTrackingIter:
         return self
@@ -266,7 +266,7 @@ class _AsyncTrackingIter:
         if self._done:
             raise StopAsyncIteration
         event = await self._raw.__anext__()
-        done  = _process_event(self._state, event)
+        done = _process_event(self._state, event)
         if done:
             self._done = True
             if not self._state._emitted:
@@ -278,22 +278,28 @@ class _AsyncTrackingIter:
 def _emit(http: HttpClient, state: _SessionState) -> None:
     duration_ms = (time.monotonic() - state.start_ms) * 1000
     ev = AgentEndEvent(agent_id=state.agent_id, platform="anthropic")
-    ev.session_id         = state.session_id
-    ev.trace_id           = state.session_id
-    ev.input_tokens       = state.input_tokens
-    ev.output_tokens      = state.output_tokens
-    ev.cache_read_tokens  = state.cache_read_tokens
+    ev.session_id = state.session_id
+    ev.trace_id = state.session_id
+    ev.input_tokens = state.input_tokens
+    ev.output_tokens = state.output_tokens
+    ev.cache_read_tokens = state.cache_read_tokens
     ev.cache_write_tokens = state.cache_write_tokens
-    ev.llm_calls          = state.llm_calls
-    ev.tool_calls         = state.tool_calls
-    ev.tool_errors        = state.tool_errors
-    ev.tool_names         = list(state.tool_names)
-    ev.status             = state.status
-    ev.duration_ms        = round(duration_ms, 2)
-    ev.error              = state.error
-    ev.model              = state.model
-    ev.estimated_cost_usd = estimate_cost(
-        state.model or "", state.input_tokens, state.output_tokens,
-        state.cache_read_tokens, state.cache_write_tokens,
-    ) or None
+    ev.llm_calls = state.llm_calls
+    ev.tool_calls = state.tool_calls
+    ev.tool_errors = state.tool_errors
+    ev.tool_names = list(state.tool_names)
+    ev.status = state.status
+    ev.duration_ms = round(duration_ms, 2)
+    ev.error = state.error
+    ev.model = state.model
+    ev.estimated_cost_usd = (
+        estimate_cost(
+            state.model or "",
+            state.input_tokens,
+            state.output_tokens,
+            state.cache_read_tokens,
+            state.cache_write_tokens,
+        )
+        or None
+    )
     http.fire_and_forget(ev.to_payload())

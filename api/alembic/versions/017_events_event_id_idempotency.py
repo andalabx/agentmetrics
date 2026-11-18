@@ -9,6 +9,7 @@ Revision ID: 017
 Revises: 016
 Create Date: 2026-11-17
 """
+
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy import inspect

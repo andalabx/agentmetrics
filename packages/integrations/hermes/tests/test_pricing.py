@@ -51,7 +51,9 @@ def test_cost_override_takes_precedence() -> None:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("model", ["claude-opus-4-7", "gpt-4o-mini", "gemini-2.0-flash", "deepseek-chat"])
+@pytest.mark.parametrize(
+    "model", ["claude-opus-4-7", "gpt-4o-mini", "gemini-2.0-flash", "deepseek-chat"]
+)
 def test_all_pricing_table_entries_positive(model: str) -> None:
     cost = estimate_cost(model, input_tokens=100_000, output_tokens=100_000)
     assert cost > 0

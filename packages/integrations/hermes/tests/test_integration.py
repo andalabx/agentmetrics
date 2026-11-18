@@ -43,8 +43,12 @@ def test_end_to_end(live_cfg: AgentMetricsConfig, tmp_path: pytest.TempPathFacto
 
     hooks.on_session_start(session_id="integration-test-session")
     hooks.pre_api_request(session_id="integration-test-session", model="claude-sonnet-4-6")
-    hooks.pre_tool_call(session_id="integration-test-session", tool_name="bash", tool_call_id="tc-1")
-    hooks.post_tool_call(session_id="integration-test-session", tool_name="bash", tool_call_id="tc-1", status="ok")
+    hooks.pre_tool_call(
+        session_id="integration-test-session", tool_name="bash", tool_call_id="tc-1"
+    )
+    hooks.post_tool_call(
+        session_id="integration-test-session", tool_name="bash", tool_call_id="tc-1", status="ok"
+    )
     hooks.post_api_request(
         session_id="integration-test-session",
         model="claude-sonnet-4-6",

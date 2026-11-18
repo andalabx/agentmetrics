@@ -22,7 +22,11 @@ def list_audit_log(
     query = select(AuditLog).where(AuditLog.org_id == org.id)
     if action:
         query = query.where(AuditLog.action == action)
-    rows = db.execute(query.order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)).scalars().all()
+    rows = (
+        db.execute(query.order_by(AuditLog.created_at.desc()).limit(limit).offset(offset))
+        .scalars()
+        .all()
+    )
     return {
         "entries": [
             {

@@ -111,7 +111,9 @@ def scrub_event(payload: dict[str, Any], mode: RedactionMode) -> dict[str, Any]:
     return result  # type: ignore[no-any-return] — _scrub_dict_and_count is typed Any but returns a dict for dict input
 
 
-def scrub_event_and_count(payload: dict[str, Any], mode: RedactionMode) -> tuple[dict[str, Any], int]:
+def scrub_event_and_count(
+    payload: dict[str, Any], mode: RedactionMode
+) -> tuple[dict[str, Any], int]:
     """Scrub secrets from all string fields, returning (scrubbed_payload, total_blocked).
 
     Used by _enqueue() to populate secrets_blocked_count on agent_end events.

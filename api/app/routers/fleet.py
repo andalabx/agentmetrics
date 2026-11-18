@@ -1,6 +1,7 @@
 """
 Health score and daily briefing endpoints.
 """
+
 import logging
 from datetime import UTC, datetime
 
@@ -16,7 +17,10 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 
-def _compute_fleet_score(agents: list, cost_delta_pct, alert_count_24h: int, latency_cv: float) -> dict:
+
+def _compute_fleet_score(
+    agents: list, cost_delta_pct, alert_count_24h: int, latency_cv: float
+) -> dict:
     """
     Composite Health Score 0-100:
       success_rate_component   (40%) - avg success rate across all agents
@@ -58,12 +62,13 @@ def _compute_fleet_score(agents: list, cost_delta_pct, alert_count_24h: int, lat
     return {
         "score": min(100, max(0, total)),
         "breakdown": {
-            "success":  round(success_component, 1),
-            "cost":     round(cost_component, 1),
-            "alerts":   round(alert_component, 1),
-            "latency":  round(latency_component, 1),
+            "success": round(success_component, 1),
+            "cost": round(cost_component, 1),
+            "alerts": round(alert_component, 1),
+            "latency": round(latency_component, 1),
         },
     }
+
 
 @router.get("/health")
 def get_fleet_health(
@@ -81,6 +86,7 @@ def get_fleet_health(
             from sqlalchemy import case, func
 
             from app.models.event import Event
+
             org_uuid = _uuid.UUID(org_id) if isinstance(org_id, str) else org_id
             cutoff_7d = datetime.now(UTC) - timedelta(days=7)
             agent_rows = (
@@ -88,15 +94,31 @@ def get_fleet_health(
                     Event.agent_id,
                     func.count(Event.id).label("total_calls"),
                     func.sum(case((Event.status == "failed", 1), else_=0)).label("failed"),
-                    (100.0 * func.sum(case((Event.status == "success", 1), else_=0)) /
-                     func.nullif(func.count(Event.id), 0)).label("success_rate"),
+                    (
+                        100.0
+                        * func.sum(case((Event.status == "success", 1), else_=0))
+                        / func.nullif(func.count(Event.id), 0)
+                    ).label("success_rate"),
                 )
                 .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d)
                 .group_by(Event.agent_id)
                 .all()
             )
-            agents = [{"agent_id": r.agent_id, "total_calls": r.total_calls, "failed": r.failed or 0, "success_rate": float(r.success_rate or 100)} for r in agent_rows]
-            cur_cost = float(db.query(func.coalesce(func.sum(Event.cost_usd), 0)).filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d).scalar() or 0)
+            agents = [
+                {
+                    "agent_id": r.agent_id,
+                    "total_calls": r.total_calls,
+                    "failed": r.failed or 0,
+                    "success_rate": float(r.success_rate or 100),
+                }
+                for r in agent_rows
+            ]
+            cur_cost = float(
+                db.query(func.coalesce(func.sum(Event.cost_usd), 0))
+                .filter(Event.org_id == org_uuid, Event.timestamp >= cutoff_7d)
+                .scalar()
+                or 0
+            )
             cost_delta_pct = None
             alert_count_24h = _count_or_zero(
                 db,
@@ -105,7 +127,9 @@ def get_fleet_health(
             )
             latency_cv = 0.0
         else:
-            agent_rows = db.execute(text("""
+            agent_rows = (
+                db.execute(
+                    text("""
                 SELECT
                     agent_id,
                     COUNT(*) AS total_calls,
@@ -120,10 +144,16 @@ def get_fleet_health(
                   AND timestamp >= NOW() - INTERVAL '7 days'
                   AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
                 GROUP BY agent_id
-            """), {"org_id": org_id}).mappings().all()
+            """),
+                    {"org_id": org_id},
+                )
+                .mappings()
+                .all()
+            )
             agents = [dict(r) for r in agent_rows]
 
-            cost_row = db.execute(text("""
+            cost_row = db.execute(
+                text("""
                 SELECT
                     COALESCE(SUM(cost_usd) FILTER (WHERE timestamp >= NOW() - INTERVAL '7 days'), 0)  AS cur_cost,
                     COALESCE(SUM(cost_usd) FILTER (
@@ -131,26 +161,34 @@ def get_fleet_health(
                           AND timestamp <  NOW() - INTERVAL '7 days'), 0) AS prev_cost
                 FROM events WHERE org_id = :org_id
                   AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
-            """), {"org_id": org_id}).fetchone()
+            """),
+                {"org_id": org_id},
+            ).fetchone()
             cur_cost, prev_cost = float(cost_row[0] or 0), float(cost_row[1] or 0)
             cost_delta_pct = None
             if prev_cost > 0:
                 cost_delta_pct = ((cur_cost - prev_cost) / prev_cost) * 100
 
-            alert_row = db.execute(text("""
+            alert_row = db.execute(
+                text("""
                 SELECT COUNT(*) FROM alert_events
                 WHERE org_id = :org_id AND fired_at >= NOW() - INTERVAL '24 hours'
-            """), {"org_id": org_id}).fetchone()
+            """),
+                {"org_id": org_id},
+            ).fetchone()
             alert_count_24h = int(alert_row[0] or 0)
 
-            latency_row = db.execute(text("""
+            latency_row = db.execute(
+                text("""
                 SELECT STDDEV(duration_ms), AVG(duration_ms)
                 FROM events
                 WHERE org_id = :org_id
                   AND duration_ms IS NOT NULL
                   AND timestamp >= NOW() - INTERVAL '7 days'
                   AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL OR run_metadata->>'event_name' != 'session_metrics')
-            """), {"org_id": org_id}).fetchone()
+            """),
+                {"org_id": org_id},
+            ).fetchone()
             stddev, avg_dur = latency_row[0], latency_row[1]
             latency_cv = None
             if avg_dur and avg_dur > 0 and stddev is not None:
@@ -158,25 +196,33 @@ def get_fleet_health(
 
         health = _compute_fleet_score(agents, cost_delta_pct, alert_count_24h, latency_cv)
 
-        healthy  = sum(1 for a in agents if float(a.get("success_rate") or 0) >= 95)
+        healthy = sum(1 for a in agents if float(a.get("success_rate") or 0) >= 95)
         degraded = sum(1 for a in agents if 80 <= float(a.get("success_rate") or 0) < 95)
         critical = sum(1 for a in agents if float(a.get("success_rate") or 0) < 80)
 
         result = {
             **health,
-            "agent_count":     len(agents),
-            "healthy_count":   healthy,
-            "degraded_count":  degraded,
-            "critical_count":  critical,
+            "agent_count": len(agents),
+            "healthy_count": healthy,
+            "degraded_count": degraded,
+            "critical_count": critical,
             "alert_count_24h": alert_count_24h,
-            "cost_delta_pct":  round(cost_delta_pct, 1) if cost_delta_pct is not None else None,
+            "cost_delta_pct": round(cost_delta_pct, 1) if cost_delta_pct is not None else None,
         }
         return result
     except Exception:
         logger.exception("[fleet] health score failed for org %s", org_id)
-        return {"score": 100, "breakdown": {"success": 40, "cost": 30, "alerts": 20, "latency": 10},
-                "agent_count": 0, "healthy_count": 0, "degraded_count": 0, "critical_count": 0,
-                "alert_count_24h": 0, "cost_delta_pct": None}
+        return {
+            "score": 100,
+            "breakdown": {"success": 40, "cost": 30, "alerts": 20, "latency": 10},
+            "agent_count": 0,
+            "healthy_count": 0,
+            "degraded_count": 0,
+            "critical_count": 0,
+            "alert_count_24h": 0,
+            "cost_delta_pct": None,
+        }
+
 
 def _count_or_zero(db: Session, sql: str, params: dict) -> int:
     """COUNT query that returns 0 when the table does not exist.
@@ -211,7 +257,8 @@ def get_fleet_briefing(
     _SINCE_24H, _NOT_SESSION_METRICS = _briefing_sql_parts()
 
     try:
-        stats_row = db.execute(text(f"""
+        stats_row = db.execute(
+            text(f"""
             SELECT
                 COUNT(*)                                                         AS total_runs,
                 COUNT(DISTINCT agent_id)                                         AS agent_count,
@@ -222,11 +269,13 @@ def get_fleet_briefing(
             WHERE org_id = :org_id
               AND timestamp >= {_SINCE_24H}
               AND {_NOT_SESSION_METRICS}
-        """), {"org_id": org_id}).fetchone()
+        """),
+            {"org_id": org_id},
+        ).fetchone()
 
-        total_runs  = int(stats_row[0] or 0)
+        total_runs = int(stats_row[0] or 0)
         agent_count = int(stats_row[1] or 0)
-        total_cost  = float(stats_row[2] or 0)
+        total_cost = float(stats_row[2] or 0)
         failed_runs = int(stats_row[3] or 0)
 
         alert_count = _count_or_zero(
@@ -240,7 +289,8 @@ def get_fleet_briefing(
             {"org_id": org_id},
         )
 
-        top_cost_row = db.execute(text(f"""
+        top_cost_row = db.execute(
+            text(f"""
             SELECT agent_id, COALESCE(SUM(cost_usd), 0) AS cost
             FROM events
             WHERE org_id = :org_id
@@ -249,7 +299,9 @@ def get_fleet_briefing(
             GROUP BY agent_id
             ORDER BY cost DESC
             LIMIT 1
-        """), {"org_id": org_id}).fetchone()
+        """),
+            {"org_id": org_id},
+        ).fetchone()
 
         hour = datetime.utcnow().hour
         if hour < 12:
@@ -263,10 +315,12 @@ def get_fleet_briefing(
             headline = "No agent activity in the last 24 hours."
             body = "Your agents are idle. Deploy an agent or check your integration to start collecting data."
         else:
-            success_rate = ((total_runs - failed_runs) / total_runs * 100) if total_runs > 0 else 100
-            run_str   = f"{total_runs:,} run{'s' if total_runs != 1 else ''}"
+            success_rate = (
+                ((total_runs - failed_runs) / total_runs * 100) if total_runs > 0 else 100
+            )
+            run_str = f"{total_runs:,} run{'s' if total_runs != 1 else ''}"
             agent_str = f"{agent_count} agent{'s' if agent_count != 1 else ''}"
-            cost_str  = f"${total_cost:.4f}" if total_cost < 0.01 else f"${total_cost:.2f}"
+            cost_str = f"${total_cost:.4f}" if total_cost < 0.01 else f"${total_cost:.2f}"
 
             if success_rate >= 99:
                 status_phrase = "running perfectly"
@@ -281,7 +335,9 @@ def get_fleet_briefing(
 
             parts = []
             if failed_runs > 0:
-                parts.append(f"{failed_runs} run{'s' if failed_runs != 1 else ''} failed ({100 - success_rate:.1f}% error rate)")
+                parts.append(
+                    f"{failed_runs} run{'s' if failed_runs != 1 else ''} failed ({100 - success_rate:.1f}% error rate)"
+                )
             if total_cost > 0:
                 parts.append(f"total spend was {cost_str}")
             if alert_count > 0:
@@ -297,15 +353,15 @@ def get_fleet_briefing(
 
         result = {
             "headline": headline,
-            "body":     body,
-            "cta":      cta,
+            "body": body,
+            "cta": cta,
             "stats": {
-                "total_runs":   total_runs,
-                "agent_count":  agent_count,
-                "total_cost":   round(total_cost, 6),
-                "failed_runs":  failed_runs,
-                "alert_count":  alert_count,
-                "rec_count":    rec_count,
+                "total_runs": total_runs,
+                "agent_count": agent_count,
+                "total_cost": round(total_cost, 6),
+                "failed_runs": failed_runs,
+                "alert_count": alert_count,
+                "rec_count": rec_count,
             },
         }
         return result

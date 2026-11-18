@@ -12,14 +12,15 @@ if TYPE_CHECKING:
 
 try:
     from importlib.metadata import version as _pkg_version
+
     _VERSION = _pkg_version("agentmetrics-hermes")
 except Exception:
     _VERSION = "unknown"
 
 logger = logging.getLogger(__name__)
 
-_CONNECT_TIMEOUT = 5   # seconds
-_READ_TIMEOUT = 15     # seconds
+_CONNECT_TIMEOUT = 5  # seconds
+_READ_TIMEOUT = 15  # seconds
 _MAX_PAYLOAD_BYTES = 10 * 1024 * 1024  # 10 MB hard cap per batch (DoS guard)
 
 
@@ -56,9 +57,7 @@ class AgentMetricsClient:
 
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(
-                req, timeout=max(_CONNECT_TIMEOUT, _READ_TIMEOUT)
-            ) as resp:
+            with urllib.request.urlopen(req, timeout=max(_CONNECT_TIMEOUT, _READ_TIMEOUT)) as resp:
                 return resp.status, ""
         except urllib.error.HTTPError as exc:
             return exc.code, str(exc.reason)

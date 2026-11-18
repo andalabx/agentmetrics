@@ -35,10 +35,26 @@ def estimate_cost(
     if cost_overrides:
         for key in sorted(cost_overrides, key=len, reverse=True):
             if model_lower.startswith(key.lower()):
-                return float(_compute(cost_overrides[key], input_tokens, output_tokens, cache_read_tokens, cache_write_tokens))
+                return float(
+                    _compute(
+                        cost_overrides[key],
+                        input_tokens,
+                        output_tokens,
+                        cache_read_tokens,
+                        cache_write_tokens,
+                    )
+                )
 
     for key in _SORTED_KEYS:
         if model_lower.startswith(key):
-            return float(_compute(MODEL_PRICING[key], input_tokens, output_tokens, cache_read_tokens, cache_write_tokens))
+            return float(
+                _compute(
+                    MODEL_PRICING[key],
+                    input_tokens,
+                    output_tokens,
+                    cache_read_tokens,
+                    cache_write_tokens,
+                )
+            )
 
     return None

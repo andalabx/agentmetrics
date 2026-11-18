@@ -64,20 +64,25 @@ class GzipRequestMiddleware:
                     decompressed = gzip.decompress(raw)
                 except (gzip.BadGzipFile, OSError, EOFError):
                     from starlette.responses import Response as _Resp
+
                     err = _Resp("Invalid gzip body", status_code=400, media_type="text/plain")
                     await err(scope, receive, send)
                     return
                 if len(decompressed) > _MAX_DECOMPRESSED_BYTES:
                     from starlette.responses import Response as _Resp
-                    err = _Resp("Decompressed body exceeds 10MB limit", status_code=413, media_type="text/plain")
+
+                    err = _Resp(
+                        "Decompressed body exceeds 10MB limit",
+                        status_code=413,
+                        media_type="text/plain",
+                    )
                     await err(scope, receive, send)
                     return
                 raw = decompressed
 
                 # Rebuild scope without the content-encoding header
                 new_headers = [
-                    (k, v) for k, v in scope["headers"]
-                    if k.lower() != b"content-encoding"
+                    (k, v) for k, v in scope["headers"] if k.lower() != b"content-encoding"
                 ]
                 scope = {**scope, "headers": new_headers}
 
@@ -97,16 +102,19 @@ def _configure_logging() -> None:
     logging.config.dictConfig - otherwise basicConfig is a no-op.
     """
     handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(logging.Formatter(
-        "%(asctime)s %(levelname)-8s [%(name)s] %(message)s",
-        datefmt="%Y-%m-%dT%H:%M:%S",
-    ))
+    handler.setFormatter(
+        logging.Formatter(
+            "%(asctime)s %(levelname)-8s [%(name)s] %(message)s",
+            datefmt="%Y-%m-%dT%H:%M:%S",
+        )
+    )
     root = logging.getLogger()
     root.setLevel(logging.INFO)
     root.handlers = [handler]
     # Suppress loggers that would otherwise flood stdout
     logging.getLogger("uvicorn.access").propagate = False  # we log requests ourselves
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+
 
 def _ensure_sqlite_event_idempotency_schema() -> None:
     """create_all() never alters existing tables, so older SQLite DBs lack the event_id
@@ -120,15 +128,18 @@ def _ensure_sqlite_event_idempotency_schema() -> None:
             cols = {row[1] for row in conn.execute(text("PRAGMA table_info(events)"))}
             if "event_id" not in cols:
                 conn.execute(text("ALTER TABLE events ADD COLUMN event_id VARCHAR(64)"))
-            conn.execute(text("""
+            conn.execute(
+                text("""
                 UPDATE events SET event_id = substr(json_extract(run_metadata, '$.event_id'), 1, 64)
                 WHERE event_id IS NULL AND json_extract(run_metadata, '$.event_id') IS NOT NULL
-            """))
+            """)
+            )
             for partition, condition in (
                 ("org_id, event_id", "event_id IS NOT NULL"),
                 ("org_id, trace_id, agent_id", "event_id IS NULL"),
             ):
-                conn.execute(text(f"""
+                conn.execute(
+                    text(f"""
                     DELETE FROM events WHERE id IN (
                         SELECT id FROM (
                             SELECT id, ROW_NUMBER() OVER (
@@ -137,15 +148,20 @@ def _ensure_sqlite_event_idempotency_schema() -> None:
                             FROM events WHERE {condition}
                         ) ranked WHERE rn > 1
                     )
-                """))
-            conn.execute(text(
-                "CREATE UNIQUE INDEX IF NOT EXISTS uq_events_org_event_id "
-                "ON events (org_id, event_id) WHERE event_id IS NOT NULL"
-            ))
-            conn.execute(text(
-                "CREATE UNIQUE INDEX IF NOT EXISTS uq_events_org_trace_agent_noid "
-                "ON events (org_id, trace_id, agent_id) WHERE event_id IS NULL"
-            ))
+                """)
+                )
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_events_org_event_id "
+                    "ON events (org_id, event_id) WHERE event_id IS NOT NULL"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_events_org_trace_agent_noid "
+                    "ON events (org_id, trace_id, agent_id) WHERE event_id IS NULL"
+                )
+            )
     except Exception as exc:
         logger.warning("[startup] Could not ensure event idempotency schema: %s", exc)
 
@@ -161,10 +177,12 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             "accessible. For internet-facing deployments, add authentication."
         )
     from app.database import IS_SQLITE, Base, engine
+
     if IS_SQLITE:
         import app.models.event
         import app.models.metrics
         import app.models.organization  # noqa: F401 — the import registers the table on Base.metadata for create_all
+
         Base.metadata.create_all(bind=engine)
         _ensure_sqlite_event_idempotency_schema()
         logger.info("[startup] SQLite schema ready")
@@ -180,6 +198,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         from app.database import SessionLocal
         from app.services.aggregation_service import backfill_missing_hours
+
         db = SessionLocal()
         backfill_missing_hours(db)
         db.close()
@@ -283,7 +302,8 @@ def _print_key_banner(raw_key: str) -> None:
         if override == "":
             raise OSError("key file disabled")
         key_file = (
-            pathlib.Path(override) if override
+            pathlib.Path(override)
+            if override
             else pathlib.Path.home() / ".config" / "agentmetrics" / "initial_api_key"
         )
         key_file.parent.mkdir(parents=True, exist_ok=True)
@@ -310,7 +330,9 @@ def _print_key_banner(raw_key: str) -> None:
 
 
 @app.middleware("http")
-async def access_log(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+async def access_log(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     start = time.perf_counter()
     response = await call_next(request)
     ms = (time.perf_counter() - start) * 1000
@@ -319,7 +341,9 @@ async def access_log(request: Request, call_next: Callable[[Request], Awaitable[
 
 
 @app.middleware("http")
-async def security_headers(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+async def security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -375,6 +399,7 @@ if _static_dir.is_dir():
     def _spa(full_path: str) -> _FileResponse:
         return _FileResponse(str(_static_dir / "index.html"))
 else:
+
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
         return RedirectResponse(url="/health")

@@ -4,6 +4,7 @@ Revision ID: 002
 Revises: 001
 Create Date: 2026-03-27
 """
+
 from collections.abc import Sequence
 
 revision: str = "002"

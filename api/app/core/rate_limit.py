@@ -8,6 +8,7 @@ between workers, so with N workers the effective limit is N x the default.
 Default: 600 events/minute per org (10/s burst headroom).
 Batch endpoint counts each event in the batch separately.
 """
+
 import collections
 import threading
 import time
@@ -44,7 +45,11 @@ def check_rate_limit(org_key: str, cost: int = 1, limit: int = _DEFAULT_RPM) -> 
             raise HTTPException(
                 status_code=429,
                 detail=f"Rate limit exceeded: {limit} events/minute.",
-                headers={"Retry-After": "60", "X-RateLimit-Limit": str(limit), "X-RateLimit-Remaining": "0"},
+                headers={
+                    "Retry-After": "60",
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                },
             )
 
         for _ in range(cost):

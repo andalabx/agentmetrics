@@ -4,6 +4,7 @@ Revision ID: 006
 Revises: 005
 Create Date: 2026-03-31
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -20,6 +21,7 @@ depends_on: str | Sequence[str] | None = None
 def _tables():
     return inspect(op.get_bind()).get_table_names()
 
+
 def _indexes(table):
     return [i["name"] for i in inspect(op.get_bind()).get_indexes(table)]
 
@@ -28,9 +30,24 @@ def upgrade() -> None:
     if "steps" not in _tables():
         op.create_table(
             "steps",
-            sa.Column("id", UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
-            sa.Column("event_id", UUID(as_uuid=True), sa.ForeignKey("events.id", ondelete="CASCADE"), nullable=False),
-            sa.Column("org_id", UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
+            sa.Column(
+                "id",
+                UUID(as_uuid=True),
+                primary_key=True,
+                server_default=sa.text("gen_random_uuid()"),
+            ),
+            sa.Column(
+                "event_id",
+                UUID(as_uuid=True),
+                sa.ForeignKey("events.id", ondelete="CASCADE"),
+                nullable=False,
+            ),
+            sa.Column(
+                "org_id",
+                UUID(as_uuid=True),
+                sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+                nullable=False,
+            ),
             sa.Column("trace_id", sa.String(255), nullable=False),
             sa.Column("step_name", sa.String(255), nullable=False),
             sa.Column("step_type", sa.String(50), nullable=True),

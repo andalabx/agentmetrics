@@ -1,4 +1,5 @@
 """Shared types for AgentMetrics SDK."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,6 +8,7 @@ from dataclasses import dataclass
 @dataclass
 class TokenUsage:
     """Normalised token counts across all LLM providers."""
+
     input_tokens: int = 0
     output_tokens: int = 0
     cache_read_tokens: int | None = None

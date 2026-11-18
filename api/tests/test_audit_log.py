@@ -1,4 +1,5 @@
 """Audit log of destructive/config changes, and throttling of failed key attempts."""
+
 import uuid
 
 from tests.conftest import TEST_API_KEY
@@ -26,9 +27,16 @@ def test_failed_delete_is_not_recorded(client):
 
 
 def test_alert_rule_lifecycle_is_recorded(client):
-    created = client.post("/v1/alerts", json={
-        "name": "r", "metric": "run_count", "operator": "gt", "threshold": 5, "window_minutes": 60,
-    }).json()
+    created = client.post(
+        "/v1/alerts",
+        json={
+            "name": "r",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 5,
+            "window_minutes": 60,
+        },
+    ).json()
     client.patch(f"/v1/alerts/{created['id']}", json={"threshold": 9})
     client.delete(f"/v1/alerts/{created['id']}")
 
@@ -51,7 +59,9 @@ def test_key_rotation_is_recorded_and_the_old_key_stops_working(client):
     new_key = client.post("/v1/auth/rotate-key").json()["api_key"]
 
     assert client.get("/v1/auth/me").status_code == 401  # the client still sends the old key
-    entries = client.get("/v1/audit-log", headers={"Authorization": f"Bearer {new_key}"}).json()["entries"]
+    entries = client.get("/v1/audit-log", headers={"Authorization": f"Bearer {new_key}"}).json()[
+        "entries"
+    ]
     assert any(e["action"] == "api_key.rotated" for e in entries)
 
 
@@ -76,14 +86,20 @@ def test_ten_failed_attempts_block_the_address_until_the_window_passes(client):
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) >= 1
     # even a correct key is refused while the address is blocked
-    assert client.get("/v1/auth/me", headers={"Authorization": f"Bearer {TEST_API_KEY}"}).status_code == 429
+    assert (
+        client.get("/v1/auth/me", headers={"Authorization": f"Bearer {TEST_API_KEY}"}).status_code
+        == 429
+    )
 
 
 def test_a_successful_login_clears_the_failure_count(client):
     bad = {"Authorization": "Bearer nope"}
     for _ in range(9):
         client.get("/v1/auth/me", headers=bad)
-    assert client.get("/v1/auth/me", headers={"Authorization": f"Bearer {TEST_API_KEY}"}).status_code == 200
+    assert (
+        client.get("/v1/auth/me", headers={"Authorization": f"Bearer {TEST_API_KEY}"}).status_code
+        == 200
+    )
     for _ in range(9):
         assert client.get("/v1/auth/me", headers=bad).status_code == 401
 

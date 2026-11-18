@@ -9,6 +9,7 @@ Platform support:
   macOS   - launchd user agent (~/Library/LaunchAgents/)
   Windows - Task Scheduler (runs at logon, highest privileges)
 """
+
 from __future__ import annotations
 
 import logging
@@ -31,20 +32,27 @@ _PLIST_LABEL = "com.agentmetrics.server"
 
 # ── Validation ───────────────────────────────────────────────────────────────
 
+
 def _validate_db_url(url: str) -> str:
     """SDK-20: Validate the database URL scheme before writing any service file."""
     from urllib.parse import urlparse
+
     p = urlparse(url)
-    if p.scheme not in ("sqlite", "postgresql", "postgresql+psycopg2",
-                        "postgresql+asyncpg", "postgres"):
+    if p.scheme not in (
+        "sqlite",
+        "postgresql",
+        "postgresql+psycopg2",
+        "postgresql+asyncpg",
+        "postgres",
+    ):
         raise SystemExit(
-            f"Invalid database URL scheme {p.scheme!r}. "
-            "Expected sqlite:/// or postgresql://..."
+            f"Invalid database URL scheme {p.scheme!r}. Expected sqlite:/// or postgresql://..."
         )
     return url
 
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
+
 
 def _data_dir() -> Path:
     system = platform.system()
@@ -89,6 +97,7 @@ def _plist_path() -> Path:
 
 # ── Server binary detection ───────────────────────────────────────────────────
 
+
 def server_exe() -> str | None:
     """Return the absolute path to agentmetrics-server, or None if not installed."""
     found = shutil.which("agentmetrics-server")
@@ -109,6 +118,7 @@ def _default_db_url() -> str:
 
 
 # ── Credentials handling ─────────────────────────────────────────────────────
+
 
 def mask_db_url(url: str) -> str:
     """The URL with any password replaced, safe to print or log."""
@@ -147,18 +157,28 @@ def _write_private(path: Path, content: str, *, secret: bool) -> None:
     path.touch()
     try:
         subprocess.run(
-            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{os.environ.get('USERNAME', 'Users')}:(F)"],
-            check=True, capture_output=True,
+            [
+                "icacls",
+                str(path),
+                "/inheritance:r",
+                "/grant:r",
+                f"{os.environ.get('USERNAME', 'Users')}:(F)",
+            ],
+            check=True,
+            capture_output=True,
         )
     except (FileNotFoundError, subprocess.CalledProcessError):
         if secret:
             path.unlink(missing_ok=True)
-            raise SystemExit(f"agentmetrics: could not restrict permissions on {path}; refusing to store the database password there") from None
+            raise SystemExit(
+                f"agentmetrics: could not restrict permissions on {path}; refusing to store the database password there"
+            ) from None
         logger.warning("agentmetrics: could not restrict permissions on %s", path)
     path.write_text(content, encoding="utf-8")
 
 
 # ── Service definition generators ────────────────────────────────────────────
+
 
 def _systemd_unit(exe: str, port: int, env_file: Path) -> str:
     """SDK-18/19: Use EnvironmentFile instead of inline Environment= to keep credentials off disk in world-readable unit."""
@@ -219,6 +239,7 @@ def _launchd_plist(exe: str, port: int, env_file: Path) -> str:
 
 # ── Installers ────────────────────────────────────────────────────────────────
 
+
 def _install_linux(exe: str, port: int, db_url: str) -> None:
     # SDK-18/19: Write credentials to a 0o600 env file; reference via EnvironmentFile=
     env_file = _data_dir() / "server.env"
@@ -264,13 +285,25 @@ def _install_windows(exe: str, port: int, db_url: str) -> None:
     bat = data / "run.bat"
     _write_private(
         bat,
-        f"@echo off\nset DATABASE_URL={db_url}\n\"{exe}\" --port {port}\n",
+        f'@echo off\nset DATABASE_URL={db_url}\n"{exe}" --port {port}\n',
         secret=_has_secret(db_url),
     )
     result = subprocess.run(
-        ["schtasks", "/create", "/tn", "AgentMetrics", "/tr", str(bat),
-         "/sc", "ONLOGON", "/rl", "HIGHEST", "/f"],
-        capture_output=True, text=True,
+        [
+            "schtasks",
+            "/create",
+            "/tn",
+            "AgentMetrics",
+            "/tr",
+            str(bat),
+            "/sc",
+            "ONLOGON",
+            "/rl",
+            "HIGHEST",
+            "/f",
+        ],
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 0:
         print(f"Error: {result.stderr.strip()}", file=sys.stderr)
@@ -283,6 +316,7 @@ def _install_windows(exe: str, port: int, db_url: str) -> None:
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def install(port: int = 8099, db_url: str = "") -> None:
     exe = server_exe()
@@ -339,8 +373,7 @@ def start() -> None:
     elif system == "Darwin":
         subprocess.run(["launchctl", "load", "-w", str(_plist_path())], check=True)
     elif system == "Windows":
-        subprocess.run(["schtasks", "/run", "/tn", "AgentMetrics"],
-                       check=True, capture_output=True)
+        subprocess.run(["schtasks", "/run", "/tn", "AgentMetrics"], check=True, capture_output=True)
     print("AgentMetrics started.")
 
 
@@ -352,8 +385,7 @@ def stop() -> None:
     elif system == "Darwin":
         subprocess.run(["launchctl", "unload", str(_plist_path())], check=True)
     elif system == "Windows":
-        subprocess.run(["schtasks", "/end", "/tn", "AgentMetrics"],
-                       check=True, capture_output=True)
+        subprocess.run(["schtasks", "/end", "/tn", "AgentMetrics"], check=True, capture_output=True)
     print("AgentMetrics stopped.")
 
 
@@ -368,8 +400,7 @@ def restart() -> None:
         subprocess.run(["launchctl", "load", "-w", plist], check=True)
     elif system == "Windows":
         subprocess.run(["schtasks", "/end", "/tn", "AgentMetrics"], capture_output=True)
-        subprocess.run(["schtasks", "/run", "/tn", "AgentMetrics"],
-                       check=True, capture_output=True)
+        subprocess.run(["schtasks", "/run", "/tn", "AgentMetrics"], check=True, capture_output=True)
     print("AgentMetrics restarted.")
 
 
@@ -386,22 +417,23 @@ def status(port: int = 8099) -> None:
         installed = _systemd_system_path().exists() or _systemd_user_path().exists()
         print(f"  Service (systemd) : {'installed' if installed else 'not installed'}")
         if installed:
-            r = subprocess.run(["systemctl", *scope, "is-active", _SERVICE_NAME],
-                               capture_output=True, text=True)
+            r = subprocess.run(
+                ["systemctl", *scope, "is-active", _SERVICE_NAME], capture_output=True, text=True
+            )
             print(f"  State             : {r.stdout.strip()}")
     elif system == "Darwin":
         plist = _plist_path()
         installed = plist.exists()
         print(f"  Service (launchd) : {'installed' if installed else 'not installed'}")
         if installed:
-            r = subprocess.run(["launchctl", "list", _PLIST_LABEL],
-                               capture_output=True, text=True)
+            r = subprocess.run(["launchctl", "list", _PLIST_LABEL], capture_output=True, text=True)
             print(f"  State             : {'running' if r.returncode == 0 else 'stopped'}")
             print(f"  Logs              : {_log_dir()}/stdout.log")
     elif system == "Windows":
         r = subprocess.run(
             ["schtasks", "/query", "/tn", "AgentMetrics", "/fo", "LIST"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         print(f"  Service (schtasks): {'installed' if r.returncode == 0 else 'not installed'}")
 

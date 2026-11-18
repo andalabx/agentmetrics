@@ -1,4 +1,5 @@
 """Alembic migrations against a real PostgreSQL (skipped on SQLite, which has no migrations)."""
+
 import uuid
 
 import pytest
@@ -31,7 +32,14 @@ def test_full_downgrade_and_upgrade_cycle(alembic_cfg):
     assert "events" not in inspect(engine).get_table_names()
     command.upgrade(alembic_cfg, "head")
     tables = set(inspect(engine).get_table_names())
-    assert {"events", "organizations", "alert_rules", "alert_events", "recommendations", "audit_log"} <= tables
+    assert {
+        "events",
+        "organizations",
+        "alert_rules",
+        "alert_events",
+        "recommendations",
+        "audit_log",
+    } <= tables
 
 
 def test_017_adds_event_id_and_unique_indexes(alembic_cfg):
@@ -76,7 +84,9 @@ def test_017_backfills_event_id_and_removes_only_true_duplicates(alembic_cfg):
 
     with engine.begin() as conn:
         kept = conn.execute(
-            text("SELECT trace_id, agent_id, event_id FROM events ORDER BY trace_id, agent_id, event_id")
+            text(
+                "SELECT trace_id, agent_id, event_id FROM events ORDER BY trace_id, agent_id, event_id"
+            )
         ).all()
         conn.execute(text("DELETE FROM organizations WHERE id = :id"), {"id": org_id})
     assert [tuple(r) for r in kept] == [

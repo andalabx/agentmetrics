@@ -2,6 +2,7 @@
 Alert rules CRUD + manual fire endpoint.
 Alert evaluation runs in the background via the aggregation job.
 """
+
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -31,12 +32,17 @@ def list_alert_rules(
     db: Session = Depends(get_db),
 ):
     from app.hooks import _provision_default_alert_rules
+
     _provision_default_alert_rules(str(org.id), db)
 
-    rows = db.execute(
-        text("SELECT * FROM alert_rules WHERE org_id = :org_id ORDER BY created_at ASC"),
-        {"org_id": id_param(org.id)},
-    ).mappings().all()
+    rows = (
+        db.execute(
+            text("SELECT * FROM alert_rules WHERE org_id = :org_id ORDER BY created_at ASC"),
+            {"org_id": id_param(org.id)},
+        )
+        .mappings()
+        .all()
+    )
     return [_to_rule(r) for r in rows]
 
 
@@ -77,14 +83,25 @@ def create_alert_rule(
             "enabled": True,
         },
     )
-    audit_log.record(db, org, "alert_rule.created", "alert_rule", rule_id,
-                     {"name": body.name, "metric": body.metric, "threshold": body.threshold}, request)
+    audit_log.record(
+        db,
+        org,
+        "alert_rule.created",
+        "alert_rule",
+        rule_id,
+        {"name": body.name, "metric": body.metric, "threshold": body.threshold},
+        request,
+    )
     db.commit()
 
-    row = db.execute(
-        text("SELECT * FROM alert_rules WHERE id = :id"),
-        {"id": rule_id},
-    ).mappings().first()
+    row = (
+        db.execute(
+            text("SELECT * FROM alert_rules WHERE id = :id"),
+            {"id": rule_id},
+        )
+        .mappings()
+        .first()
+    )
     return _to_rule(row)
 
 
@@ -117,16 +134,27 @@ def update_alert_rule(
         params,
     )
     if result.rowcount:
-        audit_log.record(db, org, "alert_rule.updated", "alert_rule", rule_id,
-                         {"fields": sorted(k for k in params if k not in ("rule_id", "org_id"))}, request)
+        audit_log.record(
+            db,
+            org,
+            "alert_rule.updated",
+            "alert_rule",
+            rule_id,
+            {"fields": sorted(k for k in params if k not in ("rule_id", "org_id"))},
+            request,
+        )
     db.commit()
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Alert rule not found")
 
-    row = db.execute(
-        text("SELECT * FROM alert_rules WHERE id = :id"),
-        {"id": rule_id},
-    ).mappings().first()
+    row = (
+        db.execute(
+            text("SELECT * FROM alert_rules WHERE id = :id"),
+            {"id": rule_id},
+        )
+        .mappings()
+        .first()
+    )
     return _to_rule(row)
 
 
@@ -161,7 +189,9 @@ def get_alert_history(
 ):
     """Return recent fired alert events with rule context."""
     try:
-        rows = db.execute(text("""
+        rows = (
+            db.execute(
+                text("""
             SELECT
                 ae.id,
                 ae.rule_id,
@@ -179,7 +209,12 @@ def get_alert_history(
             WHERE ae.org_id = :org_id
             ORDER BY ae.fired_at DESC
             LIMIT :limit OFFSET :offset
-        """), {"org_id": id_param(org.id), "limit": limit, "offset": offset}).mappings().all()
+        """),
+                {"org_id": id_param(org.id), "limit": limit, "offset": offset},
+            )
+            .mappings()
+            .all()
+        )
 
         return [dict(r) for r in rows]
     except Exception:

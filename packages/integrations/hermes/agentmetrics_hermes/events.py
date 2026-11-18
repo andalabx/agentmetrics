@@ -203,6 +203,7 @@ class ApiErrorEvent:
 # ── Stub events for future Hermes hook expansions ─────────────────────────────
 # These will be fully wired when Hermes exposes the corresponding Python hooks.
 
+
 @dataclass
 class SubagentSpawnEvent:
     event_id: str = field(default_factory=_new_id)

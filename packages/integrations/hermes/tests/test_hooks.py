@@ -108,9 +108,7 @@ def test_tool_error_increments_error_counter(
     hooks.on_session_start(session_id="sess-6")
     hooks.pre_llm_call(session_id="sess-6")
     hooks.pre_tool_call(session_id="sess-6", tool_name="bash")
-    hooks.post_tool_call(
-        session_id="sess-6", tool_name="bash", status="error", error="exit code 1"
-    )
+    hooks.post_tool_call(session_id="sess-6", tool_name="bash", status="error", error="exit code 1")
 
     run = store.get_active_run("sess-6")
     assert run is not None
@@ -159,7 +157,9 @@ def test_hermes_subagent_hooks_translate_kwargs(
     hooks.on_session_start(session_id="parent-1")
     hooks.pre_api_request(session_id="parent-1", model="m", provider="p")
     hooks.hermes_subagent_start(parent_session_id="parent-1", child_session_id="child-1")
-    hooks.hermes_subagent_stop(parent_session_id="parent-1", child_session_id="child-1", child_status="error")
+    hooks.hermes_subagent_stop(
+        parent_session_id="parent-1", child_session_id="child-1", child_status="error"
+    )
 
     run = store.get_active_run("parent-1")
     assert run is not None

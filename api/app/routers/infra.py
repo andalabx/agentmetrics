@@ -152,13 +152,16 @@ def get_infra_hosts(
                 for r in rows
             ]
         else:
-            rows = db.execute(text("""
+            rows = db.execute(
+                text("""
                 SELECT host_id, MAX(ts) AS last_seen, COUNT(*) AS metric_count
                 FROM infra_metrics
                 WHERE org_id = :org_id
                 GROUP BY host_id
                 ORDER BY last_seen DESC
-            """), {"org_id": org_id}).fetchall()
+            """),
+                {"org_id": org_id},
+            ).fetchall()
             return [
                 {
                     "host_id": r[0],
@@ -186,6 +189,7 @@ def get_infra_correlation(
         from datetime import timedelta
 
         from app.models.event import Event
+
         cutoff = datetime.now(UTC) - timedelta(hours=window_hours)
 
         # Agent runs for this host
@@ -229,13 +233,21 @@ def get_infra_correlation(
                 "total": int(agent_row.total or 0),
                 "failed": int(agent_row.failed or 0),
                 "cost_usd": float(agent_row.cost_usd or 0),
-                "avg_duration_ms": float(agent_row.avg_duration_ms) if agent_row.avg_duration_ms is not None else None,
+                "avg_duration_ms": float(agent_row.avg_duration_ms)
+                if agent_row.avg_duration_ms is not None
+                else None,
             },
             "host_metrics": {
                 "samples": int(infra_row.samples or 0),
-                "avg_cpu_pct": float(infra_row.avg_cpu_pct) if infra_row.avg_cpu_pct is not None else None,
-                "max_cpu_pct": float(infra_row.max_cpu_pct) if infra_row.max_cpu_pct is not None else None,
-                "avg_mem_used_mb": float(infra_row.avg_mem_used_mb) if infra_row.avg_mem_used_mb is not None else None,
+                "avg_cpu_pct": float(infra_row.avg_cpu_pct)
+                if infra_row.avg_cpu_pct is not None
+                else None,
+                "max_cpu_pct": float(infra_row.max_cpu_pct)
+                if infra_row.max_cpu_pct is not None
+                else None,
+                "avg_mem_used_mb": float(infra_row.avg_mem_used_mb)
+                if infra_row.avg_mem_used_mb is not None
+                else None,
             },
         }
     except Exception:
@@ -245,5 +257,10 @@ def get_infra_correlation(
             "host_id": host_id,
             "window_hours": window_hours,
             "agent_runs": {"total": 0, "failed": 0, "cost_usd": 0, "avg_duration_ms": None},
-            "host_metrics": {"samples": 0, "avg_cpu_pct": None, "max_cpu_pct": None, "avg_mem_used_mb": None},
+            "host_metrics": {
+                "samples": 0,
+                "avg_cpu_pct": None,
+                "max_cpu_pct": None,
+                "avg_mem_used_mb": None,
+            },
         }

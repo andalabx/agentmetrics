@@ -98,7 +98,7 @@ class AgentDetail(BaseModel):
     total_subagents_spawned: int = 0
     total_compactions: int = 0
     total_resets: int = 0
-    top_tools: list[str] = []             # most used tool names across all runs
+    top_tools: list[str] = []  # most used tool names across all runs
     # Recent activity
     recent_runs: list[RecentRun] = []
     top_errors: list[ErrorSummary] = []
@@ -121,8 +121,8 @@ class AlertRule(BaseModel):
     id: str | None = None
     agent_id: str | None = None
     name: str
-    metric: str         # error_rate | cost_usd | duration_ms | loop_count
-    operator: str       # gt | lt | gte | lte
+    metric: str  # error_rate | cost_usd | duration_ms | loop_count
+    operator: str  # gt | lt | gte | lte
     threshold: float
     window_minutes: int = 60
     notify_email: bool = True

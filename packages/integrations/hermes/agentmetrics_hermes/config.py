@@ -68,12 +68,9 @@ class AgentMetricsConfig:
             raw = cfg_get(config, "plugins", "agentmetrics", default={})
             if not isinstance(raw, dict):
                 return cls(enabled=False)
-            api_key = str(
-                raw.get("api_key") or os.environ.get("AGENTMETRICS_API_KEY", "")
-            )
+            api_key = str(raw.get("api_key") or os.environ.get("AGENTMETRICS_API_KEY", ""))
             raw_endpoint = str(
-                os.environ.get("AGENTMETRICS_URL")
-                or raw.get("endpoint", _DEFAULT_ENDPOINT)
+                os.environ.get("AGENTMETRICS_URL") or raw.get("endpoint", _DEFAULT_ENDPOINT)
             )
             endpoint = _validate_endpoint(raw_endpoint)
             return cls(
@@ -89,9 +86,7 @@ class AgentMetricsConfig:
                 queue_size=int(raw.get("queue_size", cls.queue_size)),
                 retry_max_attempts=int(raw.get("retry_max_attempts", cls.retry_max_attempts)),
                 redaction_mode=str(raw.get("redaction_mode", cls.redaction_mode)),
-                exported_tool_names=str(
-                    raw.get("exported_tool_names", cls.exported_tool_names)
-                ),
+                exported_tool_names=str(raw.get("exported_tool_names", cls.exported_tool_names)),
                 redact_tool_names=list(raw.get("redact_tool_names") or []),
                 compress_payloads=bool(raw.get("compress_payloads", False)),
                 cost_provider_table=dict(raw.get("cost_provider_table") or {}),

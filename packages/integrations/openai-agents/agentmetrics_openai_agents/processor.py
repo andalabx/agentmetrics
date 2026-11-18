@@ -27,11 +27,7 @@ def _get_cached_tokens(details: Any) -> int:
     if details is None:
         return 0
     if isinstance(details, dict):
-        return (
-            details.get("cached_tokens")
-            or details.get("cached_input_tokens")
-            or 0
-        )
+        return details.get("cached_tokens") or details.get("cached_input_tokens") or 0
     return (
         getattr(details, "cached_tokens", None)
         or getattr(details, "cached_input_tokens", None)
@@ -57,14 +53,14 @@ class _TraceState:
     )
 
     def __init__(self, agent_id: str) -> None:
-        self.agent_id  = agent_id
-        self.start_ms  = time.monotonic()
-        self.input_tokens     = 0
-        self.output_tokens    = 0
-        self.cache_read_tokens  = 0
+        self.agent_id = agent_id
+        self.start_ms = time.monotonic()
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cache_read_tokens = 0
         self.cache_write_tokens = 0
-        self.llm_calls   = 0
-        self.tool_calls  = 0
+        self.llm_calls = 0
+        self.tool_calls = 0
         self.tool_errors = 0
         self.tool_names: set[str] = set()
         self.model: str | None = None
@@ -92,11 +88,10 @@ class AgentMetricsProcessor(TracingProcessor):
         agent_id: str = "openai-agent",
         base_url: str = "http://localhost:8099",
     ) -> None:
-        self._client   = HttpClient(api_key=api_key, base_url=base_url)
+        self._client = HttpClient(api_key=api_key, base_url=base_url)
         self._agent_id = agent_id
         # trace_id (str) → _TraceState
         self._traces: dict[str, _TraceState] = {}
-
 
     def on_trace_start(self, trace: Trace) -> None:
         agent_name = getattr(trace, "name", None) or self._agent_id
@@ -108,9 +103,8 @@ class AgentMetricsProcessor(TracingProcessor):
             return
         if getattr(trace, "error", None):
             state.status = "failed"
-            state.error  = str(trace.error)[:500]
+            state.error = str(trace.error)[:500]
         self._emit(state, trace.trace_id)
-
 
     def on_span_start(self, span: Span[Any]) -> None:
         pass
@@ -126,14 +120,18 @@ class AgentMetricsProcessor(TracingProcessor):
             state.llm_calls += 1
             usage = getattr(data, "usage", None) or {}
             if hasattr(usage, "input_tokens"):
-                state.input_tokens  += getattr(usage, "input_tokens", 0) or 0
+                state.input_tokens += getattr(usage, "input_tokens", 0) or 0
                 state.output_tokens += getattr(usage, "output_tokens", 0) or 0
                 # INT-20: use helper to try both cached_tokens and cached_input_tokens
                 details = getattr(usage, "input_tokens_details", None) or {}
                 state.cache_read_tokens += _get_cached_tokens(details)
             elif isinstance(usage, dict):
-                state.input_tokens  += usage.get("input_tokens", 0) or usage.get("prompt_tokens", 0) or 0
-                state.output_tokens += usage.get("output_tokens", 0) or usage.get("completion_tokens", 0) or 0
+                state.input_tokens += (
+                    usage.get("input_tokens", 0) or usage.get("prompt_tokens", 0) or 0
+                )
+                state.output_tokens += (
+                    usage.get("output_tokens", 0) or usage.get("completion_tokens", 0) or 0
+                )
                 # INT-20: also check dict path for cached tokens
                 details = usage.get("input_tokens_details") or {}
                 state.cache_read_tokens += _get_cached_tokens(details)
@@ -157,34 +155,38 @@ class AgentMetricsProcessor(TracingProcessor):
             # agent-level errors bubble up to trace; nothing extra here
             pass
 
-
     def force_flush(self) -> None:
         self._client.flush(timeout=10.0)
 
     def shutdown(self) -> None:
         self.force_flush()
 
-
     def _emit(self, state: _TraceState, trace_id: str) -> None:
         duration_ms = (time.monotonic() - state.start_ms) * 1000
         ev = AgentEndEvent(agent_id=state.agent_id, platform="openai-agents")
-        ev.trace_id           = trace_id
-        ev.input_tokens       = state.input_tokens
-        ev.output_tokens      = state.output_tokens
-        ev.cache_read_tokens  = state.cache_read_tokens
+        ev.trace_id = trace_id
+        ev.input_tokens = state.input_tokens
+        ev.output_tokens = state.output_tokens
+        ev.cache_read_tokens = state.cache_read_tokens
         ev.cache_write_tokens = state.cache_write_tokens
-        ev.llm_calls          = state.llm_calls
-        ev.tool_calls         = state.tool_calls
-        ev.tool_errors        = state.tool_errors
-        ev.tool_names         = list(state.tool_names)
-        ev.status             = state.status
-        ev.duration_ms        = round(duration_ms, 2)
-        ev.error              = state.error
-        ev.model              = state.model
-        ev.estimated_cost_usd = estimate_cost(
-            state.model or "", state.input_tokens, state.output_tokens,
-            state.cache_read_tokens, state.cache_write_tokens,
-        ) or None
+        ev.llm_calls = state.llm_calls
+        ev.tool_calls = state.tool_calls
+        ev.tool_errors = state.tool_errors
+        ev.tool_names = list(state.tool_names)
+        ev.status = state.status
+        ev.duration_ms = round(duration_ms, 2)
+        ev.error = state.error
+        ev.model = state.model
+        ev.estimated_cost_usd = (
+            estimate_cost(
+                state.model or "",
+                state.input_tokens,
+                state.output_tokens,
+                state.cache_read_tokens,
+                state.cache_write_tokens,
+            )
+            or None
+        )
         self._client.fire_and_forget(ev.to_payload())
 
 
@@ -200,17 +202,14 @@ def register(
     global _PROCESSOR_REGISTERED
     with _PROCESSOR_LOCK:
         if _PROCESSOR_REGISTERED:
-            logger.debug(
-                "agentmetrics: OpenAI Agents processor already registered, skipping"
-            )
+            logger.debug("agentmetrics: OpenAI Agents processor already registered, skipping")
             return
         try:
             from agents import add_trace_processor
-            add_trace_processor(AgentMetricsProcessor(
-                api_key=api_key, agent_id=agent_id, base_url=base_url
-            ))
+
+            add_trace_processor(
+                AgentMetricsProcessor(api_key=api_key, agent_id=agent_id, base_url=base_url)
+            )
             _PROCESSOR_REGISTERED = True
         except (ImportError, AttributeError) as exc:
-            logger.debug(
-                "agentmetrics: could not register OpenAI Agents processor: %s", exc
-            )
+            logger.debug("agentmetrics: could not register OpenAI Agents processor: %s", exc)

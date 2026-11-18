@@ -42,7 +42,9 @@ def _apply_scrub(payload: dict) -> dict:
 
 
 # SDK-01: Helpers to wrap sync/async streaming generators
-def _wrap_sync_stream(gen: Any, on_done: Callable[[Any], None]) -> Generator[Any, None, None]:  # type annotation — wraps arbitrary callable
+def _wrap_sync_stream(
+    gen: Any, on_done: Callable[[Any], None]
+) -> Generator[Any, None, None]:  # type annotation — wraps arbitrary callable
     """Wrap a sync generator; call on_done(last_chunk) after exhaustion."""
     last = None
     try:
@@ -53,7 +55,9 @@ def _wrap_sync_stream(gen: Any, on_done: Callable[[Any], None]) -> Generator[Any
         on_done(last)
 
 
-async def _wrap_async_stream(agen: Any, on_done: Callable[[Any], None]) -> AsyncGenerator[Any, None]:  # type annotation — wraps arbitrary callable
+async def _wrap_async_stream(
+    agen: Any, on_done: Callable[[Any], None]
+) -> AsyncGenerator[Any, None]:  # type annotation — wraps arbitrary callable
     """Wrap an async generator; call on_done(last_chunk) after exhaustion."""
     last = None
     try:
@@ -156,7 +160,9 @@ class _StepContext:
         self._start = time.monotonic()
         return self
 
-    def __exit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any) -> bool:
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any
+    ) -> bool:
         duration_ms = (time.monotonic() - self._start) * 1000
         if exc_type is not None:
             self.status = "failed"
@@ -179,7 +185,9 @@ class _StepContext:
     async def __aenter__(self) -> _StepContext:
         return self.__enter__()
 
-    async def __aexit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any) -> bool:
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any
+    ) -> bool:
         return self.__exit__(exc_type, exc_val, exc_tb)
 
 
@@ -195,7 +203,9 @@ class _ToolContext:
         self._start = time.monotonic()
         return self
 
-    def __exit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any) -> bool:
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any
+    ) -> bool:
         duration_ms = (time.monotonic() - self._start) * 1000
         if exc_type is not None:
             self.status = "failed"
@@ -217,15 +227,20 @@ class _ToolContext:
     async def __aenter__(self) -> _ToolContext:
         return self.__enter__()
 
-    async def __aexit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any) -> bool:
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any
+    ) -> bool:
         return self.__exit__(exc_type, exc_val, exc_tb)
 
 
-def _patch_litellm(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_litellm(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             import litellm
+
             # SDK-02: Double-patch guard for sync
             _orig_c = getattr(litellm, "completion", None)
             if _orig_c is None or getattr(_orig_c, _PATCHED_ATTR, False):
@@ -240,20 +255,29 @@ def _patch_litellm(on_response: Callable[..., None]) -> bool:  # type annotation
                 if kw.get("stream"):
                     resp = _orig_c(*a, **kw)
                     m = kw.get("model")
+
                     def on_done(last_chunk: Any) -> None:
                         usage = _extract_stream_usage(last_chunk)
                         if usage:
-                            on_response(m, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                            on_response(
+                                m, usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+                            )
+
                     return _wrap_sync_stream(resp, on_done)
                 resp = _orig_c(*a, **kw)
                 try:
                     u = getattr(resp, "usage", None)
                     m = getattr(resp, "model", kw.get("model"))
                     if u:
-                        on_response(m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
+                        on_response(
+                            m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0)
+                        )
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in litellm.completion (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in litellm.completion (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                 return resp
 
             async def _pa(*a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
@@ -261,20 +285,29 @@ def _patch_litellm(on_response: Callable[..., None]) -> bool:  # type annotation
                 if kw.get("stream"):
                     resp = await _orig_a(*a, **kw)
                     m = kw.get("model")
+
                     def on_done(last_chunk: Any) -> None:
                         usage = _extract_stream_usage(last_chunk)
                         if usage:
-                            on_response(m, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                            on_response(
+                                m, usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+                            )
+
                     return _wrap_async_stream(resp, on_done)
                 resp = await _orig_a(*a, **kw)
                 try:
                     u = getattr(resp, "usage", None)
                     m = getattr(resp, "model", kw.get("model"))
                     if u:
-                        on_response(m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
+                        on_response(
+                            m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0)
+                        )
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in litellm.acompletion (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in litellm.acompletion (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                 return resp
 
             _pc._agentmetrics_patched = True  # SDK-02
@@ -289,11 +322,14 @@ def _patch_litellm(on_response: Callable[..., None]) -> bool:  # type annotation
             return False
 
 
-def _patch_anthropic(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_anthropic(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from anthropic.resources.messages import AsyncMessages, Messages
+
             # SDK-02: Double-patch guard
             _orig_sync = getattr(Messages, "create", None)
             if _orig_sync is None or getattr(_orig_sync, _PATCHED_ATTR, False):
@@ -302,7 +338,9 @@ def _patch_anthropic(on_response: Callable[..., None]) -> bool:  # type annotati
             if _orig_async is None or getattr(_orig_async, _PATCHED_ATTR, False):
                 return True
 
-            def _capture_anthropic(resp: Any, kw: Any) -> None:  # type annotation — wraps arbitrary callable
+            def _capture_anthropic(
+                resp: Any, kw: Any
+            ) -> None:  # type annotation — wraps arbitrary callable
                 u = getattr(resp, "usage", None)
                 m = getattr(resp, "model", kw.get("model"))
                 if u:
@@ -319,36 +357,52 @@ def _patch_anthropic(on_response: Callable[..., None]) -> bool:  # type annotati
                 if kw.get("stream"):
                     resp = _orig_sync(s, *a, **kw)
                     m = kw.get("model")
+
                     def on_done(last_chunk: Any) -> None:
                         usage = _extract_stream_usage(last_chunk)
                         if usage:
-                            on_response(m, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                            on_response(
+                                m, usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+                            )
+
                     return _wrap_sync_stream(resp, on_done)
                 resp = _orig_sync(s, *a, **kw)
                 try:
                     _capture_anthropic(resp, kw)
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in anthropic Messages.create (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in anthropic Messages.create (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     return _orig_sync(s, *a, **kw)
                 return resp
 
-            async def _pa(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
+            async def _pa(
+                s: Any, *a: Any, **kw: Any
+            ) -> Any:  # type annotation — wraps arbitrary callable
                 # SDK-01: Wrap async streaming response
                 if kw.get("stream"):
                     resp = await _orig_async(s, *a, **kw)
                     m = kw.get("model")
+
                     def on_done(last_chunk: Any) -> None:
                         usage = _extract_stream_usage(last_chunk)
                         if usage:
-                            on_response(m, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                            on_response(
+                                m, usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+                            )
+
                     return _wrap_async_stream(resp, on_done)
                 resp = await _orig_async(s, *a, **kw)
                 try:
                     _capture_anthropic(resp, kw)
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in anthropic AsyncMessages.create (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in anthropic AsyncMessages.create (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     return await _orig_async(s, *a, **kw)
                 return resp
 
@@ -364,12 +418,15 @@ def _patch_anthropic(on_response: Callable[..., None]) -> bool:  # type annotati
             return False
 
 
-def _patch_openai(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_openai(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # Covers OpenAI, Azure OpenAI, Groq, Together AI (all use openai SDK).
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from openai.resources.chat.completions import AsyncCompletions, Completions
+
             # SDK-02: Double-patch guard
             _orig_sync = getattr(Completions, "create", None)
             if _orig_sync is None or getattr(_orig_sync, _PATCHED_ATTR, False):
@@ -378,47 +435,67 @@ def _patch_openai(on_response: Callable[..., None]) -> bool:  # type annotation 
             if _orig_async is None or getattr(_orig_async, _PATCHED_ATTR, False):
                 return True
 
-            def _capture_openai(resp: Any, kw: Any) -> None:  # type annotation — wraps arbitrary callable
+            def _capture_openai(
+                resp: Any, kw: Any
+            ) -> None:  # type annotation — wraps arbitrary callable
                 u = getattr(resp, "usage", None)
                 m = getattr(resp, "model", kw.get("model"))
                 if u:
-                    on_response(m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
+                    on_response(
+                        m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0)
+                    )
 
             def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
                 # SDK-01: Wrap streaming response
                 if kw.get("stream"):
                     resp = _orig_sync(s, *a, **kw)
                     m = kw.get("model")
+
                     def on_done(last_chunk: Any) -> None:
                         usage = _extract_stream_usage(last_chunk)
                         if usage:
-                            on_response(m, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                            on_response(
+                                m, usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+                            )
+
                     return _wrap_sync_stream(resp, on_done)
                 resp = _orig_sync(s, *a, **kw)
                 try:
                     _capture_openai(resp, kw)
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in openai Completions.create (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in openai Completions.create (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     return _orig_sync(s, *a, **kw)
                 return resp
 
-            async def _pa(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
+            async def _pa(
+                s: Any, *a: Any, **kw: Any
+            ) -> Any:  # type annotation — wraps arbitrary callable
                 # SDK-01: Wrap async streaming response
                 if kw.get("stream"):
                     resp = await _orig_async(s, *a, **kw)
                     m = kw.get("model")
+
                     def on_done(last_chunk: Any) -> None:
                         usage = _extract_stream_usage(last_chunk)
                         if usage:
-                            on_response(m, usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                            on_response(
+                                m, usage.get("input_tokens", 0), usage.get("output_tokens", 0)
+                            )
+
                     return _wrap_async_stream(resp, on_done)
                 resp = await _orig_async(s, *a, **kw)
                 try:
                     _capture_openai(resp, kw)
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in openai AsyncCompletions.create (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in openai AsyncCompletions.create (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     return await _orig_async(s, *a, **kw)
                 return resp
 
@@ -434,11 +511,14 @@ def _patch_openai(on_response: Callable[..., None]) -> bool:  # type annotation 
             return False
 
 
-def _patch_google(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_google(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             import google.generativeai as genai
+
             # SDK-02: Double-patch guard
             _orig = getattr(genai.GenerativeModel, "generate_content", None)
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
@@ -450,10 +530,17 @@ def _patch_google(on_response: Callable[..., None]) -> bool:  # type annotation 
                     u = getattr(resp, "usage_metadata", None)
                     m = getattr(s, "model_name", None)
                     if u:
-                        on_response(m, getattr(u, "prompt_token_count", 0), getattr(u, "candidates_token_count", 0))
+                        on_response(
+                            m,
+                            getattr(u, "prompt_token_count", 0),
+                            getattr(u, "candidates_token_count", 0),
+                        )
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in google generate_content (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in google generate_content (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     return _orig(s, *a, **kw)
                 return resp
 
@@ -466,11 +553,14 @@ def _patch_google(on_response: Callable[..., None]) -> bool:  # type annotation 
             return False
 
 
-def _patch_cohere(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_cohere(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             import cohere
+
             # SDK-02: Double-patch guard
             _orig = getattr(cohere.Client, "chat", None)
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
@@ -483,10 +573,17 @@ def _patch_cohere(on_response: Callable[..., None]) -> bool:  # type annotation 
                     tokens = getattr(meta, "tokens", None) if meta else None
                     m = kw.get("model", "command-r")
                     if tokens:
-                        on_response(m, getattr(tokens, "input_tokens", 0), getattr(tokens, "output_tokens", 0))
+                        on_response(
+                            m,
+                            getattr(tokens, "input_tokens", 0),
+                            getattr(tokens, "output_tokens", 0),
+                        )
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in cohere Client.chat (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in cohere Client.chat (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     return _orig(s, *a, **kw)
                 return resp
 
@@ -499,11 +596,14 @@ def _patch_cohere(on_response: Callable[..., None]) -> bool:  # type annotation 
             return False
 
 
-def _patch_mistral(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_mistral(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from mistralai.client import MistralClient
+
             # SDK-02: Double-patch guard
             _orig = getattr(MistralClient, "chat", None)
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
@@ -515,10 +615,15 @@ def _patch_mistral(on_response: Callable[..., None]) -> bool:  # type annotation
                     u = getattr(resp, "usage", None)
                     m = kw.get("model", "mistral-small-latest")
                     if u:
-                        on_response(m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
+                        on_response(
+                            m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0)
+                        )
                 except (TypeError, AttributeError, RuntimeError) as exc:
-                    logger.warning("agentmetrics: patch error in mistral MistralClient.chat (%s), passing through: %s",
-                                   type(exc).__name__, exc)
+                    logger.warning(
+                        "agentmetrics: patch error in mistral MistralClient.chat (%s), passing through: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     return _orig(s, *a, **kw)
                 return resp
 
@@ -531,7 +636,9 @@ def _patch_mistral(on_response: Callable[..., None]) -> bool:  # type annotation
             return False
 
 
-def _patch_langchain(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_langchain(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # LangChain BaseCallbackHandler covers LangGraph + CrewAI + any chain.
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
@@ -539,7 +646,9 @@ def _patch_langchain(on_response: Callable[..., None]) -> bool:  # type annotati
             from langchain_core.callbacks.base import BaseCallbackHandler
 
             class _CB(BaseCallbackHandler):
-                def on_llm_end(self, response: Any, **kwargs: Any) -> None:  # type annotation — wraps arbitrary callable
+                def on_llm_end(
+                    self, response: Any, **kwargs: Any
+                ) -> None:  # type annotation — wraps arbitrary callable
                     try:
                         for gl in response.generations:
                             for g in gl:
@@ -547,12 +656,18 @@ def _patch_langchain(on_response: Callable[..., None]) -> bool:  # type annotati
                                 u = info.get("usage") or {}
                                 m = info.get("model_name") or info.get("model")
                                 if u:
-                                    on_response(m, u.get("prompt_tokens", 0), u.get("completion_tokens", 0))
+                                    on_response(
+                                        m, u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
+                                    )
                     except (TypeError, AttributeError, RuntimeError) as exc:
-                        logger.warning("agentmetrics: patch error in langchain on_llm_end (%s), passing through: %s",
-                                       type(exc).__name__, exc)
+                        logger.warning(
+                            "agentmetrics: patch error in langchain on_llm_end (%s), passing through: %s",
+                            type(exc).__name__,
+                            exc,
+                        )
 
             from langchain_core.callbacks.manager import get_callback_manager
+
             try:
                 get_callback_manager().add_handler(_CB())
             except (TypeError, AttributeError, RuntimeError) as exc:
@@ -563,7 +678,9 @@ def _patch_langchain(on_response: Callable[..., None]) -> bool:  # type annotati
             return False
 
 
-def _patch_llamaindex(on_response: Callable[..., None]) -> bool:  # type annotation — wraps arbitrary callable
+def _patch_llamaindex(
+    on_response: Callable[..., None],
+) -> bool:  # type annotation — wraps arbitrary callable
     # SEC-J01: Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
@@ -576,7 +693,9 @@ def _patch_llamaindex(on_response: Callable[..., None]) -> bool:  # type annotat
                 event_starts_to_ignore: ClassVar[list[str]] = []
                 event_ends_to_ignore: ClassVar[list[str]] = []
 
-                def on_event_end(self, event_type: Any, payload: Any = None, event_id: str = "", **kwargs: Any) -> None:  # type annotation — wraps arbitrary callable
+                def on_event_end(
+                    self, event_type: Any, payload: Any = None, event_id: str = "", **kwargs: Any
+                ) -> None:  # type annotation — wraps arbitrary callable
                     if event_type != CBEventType.LLM:
                         return
                     try:
@@ -587,8 +706,11 @@ def _patch_llamaindex(on_response: Callable[..., None]) -> bool:  # type annotat
                         if u:
                             on_response(m, u.get("prompt_tokens", 0), u.get("completion_tokens", 0))
                     except (TypeError, AttributeError, RuntimeError) as exc:
-                        logger.warning("agentmetrics: patch error in llamaindex on_event_end (%s), passing through: %s",
-                                       type(exc).__name__, exc)
+                        logger.warning(
+                            "agentmetrics: patch error in llamaindex on_event_end (%s), passing through: %s",
+                            type(exc).__name__,
+                            exc,
+                        )
 
                 def start_trace(self, trace_id: str | None = None) -> None:
                     pass
@@ -596,10 +718,18 @@ def _patch_llamaindex(on_response: Callable[..., None]) -> bool:  # type annotat
                 def end_trace(self, trace_id: str | None = None, trace_map: Any = None) -> None:
                     pass
 
-                def on_event_start(self, event_type: Any, payload: Any = None, event_id: str = "", parent_id: str = "", **kwargs: Any) -> None:  # type annotation — wraps arbitrary callable
+                def on_event_start(
+                    self,
+                    event_type: Any,
+                    payload: Any = None,
+                    event_id: str = "",
+                    parent_id: str = "",
+                    **kwargs: Any,
+                ) -> None:  # type annotation — wraps arbitrary callable
                     pass
 
             from llama_index.core import Settings
+
             if Settings.callback_manager is None:
                 Settings.callback_manager = CallbackManager()
             Settings.callback_manager.add_handler(_CB())
@@ -617,7 +747,7 @@ def _count_loops(tool_calls: list, threshold: int = _TOOL_LOOP_THRESHOLD) -> int
     count = 0
     i = 0
     while i <= len(names) - threshold:
-        if len(set(names[i: i + threshold])) == 1:
+        if len(set(names[i : i + threshold])) == 1:
             count += 1
             i += threshold  # skip past this loop
         else:
@@ -648,11 +778,15 @@ class Tracker:
     ) -> None:
         global _scrub_fn
         if self._client is not None:
-            logger.warning("agentmetrics: configure() called more than once; overwriting previous configuration")
+            logger.warning(
+                "agentmetrics: configure() called more than once; overwriting previous configuration"
+            )
         self._api_key = api_key or None
         self._environment = environment
         self._sample_rate = max(0.0, min(1.0, sample_rate))
-        self._client = HttpClient(api_key=api_key, base_url=base_url, compress=compress, allow_insecure=allow_insecure)
+        self._client = HttpClient(
+            api_key=api_key, base_url=base_url, compress=compress, allow_insecure=allow_insecure
+        )
         self._batch = _BatchSender(self._client, max_size=batch_size, flush_interval=flush_interval)
         # SEC-J02: Register the scrub function hook
         _scrub_fn = scrub_fn
@@ -669,13 +803,13 @@ class Tracker:
             return
         installed = []
         for fn, name in [
-            (_patch_litellm,    "litellm"),
-            (_patch_anthropic,  "anthropic"),
-            (_patch_openai,     "openai"),
-            (_patch_google,     "google-generativeai"),
-            (_patch_cohere,     "cohere"),
-            (_patch_mistral,    "mistralai"),
-            (_patch_langchain,  "langchain"),
+            (_patch_litellm, "litellm"),
+            (_patch_anthropic, "anthropic"),
+            (_patch_openai, "openai"),
+            (_patch_google, "google-generativeai"),
+            (_patch_cohere, "cohere"),
+            (_patch_mistral, "mistralai"),
+            (_patch_langchain, "langchain"),
             (_patch_llamaindex, "llama-index"),
         ]:
             if fn(self._on_llm_response):
@@ -684,7 +818,14 @@ class Tracker:
         if installed:
             logger.debug("agentmetrics: instrumented %s", ", ".join(installed))
 
-    def _on_llm_response(self, model: str | None, input_tokens: int, output_tokens: int, cache_read: int = 0, cache_write: int = 0) -> None:
+    def _on_llm_response(
+        self,
+        model: str | None,
+        input_tokens: int,
+        output_tokens: int,
+        cache_read: int = 0,
+        cache_write: int = 0,
+    ) -> None:
         tokens = _llm_token_accumulator.get()
         if tokens is not None:
             tokens["model"] = model or tokens.get("model")
@@ -696,27 +837,46 @@ class Tracker:
             if cache_write:
                 tokens["cache_write_tokens"] = tokens.get("cache_write_tokens", 0) + cache_write
 
-    def track(self, agent_id: str, metadata: dict | None = None) -> Callable[[Any], Any]:  # type annotation — wraps arbitrary callable
+    def track(
+        self, agent_id: str, metadata: dict | None = None
+    ) -> Callable[[Any], Any]:  # type annotation — wraps arbitrary callable
         def decorator(func: Any) -> Any:  # type annotation — wraps arbitrary callable
             if asyncio.iscoroutinefunction(func):
+
                 @functools.wraps(func)
-                async def async_wrapper(*args: Any, **kwargs: Any) -> Any:  # type annotation — wraps arbitrary callable
+                async def async_wrapper(
+                    *args: Any, **kwargs: Any
+                ) -> Any:  # type annotation — wraps arbitrary callable
                     if not self.is_configured:
-                        logger.warning("agentmetrics: configure() was not called before tracking agent '%s'", agent_id)
+                        logger.warning(
+                            "agentmetrics: configure() was not called before tracking agent '%s'",
+                            agent_id,
+                        )
                         return await func(*args, **kwargs)
                     return await self._run_async(func, agent_id, args, kwargs, metadata)
+
                 return async_wrapper
             else:
+
                 @functools.wraps(func)
-                def sync_wrapper(*args: Any, **kwargs: Any) -> Any:  # type annotation — wraps arbitrary callable
+                def sync_wrapper(
+                    *args: Any, **kwargs: Any
+                ) -> Any:  # type annotation — wraps arbitrary callable
                     if not self.is_configured:
-                        logger.warning("agentmetrics: configure() was not called before tracking agent '%s'", agent_id)
+                        logger.warning(
+                            "agentmetrics: configure() was not called before tracking agent '%s'",
+                            agent_id,
+                        )
                         return func(*args, **kwargs)
                     return self._run_sync(func, agent_id, args, kwargs, metadata)
+
                 return sync_wrapper
+
         return decorator
 
-    def step(self, name: str, step_type: str = "custom", metadata: dict | None = None) -> _StepContext:
+    def step(
+        self, name: str, step_type: str = "custom", metadata: dict | None = None
+    ) -> _StepContext:
         return _StepContext(name, step_type=step_type, metadata=metadata)
 
     def tool(self, name: str, metadata: dict | None = None) -> _ToolContext:
@@ -725,17 +885,22 @@ class Tracker:
     def score(self, name: str, value: float) -> None:
         scores = _score_accumulator.get()
         if scores is None:
-            logger.warning("agentmetrics: score() called outside a tracked function; score '%s' ignored", name)
+            logger.warning(
+                "agentmetrics: score() called outside a tracked function; score '%s' ignored", name
+            )
             return
         scores[name] = value
 
-    def _run_sync(self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None) -> Any:  # type annotation — wraps arbitrary callable
+    def _run_sync(
+        self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
+    ) -> Any:  # type annotation — wraps arbitrary callable
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # SDK-06: Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
             logger.debug(
                 "agentmetrics: run sampled out (sample_rate=%.2f, trace_id=%s)",
-                self._sample_rate, _tid,
+                self._sample_rate,
+                _tid,
             )
             return func(*args, **kwargs)
         parent_trace_id = _current_trace_id.get()
@@ -765,15 +930,30 @@ class Tracker:
             _tool_call_accumulator.reset(t4)
             _llm_token_accumulator.reset(t5)
             _score_accumulator.reset(t6)
-            self._send(trace_id, agent_id, status, duration_ms, error_msg, steps, tools, tok_acc, extra_metadata, parent_trace_id=parent_trace_id, scores=scores)
+            self._send(
+                trace_id,
+                agent_id,
+                status,
+                duration_ms,
+                error_msg,
+                steps,
+                tools,
+                tok_acc,
+                extra_metadata,
+                parent_trace_id=parent_trace_id,
+                scores=scores,
+            )
 
-    async def _run_async(self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None) -> Any:  # type annotation — wraps arbitrary callable
+    async def _run_async(
+        self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
+    ) -> Any:  # type annotation — wraps arbitrary callable
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # SDK-06: Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
             logger.debug(
                 "agentmetrics: run sampled out (sample_rate=%.2f, trace_id=%s)",
-                self._sample_rate, _tid,
+                self._sample_rate,
+                _tid,
             )
             return await func(*args, **kwargs)
         parent_trace_id = _current_trace_id.get()
@@ -803,7 +983,19 @@ class Tracker:
             _tool_call_accumulator.reset(t4)
             _llm_token_accumulator.reset(t5)
             _score_accumulator.reset(t6)
-            self._send(trace_id, agent_id, status, duration_ms, error_msg, steps, tools, tok_acc, extra_metadata, parent_trace_id=parent_trace_id, scores=scores)
+            self._send(
+                trace_id,
+                agent_id,
+                status,
+                duration_ms,
+                error_msg,
+                steps,
+                tools,
+                tok_acc,
+                extra_metadata,
+                parent_trace_id=parent_trace_id,
+                scores=scores,
+            )
 
     def _send(
         self,
@@ -824,14 +1016,14 @@ class Tracker:
         loop_count = _count_loops(tool_calls)
 
         ev = AgentEndEvent(agent_id=agent_id, platform="python")
-        ev.trace_id   = trace_id
-        ev.status     = status
+        ev.trace_id = trace_id
+        ev.status = status
         ev.duration_ms = round(duration_ms, 2)
-        ev.error       = error_msg
-        ev.step_count  = len(steps)
-        ev.tool_calls  = len(tool_calls)
+        ev.error = error_msg
+        ev.step_count = len(steps)
+        ev.tool_calls = len(tool_calls)
         ev.tool_errors = sum(1 for t in tool_calls if t.get("status") == "failed")
-        ev.tool_names  = list({t["name"] for t in tool_calls})
+        ev.tool_names = list({t["name"] for t in tool_calls})
 
         if loop_count:
             ev.loop_count = loop_count
@@ -842,20 +1034,26 @@ class Tracker:
             ev.parent_trace_id = parent_trace_id
 
         if tok_acc:
-            ev.model         = tok_acc.get("model")
-            ev.input_tokens  = tok_acc.get("input_tokens", 0)
+            ev.model = tok_acc.get("model")
+            ev.input_tokens = tok_acc.get("input_tokens", 0)
             ev.output_tokens = tok_acc.get("output_tokens", 0)
-            ev.llm_calls     = tok_acc.get("llm_calls", 0) or 0
+            ev.llm_calls = tok_acc.get("llm_calls", 0) or 0
             cr = tok_acc.get("cache_read_tokens", 0)
             cw = tok_acc.get("cache_write_tokens", 0)
             if cr:
                 ev.cache_read_tokens = cr
             if cw:
                 ev.cache_write_tokens = cw
-            ev.estimated_cost_usd = _shared_estimate_cost(
-                ev.model or "", ev.input_tokens, ev.output_tokens,
-                ev.cache_read_tokens, ev.cache_write_tokens,
-            ) or None
+            ev.estimated_cost_usd = (
+                _shared_estimate_cost(
+                    ev.model or "",
+                    ev.input_tokens,
+                    ev.output_tokens,
+                    ev.cache_read_tokens,
+                    ev.cache_write_tokens,
+                )
+                or None
+            )
 
         meta: dict[str, Any] = {}
         if self._environment:
@@ -872,6 +1070,7 @@ class Tracker:
             ev.metadata = meta
 
         from agentmetrics import __version__ as _SDK_VERSION
+
         ev.sdk_version = _SDK_VERSION
 
         # SEC-J02: Apply scrub function before sending
@@ -884,4 +1083,3 @@ class Tracker:
     def flush(self, timeout: float = 10.0) -> None:
         if self._batch:
             self._batch.flush(timeout=timeout)
-

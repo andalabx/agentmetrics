@@ -5,22 +5,22 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 _SECRET_PATTERNS = [
-    re.compile(r'sk-[A-Za-z0-9]{20,}'),
-    re.compile(r'Bearer [A-Za-z0-9._\-]{20,}'),
-    re.compile(r'(?i)password\s*[:=]\s*\S+'),
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    re.compile(r"Bearer [A-Za-z0-9._\-]{20,}"),
+    re.compile(r"(?i)password\s*[:=]\s*\S+"),
 ]
 
 
 class EventCreate(BaseModel):
     # v2 canonical identity fields
-    event_id: str | None = Field(None, max_length=64)   # UUID v4, used for idempotency on retry
+    event_id: str | None = Field(None, max_length=64)  # UUID v4, used for idempotency on retry
     trace_id: str = Field(..., max_length=255)
     session_id: str | None = Field(None, max_length=255)  # OpenClaw session identifier
-    run_id: str | None = Field(None, max_length=255)      # OpenClaw run identifier
+    run_id: str | None = Field(None, max_length=255)  # OpenClaw run identifier
     agent_id: str = Field(..., max_length=255)
-    platform: str | None = Field(None, max_length=64)     # "openclaw" | "python" | "javascript"
+    platform: str | None = Field(None, max_length=64)  # "openclaw" | "python" | "javascript"
     event_name: str | None = Field(None, max_length=128)  # "agent_end" | "session_metrics" etc.
-    ts: int | None = None                                  # Unix ms timestamp from client
+    ts: int | None = None  # Unix ms timestamp from client
     status: Literal["success", "failed", "timeout", "killed", "cancelled"]
     duration_ms: float | None = Field(None, ge=0)
     cost_usd: float = Field(0.0, ge=0)
@@ -61,13 +61,13 @@ class EventCreate(BaseModel):
     # SDK version that emitted this event
     sdk_version: str | None = Field(None, max_length=32)
     # Infra / dimension tagging
-    host_id               : str | None = Field(None, max_length=255)
-    workflow_id           : str | None = Field(None, max_length=255)
-    skill_name            : str | None = Field(None, max_length=255)
-    toolset               : str | None = Field(None, max_length=100)
+    host_id: str | None = Field(None, max_length=255)
+    workflow_id: str | None = Field(None, max_length=255)
+    skill_name: str | None = Field(None, max_length=255)
+    toolset: str | None = Field(None, max_length=100)
     # Security audit fields (from Hermes plugin agent_end)
-    secrets_blocked_count : int | None = Field(None, ge=0, le=1_000_000)
-    pii_detected_count    : int | None = Field(None, ge=0, le=1_000_000)
+    secrets_blocked_count: int | None = Field(None, ge=0, le=1_000_000)
+    pii_detected_count: int | None = Field(None, ge=0, le=1_000_000)
     # Catch-all for future fields
     metadata: dict[str, Any] | None = None
 

@@ -2,6 +2,7 @@
 Rule-based recommendation engine.
 Rules use actual usage data (model, token ratios, cache hit rate) for honest savings estimates.
 """
+
 import logging
 import uuid
 
@@ -16,17 +17,17 @@ logger = logging.getLogger(__name__)
 # Cheaper alternatives for common expensive models
 # Format: { expensive_model_substring: (suggested_model, typical_cost_reduction_pct) }
 _CHEAPER_ALTERNATIVES = {
-    "gpt-4o":           ("gpt-4o-mini",             0.97),  # 97% cheaper
-    "gpt-4-turbo":      ("gpt-4o-mini",             0.92),
-    "gpt-4":            ("gpt-4o-mini",             0.90),
-    "claude-opus":      ("claude-sonnet",           0.80),
-    "claude-3-opus":    ("claude-3-5-sonnet",       0.80),
-    "claude-sonnet":    ("claude-haiku",            0.75),
-    "claude-3-sonnet":  ("claude-3-haiku",          0.75),
-    "gemini-1.5-pro":   ("gemini-1.5-flash",        0.87),
-    "gemini-pro":       ("gemini-flash",            0.80),
-    "o1":               ("gpt-4o",                  0.80),
-    "o3":               ("o1-mini",                 0.85),
+    "gpt-4o": ("gpt-4o-mini", 0.97),  # 97% cheaper
+    "gpt-4-turbo": ("gpt-4o-mini", 0.92),
+    "gpt-4": ("gpt-4o-mini", 0.90),
+    "claude-opus": ("claude-sonnet", 0.80),
+    "claude-3-opus": ("claude-3-5-sonnet", 0.80),
+    "claude-sonnet": ("claude-haiku", 0.75),
+    "claude-3-sonnet": ("claude-3-haiku", 0.75),
+    "gemini-1.5-pro": ("gemini-1.5-flash", 0.87),
+    "gemini-pro": ("gemini-flash", 0.80),
+    "o1": ("gpt-4o", 0.80),
+    "o3": ("o1-mini", 0.85),
 }
 
 
@@ -70,7 +71,8 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
             cache_write_json = "(run_metadata->>'cache_write_tokens')::numeric::bigint"
 
         # Top model per agent (by run count)
-        model_rows = db.execute(text(f"""
+        model_rows = db.execute(
+            text(f"""
             SELECT agent_id, model,
                    COUNT(*) AS cnt,
                    SUM(cost_usd) AS model_cost
@@ -81,7 +83,9 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
               {_nsm}
             GROUP BY agent_id, model
             ORDER BY agent_id, cnt DESC
-        """), params).fetchall()
+        """),
+            params,
+        ).fetchall()
 
         top_models: dict[str, dict] = {}
         for row in model_rows:
@@ -90,7 +94,8 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
                 top_models[aid] = {"model": row[1], "model_cost": float(row[3] or 0)}
 
         # Cache token data per agent (use promoted columns with JSONB fallback)
-        cache_rows = db.execute(text(f"""
+        cache_rows = db.execute(
+            text(f"""
             SELECT agent_id,
                    SUM(input_tokens) AS input_tokens,
                    COALESCE(SUM(COALESCE(cache_read_tokens,  {cache_read_json})), 0) AS cache_read,
@@ -100,13 +105,15 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
               AND agent_id IN ({placeholders})
               {_nsm}
             GROUP BY agent_id
-        """), params).fetchall()
+        """),
+            params,
+        ).fetchall()
 
         cache_data: dict[str, dict] = {
             row[0]: {
-                "input_tokens":    int(row[1] or 0),
-                "cache_read":      int(row[2] or 0),
-                "cache_write":     int(row[3] or 0),
+                "input_tokens": int(row[1] or 0),
+                "cache_read": int(row[2] or 0),
+                "cache_write": int(row[3] or 0),
             }
             for row in cache_rows
         }
@@ -116,12 +123,12 @@ def enrich_agents_data(org_id: str, agents_data: list[dict], db: Session) -> lis
             model_info = top_models.get(aid, {})
             cache_info = cache_data.get(aid, {})
 
-            agent["top_model"]         = model_info.get("model")
-            agent["top_model_cost"]    = model_info.get("model_cost", 0.0)
+            agent["top_model"] = model_info.get("model")
+            agent["top_model_cost"] = model_info.get("model_cost", 0.0)
             agent["cache_read_tokens"] = cache_info.get("cache_read", 0)
             agent["cache_write_tokens"] = cache_info.get("cache_write", 0)
             agent["total_input_tokens"] = cache_info.get("input_tokens", 0)
-            agent["already_caching"]   = cache_info.get("cache_read", 0) > 0
+            agent["already_caching"] = cache_info.get("cache_read", 0) > 0
 
     except Exception as exc:
         logger.warning("[recommendations] enrich_agents_data failed: %s", exc)
@@ -137,18 +144,18 @@ def run_basic_rules(agents_data: list) -> list[Recommendation]:
     recommendations = []
 
     for agent in agents_data:
-        agent_id     = agent.get("agent_id", "")
-        total_calls  = agent.get("total_calls", 0)
-        failed       = agent.get("failed", 0)
-        total_cost   = agent.get("total_cost", 0.0)
-        avg_cost     = agent.get("avg_cost", 0.0)
+        agent_id = agent.get("agent_id", "")
+        total_calls = agent.get("total_calls", 0)
+        failed = agent.get("failed", 0)
+        total_cost = agent.get("total_cost", 0.0)
+        avg_cost = agent.get("avg_cost", 0.0)
         success_rate = agent.get("success_rate", 100.0)
 
         # Enriched fields (may be absent if enrich failed)
-        top_model           = agent.get("top_model")
-        already_caching     = agent.get("already_caching", False)
+        top_model = agent.get("top_model")
+        already_caching = agent.get("already_caching", False)
         agent.get("cache_read_tokens", 0)
-        total_input_tokens  = agent.get("total_input_tokens", 0)
+        total_input_tokens = agent.get("total_input_tokens", 0)
 
         if total_calls == 0:
             continue
@@ -157,24 +164,28 @@ def run_basic_rules(agents_data: list) -> list[Recommendation]:
 
         if failed > 0:
             # Savings = actual cost of failed runs (they're wasted spend)
-            wasted   = round(failed * avg_cost, 6)
-            severity = "high" if failure_rate > 0.20 else ("medium" if failure_rate > 0.05 else "low")
-            recommendations.append(Recommendation(
-                type="error_fix",
-                priority=severity,
-                title=f"Failed runs on '{agent_id}'",
-                description=(
-                    f"{failed} of {total_calls} runs failed ({failure_rate:.0%} failure rate). "
-                    + (
-                        f"Failed runs still consume tokens - ${wasted:.4f} in wasted spend at current volume. "
-                        f"Review the Top Errors section in the agent detail page."
-                        if wasted > 0.0001 else
-                        "Investigate error logs in the agent detail page to find the root cause."
-                    )
-                ),
-                estimated_savings_usd=wasted,
-                agent_id=agent_id,
-            ))
+            wasted = round(failed * avg_cost, 6)
+            severity = (
+                "high" if failure_rate > 0.20 else ("medium" if failure_rate > 0.05 else "low")
+            )
+            recommendations.append(
+                Recommendation(
+                    type="error_fix",
+                    priority=severity,
+                    title=f"Failed runs on '{agent_id}'",
+                    description=(
+                        f"{failed} of {total_calls} runs failed ({failure_rate:.0%} failure rate). "
+                        + (
+                            f"Failed runs still consume tokens - ${wasted:.4f} in wasted spend at current volume. "
+                            f"Review the Top Errors section in the agent detail page."
+                            if wasted > 0.0001
+                            else "Investigate error logs in the agent detail page to find the root cause."
+                        )
+                    ),
+                    estimated_savings_usd=wasted,
+                    agent_id=agent_id,
+                )
+            )
 
         # Only fire if we know the model and there's a concrete cheaper alternative
         if avg_cost > 0.05 and top_model:
@@ -183,18 +194,20 @@ def run_basic_rules(agents_data: list) -> list[Recommendation]:
                 alt_name, reduction = alt
                 # Savings based on actual cost, not a guess
                 potential_saving = round(total_cost * reduction, 4)
-                recommendations.append(Recommendation(
-                    type="model_switch",
-                    priority="medium" if avg_cost > 0.05 else "low",
-                    title=f"Switch '{agent_id}' from {top_model} to {alt_name}",
-                    description=(
-                        f"This agent uses {top_model} at ${avg_cost:.4f}/run. "
-                        f"{alt_name} handles most tasks with similar quality at {int(reduction * 100)}% lower cost. "
-                        f"Based on {total_calls} runs, switching could save ~${potential_saving:.4f} at current volume."
-                    ),
-                    estimated_savings_usd=potential_saving,
-                    agent_id=agent_id,
-                ))
+                recommendations.append(
+                    Recommendation(
+                        type="model_switch",
+                        priority="medium" if avg_cost > 0.05 else "low",
+                        title=f"Switch '{agent_id}' from {top_model} to {alt_name}",
+                        description=(
+                            f"This agent uses {top_model} at ${avg_cost:.4f}/run. "
+                            f"{alt_name} handles most tasks with similar quality at {int(reduction * 100)}% lower cost. "
+                            f"Based on {total_calls} runs, switching could save ~${potential_saving:.4f} at current volume."
+                        ),
+                        estimated_savings_usd=potential_saving,
+                        agent_id=agent_id,
+                    )
+                )
 
         # Only suggest if NOT already caching; skip if caching is active
         if total_calls >= 10 and avg_cost > 0 and not already_caching:
@@ -206,53 +219,61 @@ def run_basic_rules(agents_data: list) -> list[Recommendation]:
                 total_input_tokens * cacheable_fraction * 0.90
                 # Estimate cost saved: proportional to input token fraction
                 input_cost_fraction = 0.5  # rough: input tokens ~50% of cost
-                cache_saving = round(total_cost * input_cost_fraction * cacheable_fraction * 0.90, 6)
+                cache_saving = round(
+                    total_cost * input_cost_fraction * cacheable_fraction * 0.90, 6
+                )
             else:
                 cache_saving = round(total_cost * 0.08, 6)  # conservative 8% if no token data
 
-            recommendations.append(Recommendation(
-                type="caching",
-                priority="low",
-                title=f"Enable prompt caching for '{agent_id}'",
-                description=(
-                    f"'{agent_id}' has run {total_calls} times with no prompt cache hits detected. "
-                    f"If your system prompt or instructions are repeated across runs, enabling caching "
-                    f"(supported on Claude and GPT-4o) could reduce input token costs by ~8-15%, "
-                    f"saving ~${cache_saving:.4f} at current volume."
-                ),
-                estimated_savings_usd=cache_saving,
-                agent_id=agent_id,
-            ))
+            recommendations.append(
+                Recommendation(
+                    type="caching",
+                    priority="low",
+                    title=f"Enable prompt caching for '{agent_id}'",
+                    description=(
+                        f"'{agent_id}' has run {total_calls} times with no prompt cache hits detected. "
+                        f"If your system prompt or instructions are repeated across runs, enabling caching "
+                        f"(supported on Claude and GPT-4o) could reduce input token costs by ~8-15%, "
+                        f"saving ~${cache_saving:.4f} at current volume."
+                    ),
+                    estimated_savings_usd=cache_saving,
+                    agent_id=agent_id,
+                )
+            )
 
         if total_calls >= 3 and total_cost == 0.0:
-            recommendations.append(Recommendation(
-                type="instrumentation",
-                priority="medium",
-                title=f"Cost tracking not active for '{agent_id}'",
-                description=(
-                    f"'{agent_id}' has {total_calls} recorded runs but $0 tracked cost. "
-                    f"This usually means the model name isn't being sent or isn't in the "
-                    f"pricing table. Ensure the `model` field is set in your agent's SDK config."
-                ),
-                estimated_savings_usd=0.0,
-                agent_id=agent_id,
-            ))
+            recommendations.append(
+                Recommendation(
+                    type="instrumentation",
+                    priority="medium",
+                    title=f"Cost tracking not active for '{agent_id}'",
+                    description=(
+                        f"'{agent_id}' has {total_calls} recorded runs but $0 tracked cost. "
+                        f"This usually means the model name isn't being sent or isn't in the "
+                        f"pricing table. Ensure the `model` field is set in your agent's SDK config."
+                    ),
+                    estimated_savings_usd=0.0,
+                    agent_id=agent_id,
+                )
+            )
 
         if total_calls >= 5 and success_rate < 80 and failed > 0:
             # Don't double-fire with rule 1 if already there; this is a higher-level rec
             wasted = round(failed * avg_cost, 4)
-            recommendations.append(Recommendation(
-                type="reliability",
-                priority="high",
-                title=f"Reliability issue on '{agent_id}'",
-                description=(
-                    f"Success rate is {success_rate:.1f}% over {total_calls} runs - "
-                    f"below the 80% healthy threshold. "
-                    f"Check the Top Errors section in the agent detail page for recurring patterns."
-                ),
-                estimated_savings_usd=wasted,
-                agent_id=agent_id,
-            ))
+            recommendations.append(
+                Recommendation(
+                    type="reliability",
+                    priority="high",
+                    title=f"Reliability issue on '{agent_id}'",
+                    description=(
+                        f"Success rate is {success_rate:.1f}% over {total_calls} runs - "
+                        f"below the 80% healthy threshold. "
+                        f"Check the Top Errors section in the agent detail page for recurring patterns."
+                    ),
+                    estimated_savings_usd=wasted,
+                    agent_id=agent_id,
+                )
+            )
 
     # Deduplicate same type per agent, sort by priority then savings
     seen: set[str] = set()
@@ -263,10 +284,12 @@ def run_basic_rules(agents_data: list) -> list[Recommendation]:
             seen.add(key)
             deduped.append(rec)
 
-    deduped.sort(key=lambda r: (
-        {"high": 0, "medium": 1, "low": 2}.get(getattr(r, "priority", "low"), 3),
-        -(getattr(r, "estimated_savings_usd", 0) or 0),
-    ))
+    deduped.sort(
+        key=lambda r: (
+            {"high": 0, "medium": 1, "low": 2}.get(getattr(r, "priority", "low"), 3),
+            -(getattr(r, "estimated_savings_usd", 0) or 0),
+        )
+    )
     return deduped[:15]
 
 
@@ -287,10 +310,17 @@ def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> lis
     """
     try:
         oid = id_param(org_id)
-        rows = db.execute(text("""
+        rows = (
+            db.execute(
+                text("""
             SELECT id, agent_id, type, status, priority, title, description, estimated_saving_usd, created_at
             FROM recommendations WHERE org_id = :org_id
-        """), {"org_id": oid}).mappings().all()
+        """),
+                {"org_id": oid},
+            )
+            .mappings()
+            .all()
+        )
         existing = {(r["agent_id"] or "", r["type"]): dict(r) for r in rows}
 
         current: set[tuple[str, str]] = set()
@@ -301,15 +331,23 @@ def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> lis
             row = existing.get(key)
             if row is None:
                 new_id = id_param(uuid.uuid4())
-                db.execute(text("""
+                db.execute(
+                    text("""
                     INSERT INTO recommendations
                         (id, org_id, agent_id, type, priority, title, description, estimated_saving_usd, status)
                     VALUES (:id, :org_id, :agent_id, :type, :priority, :title, :description, :saving, 'open')
-                """), {
-                    "id": new_id, "org_id": oid, "agent_id": rec.agent_id, "type": rec.type,
-                    "priority": rec.priority, "title": rec.title, "description": rec.description,
-                    "saving": rec.estimated_savings_usd,
-                })
+                """),
+                    {
+                        "id": new_id,
+                        "org_id": oid,
+                        "agent_id": rec.agent_id,
+                        "type": rec.type,
+                        "priority": rec.priority,
+                        "title": rec.title,
+                        "description": rec.description,
+                        "saving": rec.estimated_savings_usd,
+                    },
+                )
                 rec.id, rec.status = new_id, "open"
                 synced.append(rec)
                 continue
@@ -317,20 +355,28 @@ def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> lis
             status = "open" if row["status"] == _CLEARED else row["status"]
             changed = (
                 row["status"] != status
-                or row["priority"] != rec.priority or row["title"] != rec.title
+                or row["priority"] != rec.priority
+                or row["title"] != rec.title
                 or row["description"] != rec.description
                 or float(row["estimated_saving_usd"] or 0) != float(rec.estimated_savings_usd or 0)
             )
             if changed:
-                db.execute(text("""
+                db.execute(
+                    text("""
                     UPDATE recommendations
                     SET priority = :priority, title = :title, description = :description,
                         estimated_saving_usd = :saving, status = :status, updated_at = CURRENT_TIMESTAMP
                     WHERE id = :id
-                """), {
-                    "id": row["id"], "priority": rec.priority, "title": rec.title,
-                    "description": rec.description, "saving": rec.estimated_savings_usd, "status": status,
-                })
+                """),
+                    {
+                        "id": row["id"],
+                        "priority": rec.priority,
+                        "title": rec.title,
+                        "description": rec.description,
+                        "saving": rec.estimated_savings_usd,
+                        "status": status,
+                    },
+                )
             rec.id, rec.status = str(row["id"]), status
             if row["created_at"] is not None:
                 rec.created_at = row["created_at"]
@@ -338,9 +384,12 @@ def sync_recommendations(org_id, recs: list[Recommendation], db: Session) -> lis
 
         for key, row in existing.items():
             if key not in current and row["status"] in _ACTIVE_STATUSES:
-                db.execute(text("""
+                db.execute(
+                    text("""
                     UPDATE recommendations SET status = :cleared, updated_at = CURRENT_TIMESTAMP WHERE id = :id
-                """), {"id": row["id"], "cleared": _CLEARED})
+                """),
+                    {"id": row["id"], "cleared": _CLEARED},
+                )
 
         db.commit()
         return synced

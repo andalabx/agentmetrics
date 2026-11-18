@@ -4,6 +4,7 @@ Revision ID: 001
 Revises:
 Create Date: 2026-03-26
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -31,7 +32,12 @@ def upgrade() -> None:
     op.create_table(
         "api_keys",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("org_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "org_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("key_hash", sa.String(255), unique=True, nullable=False),
         sa.Column("name", sa.String(255), server_default="Default"),
         sa.Column("active", sa.Boolean, server_default="true", nullable=False),

@@ -37,15 +37,15 @@ class _RunState:
     )
 
     def __init__(self, agent_id: str, span_id: str) -> None:
-        self.agent_id  = agent_id
-        self.span_id   = span_id
-        self.start_ms  = time.monotonic()
-        self.input_tokens     = 0
-        self.output_tokens    = 0
-        self.cache_read_tokens  = 0
+        self.agent_id = agent_id
+        self.span_id = span_id
+        self.start_ms = time.monotonic()
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cache_read_tokens = 0
         self.cache_write_tokens = 0
-        self.llm_calls   = 0
-        self.tool_calls  = 0
+        self.llm_calls = 0
+        self.tool_calls = 0
         self.tool_errors = 0
         self.tool_names: set[str] = set()
         self.model: str | None = None
@@ -57,7 +57,11 @@ class _RunState:
 def _extract_tokens(response: Any) -> dict:
     """Return a dict with token counts extracted from any known LlamaIndex response shape."""
     for path in [
-        lambda r: getattr(r, "raw", {}).get("usage") if hasattr(r, "raw") and hasattr(getattr(r, "raw", None), "get") else None,
+        lambda r: (
+            getattr(r, "raw", {}).get("usage")
+            if hasattr(r, "raw") and hasattr(getattr(r, "raw", None), "get")
+            else None
+        ),
         lambda r: getattr(r, "additional_kwargs", {}).get("usage"),
         lambda r: getattr(r, "usage", None),
         lambda r: (getattr(r, "metadata", None) or {}).get("usage"),
@@ -67,7 +71,8 @@ def _extract_tokens(response: Any) -> dict:
             if usage and isinstance(usage, dict):
                 return {
                     "input_tokens": usage.get("prompt_tokens") or usage.get("input_tokens", 0),
-                    "output_tokens": usage.get("completion_tokens") or usage.get("output_tokens", 0),
+                    "output_tokens": usage.get("completion_tokens")
+                    or usage.get("output_tokens", 0),
                     "cache_read_tokens": usage.get("cache_read_input_tokens"),
                     "cache_write_tokens": usage.get("cache_creation_input_tokens"),
                     "model": None,
@@ -90,8 +95,12 @@ def _extract_tokens(response: Any) -> dict:
             u = getattr(raw, "usage", None)
             if u:
                 return {
-                    "input_tokens": getattr(u, "prompt_tokens", 0) or getattr(u, "input_tokens", 0) or 0,
-                    "output_tokens": getattr(u, "completion_tokens", 0) or getattr(u, "output_tokens", 0) or 0,
+                    "input_tokens": getattr(u, "prompt_tokens", 0)
+                    or getattr(u, "input_tokens", 0)
+                    or 0,
+                    "output_tokens": getattr(u, "completion_tokens", 0)
+                    or getattr(u, "output_tokens", 0)
+                    or 0,
                     "cache_read_tokens": getattr(u, "cache_read_input_tokens", None),
                     "cache_write_tokens": getattr(u, "cache_creation_input_tokens", None),
                     "model": getattr(raw, "model", None),
@@ -144,7 +153,7 @@ class AgentMetricsEventHandler(BaseEventHandler):
 
     def handle(self, event: BaseEvent) -> None:
         span_id = getattr(event, "span_id", None) or ""
-        state   = self._sh._find_run(span_id)
+        state = self._sh._find_run(span_id)
         if state is None:
             return
 
@@ -153,12 +162,12 @@ class AgentMetricsEventHandler(BaseEventHandler):
             response = getattr(event, "response", None)
             if response:
                 tokens = _extract_tokens(response)
-                state.input_tokens       += tokens.get("input_tokens") or 0
-                state.output_tokens      += tokens.get("output_tokens") or 0
+                state.input_tokens += tokens.get("input_tokens") or 0
+                state.output_tokens += tokens.get("output_tokens") or 0
                 cr = tokens.get("cache_read_tokens")
                 cw = tokens.get("cache_write_tokens")
                 if cr is not None:
-                    state.cache_read_tokens  += cr
+                    state.cache_read_tokens += cr
                 if cw is not None:
                     state.cache_write_tokens += cw
                 if not state.model and tokens.get("model"):
@@ -174,7 +183,11 @@ class AgentMetricsEventHandler(BaseEventHandler):
 
         # INT-07: extract tool errors from the exception field in tool call events
         payload = getattr(event, "payload", None)
-        if payload is not None and isinstance(payload, dict) and payload.get("exception") is not None:
+        if (
+            payload is not None
+            and isinstance(payload, dict)
+            and payload.get("exception") is not None
+        ):
             state.tool_errors = getattr(state, "tool_errors", 0) + 1
 
 
@@ -191,8 +204,8 @@ class AgentMetricsSpanHandler(BaseSpanHandler[SimpleSpan]):
         base_url: str = "http://localhost:8099",
     ) -> None:
         super().__init__()
-        self._client    = HttpClient(api_key=api_key, base_url=base_url)
-        self._agent_id  = agent_id
+        self._client = HttpClient(api_key=api_key, base_url=base_url)
+        self._agent_id = agent_id
         # span_id → RunState (only for top-level agent spans)
         self._runs: dict[str, _RunState] = {}
 
@@ -250,7 +263,7 @@ class AgentMetricsSpanHandler(BaseSpanHandler[SimpleSpan]):
         state = self._runs.pop(id_, None)
         if state:
             state.status = "failed"
-            state.error  = str(err)[:500] if err else None
+            state.error = str(err)[:500] if err else None
             self._emit(state, id_, success=False)
         return self.open_spans.get(id_)
 
@@ -262,23 +275,29 @@ class AgentMetricsSpanHandler(BaseSpanHandler[SimpleSpan]):
     def _emit(self, state: _RunState, trace_id: str, success: bool) -> None:
         duration_ms = (time.monotonic() - state.start_ms) * 1000
         ev = AgentEndEvent(agent_id=state.agent_id, platform="llamaindex")
-        ev.trace_id           = trace_id
-        ev.input_tokens       = state.input_tokens
-        ev.output_tokens      = state.output_tokens
-        ev.cache_read_tokens  = state.cache_read_tokens
+        ev.trace_id = trace_id
+        ev.input_tokens = state.input_tokens
+        ev.output_tokens = state.output_tokens
+        ev.cache_read_tokens = state.cache_read_tokens
         ev.cache_write_tokens = state.cache_write_tokens
-        ev.llm_calls          = state.llm_calls
-        ev.tool_calls         = state.tool_calls
-        ev.tool_errors        = state.tool_errors
-        ev.tool_names         = list(state.tool_names)
-        ev.status             = state.status
-        ev.duration_ms        = round(duration_ms, 2)
-        ev.error              = state.error
-        ev.model              = state.model
-        ev.estimated_cost_usd = estimate_cost(
-            state.model or "", state.input_tokens, state.output_tokens,
-            state.cache_read_tokens, state.cache_write_tokens,
-        ) or None
+        ev.llm_calls = state.llm_calls
+        ev.tool_calls = state.tool_calls
+        ev.tool_errors = state.tool_errors
+        ev.tool_names = list(state.tool_names)
+        ev.status = state.status
+        ev.duration_ms = round(duration_ms, 2)
+        ev.error = state.error
+        ev.model = state.model
+        ev.estimated_cost_usd = (
+            estimate_cost(
+                state.model or "",
+                state.input_tokens,
+                state.output_tokens,
+                state.cache_read_tokens,
+                state.cache_write_tokens,
+            )
+            or None
+        )
         self._client.fire_and_forget(ev.to_payload())
 
     def flush(self, timeout: float = 10.0) -> None:
@@ -290,8 +309,10 @@ def register_handler(handler: Any) -> None:
     """Register a LlamaIndex handler without clobbering an existing callback manager."""
     try:
         from llama_index.core import Settings
+
         if Settings.callback_manager is None:
             from llama_index.core.callbacks import CallbackManager
+
             Settings.callback_manager = CallbackManager([handler])
         else:
             Settings.callback_manager.add_handler(handler)
@@ -317,7 +338,7 @@ def instrument(
     """
     from llama_index.core.instrumentation import root_dispatcher
 
-    span_handler  = AgentMetricsSpanHandler(api_key=api_key, agent_id=agent_id, base_url=base_url)
+    span_handler = AgentMetricsSpanHandler(api_key=api_key, agent_id=agent_id, base_url=base_url)
     event_handler = AgentMetricsEventHandler(span_handler=span_handler)
 
     root_dispatcher.add_span_handler(span_handler)

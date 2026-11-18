@@ -34,7 +34,9 @@ def _install_plugin_files() -> None:
     except Exception as exc:
         # Never fail the pip install because of this.
         print(f"  [agentmetrics] Could not copy plugin.yaml: {exc}")
-        print("  Copy it manually from the package to ~/.hermes/plugins/observability/agentmetrics/")
+        print(
+            "  Copy it manually from the package to ~/.hermes/plugins/observability/agentmetrics/"
+        )
 
 
 class _PostInstall(install):

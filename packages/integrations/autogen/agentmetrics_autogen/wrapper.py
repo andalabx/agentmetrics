@@ -31,7 +31,7 @@ class AgentMetricsRunStream:
         agent_id: str = "autogen-agent",
         base_url: str = "http://localhost:8099",
     ) -> None:
-        self._client   = HttpClient(api_key=api_key, base_url=base_url)
+        self._client = HttpClient(api_key=api_key, base_url=base_url)
         self._agent_id = agent_id
 
     def run(self, team: Any, **kwargs: Any) -> _RunContext:
@@ -49,19 +49,19 @@ class _RunContext:
         team: Any,
         run_kwargs: dict[str, Any],
     ) -> None:
-        self._client     = client
-        self._agent_id   = agent_id
-        self._team       = team
+        self._client = client
+        self._agent_id = agent_id
+        self._team = team
         self._run_kwargs = run_kwargs
-        self._trace_id   = str(uuid.uuid4())
-        self._start_ms   = 0.0
-        self._tool_calls  = 0
+        self._trace_id = str(uuid.uuid4())
+        self._start_ms = 0.0
+        self._tool_calls = 0
         self._tool_errors = 0
         self._tool_names: set[str] = set()
-        self._llm_calls    = 0
-        self._input_tokens  = 0
+        self._llm_calls = 0
+        self._input_tokens = 0
         self._output_tokens = 0
-        self._cache_read_tokens  = 0
+        self._cache_read_tokens = 0
         self._cache_write_tokens = 0
         self._status = "success"
         self._error: str | None = None
@@ -79,49 +79,61 @@ class _RunContext:
             self._status = "cancelled"
             duration_ms = (time.monotonic() - self._start_ms) * 1000
             ev = AgentEndEvent(agent_id=self._agent_id, platform="autogen")
-            ev.trace_id           = self._trace_id
-            ev.input_tokens       = self._input_tokens
-            ev.output_tokens      = self._output_tokens
-            ev.cache_read_tokens  = self._cache_read_tokens
+            ev.trace_id = self._trace_id
+            ev.input_tokens = self._input_tokens
+            ev.output_tokens = self._output_tokens
+            ev.cache_read_tokens = self._cache_read_tokens
             ev.cache_write_tokens = self._cache_write_tokens
-            ev.llm_calls          = self._llm_calls
-            ev.tool_calls         = self._tool_calls
-            ev.tool_errors        = self._tool_errors
-            ev.tool_names         = list(self._tool_names)
-            ev.status             = self._status
-            ev.duration_ms        = round(duration_ms, 2)
-            ev.error              = self._error
-            ev.estimated_cost_usd = estimate_cost(
-                "", self._input_tokens, self._output_tokens,
-                self._cache_read_tokens, self._cache_write_tokens,
-            ) or None
+            ev.llm_calls = self._llm_calls
+            ev.tool_calls = self._tool_calls
+            ev.tool_errors = self._tool_errors
+            ev.tool_names = list(self._tool_names)
+            ev.status = self._status
+            ev.duration_ms = round(duration_ms, 2)
+            ev.error = self._error
+            ev.estimated_cost_usd = (
+                estimate_cost(
+                    "",
+                    self._input_tokens,
+                    self._output_tokens,
+                    self._cache_read_tokens,
+                    self._cache_write_tokens,
+                )
+                or None
+            )
             self._client.fire_and_forget(ev.to_payload())
             return False  # do not suppress — let CancelledError propagate
         if exc_type is not None:
             self._status = "failed"
-            self._error  = str(exc_val)
+            self._error = str(exc_val)
         # INT-11: if stream ended normally but no TaskResult was seen, mark as failed
         if exc_type is None and not self._saw_result:
             self._status = "failed"
-            self._error  = "Stream ended without TaskResult (possible cancellation)"
+            self._error = "Stream ended without TaskResult (possible cancellation)"
         duration_ms = (time.monotonic() - self._start_ms) * 1000
         ev = AgentEndEvent(agent_id=self._agent_id, platform="autogen")
-        ev.trace_id           = self._trace_id
-        ev.input_tokens       = self._input_tokens
-        ev.output_tokens      = self._output_tokens
-        ev.cache_read_tokens  = self._cache_read_tokens
+        ev.trace_id = self._trace_id
+        ev.input_tokens = self._input_tokens
+        ev.output_tokens = self._output_tokens
+        ev.cache_read_tokens = self._cache_read_tokens
         ev.cache_write_tokens = self._cache_write_tokens
-        ev.llm_calls          = self._llm_calls
-        ev.tool_calls         = self._tool_calls
-        ev.tool_errors        = self._tool_errors
-        ev.tool_names         = list(self._tool_names)
-        ev.status             = self._status
-        ev.duration_ms        = round(duration_ms, 2)
-        ev.error              = self._error
-        ev.estimated_cost_usd = estimate_cost(
-            "", self._input_tokens, self._output_tokens,
-            self._cache_read_tokens, self._cache_write_tokens,
-        ) or None
+        ev.llm_calls = self._llm_calls
+        ev.tool_calls = self._tool_calls
+        ev.tool_errors = self._tool_errors
+        ev.tool_names = list(self._tool_names)
+        ev.status = self._status
+        ev.duration_ms = round(duration_ms, 2)
+        ev.error = self._error
+        ev.estimated_cost_usd = (
+            estimate_cost(
+                "",
+                self._input_tokens,
+                self._output_tokens,
+                self._cache_read_tokens,
+                self._cache_write_tokens,
+            )
+            or None
+        )
         self._client.fire_and_forget(ev.to_payload())
 
 
@@ -153,22 +165,38 @@ class _TrackingStream:
             self._ctx._llm_calls += 1
             usage = getattr(event, "usage", None) or {}
             if isinstance(usage, dict):
-                self._ctx._input_tokens       += usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0) or 0
-                self._ctx._output_tokens      += usage.get("completion_tokens", 0) or usage.get("output_tokens", 0) or 0
-                self._ctx._cache_read_tokens  += usage.get("cache_read_input_tokens", 0) or 0
+                self._ctx._input_tokens += (
+                    usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0) or 0
+                )
+                self._ctx._output_tokens += (
+                    usage.get("completion_tokens", 0) or usage.get("output_tokens", 0) or 0
+                )
+                self._ctx._cache_read_tokens += usage.get("cache_read_input_tokens", 0) or 0
                 self._ctx._cache_write_tokens += usage.get("cache_creation_input_tokens", 0) or 0
             else:
-                self._ctx._input_tokens       += getattr(usage, "prompt_tokens", 0) or getattr(usage, "input_tokens", 0) or 0
-                self._ctx._output_tokens      += getattr(usage, "completion_tokens", 0) or getattr(usage, "output_tokens", 0) or 0
-                self._ctx._cache_read_tokens  += getattr(usage, "cache_read_input_tokens", 0) or 0
-                self._ctx._cache_write_tokens += getattr(usage, "cache_creation_input_tokens", 0) or 0
+                self._ctx._input_tokens += (
+                    getattr(usage, "prompt_tokens", 0) or getattr(usage, "input_tokens", 0) or 0
+                )
+                self._ctx._output_tokens += (
+                    getattr(usage, "completion_tokens", 0)
+                    or getattr(usage, "output_tokens", 0)
+                    or 0
+                )
+                self._ctx._cache_read_tokens += getattr(usage, "cache_read_input_tokens", 0) or 0
+                self._ctx._cache_write_tokens += (
+                    getattr(usage, "cache_creation_input_tokens", 0) or 0
+                )
 
         elif cls_name == "ToolCallRequestEvent":
             self._ctx._tool_calls += 1
             # tool_call.name may be on event.content or similar
             content = getattr(event, "content", None)
             if content:
-                calls = getattr(content, "content", [content]) if not isinstance(content, list) else content
+                calls = (
+                    getattr(content, "content", [content])
+                    if not isinstance(content, list)
+                    else content
+                )
                 for call in calls:
                     name = getattr(call, "name", None) or getattr(call, "function", {}).get("name")
                     if name:
@@ -178,8 +206,9 @@ class _TrackingStream:
             # INT-09: use structured is_error field, with import guard for resilience
             try:
                 from autogen_agentchat.messages import ToolCallExecutionEvent as _TCE
+
                 if isinstance(event, _TCE):
-                    for result in (event.content if hasattr(event.content, "__iter__") else []):
+                    for result in event.content if hasattr(event.content, "__iter__") else []:
                         if getattr(result, "is_error", False):
                             self._ctx._tool_errors += 1
                         elif isinstance(result, dict) and result.get("is_error"):
@@ -199,6 +228,6 @@ class _TrackingStream:
             stop = getattr(event, "stop_reason", None)
             if stop and "error" in str(stop).lower():
                 self._ctx._status = "failed"
-                self._ctx._error  = str(stop)[:500]
+                self._ctx._error = str(stop)[:500]
             else:
                 self._ctx._status = "success"

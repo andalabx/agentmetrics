@@ -32,7 +32,9 @@ def tmp_wal(tmp_path: pytest.TempPathFactory) -> WriteAheadLog:
 
 
 @pytest.fixture()
-def pipeline(cfg: AgentMetricsConfig, tmp_wal: WriteAheadLog, tmp_path: pytest.TempPathFactory) -> EventPipeline:
+def pipeline(
+    cfg: AgentMetricsConfig, tmp_wal: WriteAheadLog, tmp_path: pytest.TempPathFactory
+) -> EventPipeline:
     # Stub client that always returns 201.
     class _OkClient:
         def post_events(self, payloads: list) -> tuple[int, str]:

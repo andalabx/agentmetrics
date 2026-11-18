@@ -53,7 +53,10 @@ def test_ingest_event_duplicate_trace_id_deduplicated(client):
 
 def test_fleet_briefing_works_on_sqlite(client):
     """The Overview briefing used PostgreSQL-only SQL and failed on the default SQLite install."""
-    client.post("/v1/events", json={"trace_id": "br-1", "agent_id": "a", "status": "success", "cost_usd": 0.5})
+    client.post(
+        "/v1/events",
+        json={"trace_id": "br-1", "agent_id": "a", "status": "success", "cost_usd": 0.5},
+    )
     client.post("/v1/events", json={"trace_id": "br-2", "agent_id": "a", "status": "failed"})
     r = client.get("/v1/fleet/briefing")
     assert r.status_code == 200

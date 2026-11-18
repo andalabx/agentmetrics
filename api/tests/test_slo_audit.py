@@ -2,7 +2,11 @@
 
 
 def _ev(client, trace, **kw):
-    body = {"trace_id": trace, "agent_id": kw.pop("agent_id", "agent-a"), "status": kw.pop("status", "success")}
+    body = {
+        "trace_id": trace,
+        "agent_id": kw.pop("agent_id", "agent-a"),
+        "status": kw.pop("status", "success"),
+    }
     body.update(kw)
     assert client.post("/v1/events", json=body).status_code == 201
 
@@ -63,8 +67,8 @@ def test_slo_freshness_uses_client_timestamp(client):
 def test_audit_summary_policies_and_flags(client):
     _ev(client, "au-1", redaction_policy_version="strict-v1", platform="hermes")
     _ev(client, "au-2", redaction_policy_version="strict-v1-debug", platform="hermes")
-    _ev(client, "au-3", platform="hermes")                       # no policy version
-    _ev(client, "au-4", redaction_policy_version="strict-v1")    # unknown platform
+    _ev(client, "au-3", platform="hermes")  # no policy version
+    _ev(client, "au-4", redaction_policy_version="strict-v1")  # unknown platform
 
     r = client.get("/v1/audit")
     assert r.status_code == 200, r.text
@@ -76,7 +80,11 @@ def test_audit_summary_policies_and_flags(client):
     assert body["platforms"] == {"hermes": 3, "unknown": 1}
 
     reasons = {f["trace_id"]: f["flag_reason"] for f in body["flagged_events"]}
-    assert reasons == {"au-2": "debug_mode", "au-3": "no_policy_version", "au-4": "unknown_platform"}
+    assert reasons == {
+        "au-2": "debug_mode",
+        "au-3": "no_policy_version",
+        "au-4": "unknown_platform",
+    }
     assert all(isinstance(f["timestamp"], str) for f in body["flagged_events"])
 
 

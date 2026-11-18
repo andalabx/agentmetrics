@@ -12,8 +12,13 @@ PG = "postgresql://metrics:s3cr3t-pw@db.internal:5432/agentmetrics"
 def test_mask_db_url_hides_only_the_password():
     assert daemon.mask_db_url(PG) == "postgresql://metrics:***@db.internal:5432/agentmetrics"
     assert "s3cr3t" not in daemon.mask_db_url(PG)
-    assert daemon.mask_db_url("sqlite:////home/me/.local/share/agentmetrics/agentmetrics.db").startswith("sqlite:")
-    assert daemon.mask_db_url("postgresql://db.internal/agentmetrics") == "postgresql://db.internal/agentmetrics"
+    assert daemon.mask_db_url(
+        "sqlite:////home/me/.local/share/agentmetrics/agentmetrics.db"
+    ).startswith("sqlite:")
+    assert (
+        daemon.mask_db_url("postgresql://db.internal/agentmetrics")
+        == "postgresql://db.internal/agentmetrics"
+    )
 
 
 def test_has_secret_only_for_urls_with_a_password():

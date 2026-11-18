@@ -26,7 +26,15 @@ def _sanitize_error(msg: str) -> str:
 
 
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
-_PRIVATE_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa", ".svc", ".cluster.local")
+_PRIVATE_SUFFIXES = (
+    ".localhost",
+    ".local",
+    ".internal",
+    ".lan",
+    ".home.arpa",
+    ".svc",
+    ".cluster.local",
+)
 
 
 def _is_private_host(host: str) -> bool:
@@ -52,9 +60,13 @@ def validate_base_url(base_url: str, allow_insecure: bool = False) -> str:
     """
     parsed = urlparse(base_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise ValueError(f"agentmetrics: base_url must be an http(s) URL with a host, got {base_url!r}")
+        raise ValueError(
+            f"agentmetrics: base_url must be an http(s) URL with a host, got {base_url!r}"
+        )
     if parsed.username or parsed.password:
-        raise ValueError("agentmetrics: base_url must not contain credentials; pass api_key instead")
+        raise ValueError(
+            "agentmetrics: base_url must not contain credentials; pass api_key instead"
+        )
     insecure_ok = allow_insecure or os.environ.get("AGENTMETRICS_ALLOW_INSECURE") == "1"
     if parsed.scheme == "http" and not _is_private_host(parsed.hostname) and not insecure_ok:
         raise ValueError(
@@ -91,7 +103,8 @@ class HttpClient:
             self._circuit_open_until = time.monotonic() + self._CB_RESET_SECONDS
             logger.warning(
                 "agentmetrics: %d consecutive send failures — pausing delivery for %ds",
-                self._CB_THRESHOLD, self._CB_RESET_SECONDS,
+                self._CB_THRESHOLD,
+                self._CB_RESET_SECONDS,
             )
 
     def _record_success(self) -> None:
@@ -119,8 +132,7 @@ class HttpClient:
             logger.debug("agentmetrics: circuit open, dropping event")
             return
         sanitized = [
-            {**p, "error": _sanitize_error(str(p["error"]))}
-            if p.get("error") else p
+            {**p, "error": _sanitize_error(str(p["error"]))} if p.get("error") else p
             for p in payloads
         ]
         t = threading.Thread(target=self._post_batch_with_retry, args=(sanitized,), daemon=True)
@@ -213,11 +225,12 @@ class HttpClient:
                 logger.warning(
                     "agentmetrics: %d background thread(s) still running after flush timeout (%.1fs). "
                     "Events may not have been delivered.",
-                    len(still_alive), timeout,
+                    len(still_alive),
+                    timeout,
                 )
             self._pending_threads = still_alive
 
 
 def _backoff(attempt: int, base: float = 1.0, cap: float = 16.0) -> float:
     """Exponential backoff with full jitter."""
-    return random.uniform(0, min(cap, base * (2 ** attempt)))
+    return random.uniform(0, min(cap, base * (2**attempt)))

@@ -3,6 +3,7 @@ Alert rule evaluation service.
 Reads enabled alert_rules, checks metrics_hourly data,
 fires alert_events when thresholds are crossed.
 """
+
 import json
 import logging
 import time
@@ -42,20 +43,20 @@ _DEBOUNCE_SECONDS = 60  # 1 minute
 
 # Map frontend metric names → metrics_hourly column names (migration 007)
 _METRIC_COLUMN = {
-    "error_rate":   "error_rate",       # 0.0-1.0 fraction
-    "cost_usd":     "total_cost_usd",   # total cost in window
-    "duration_ms":  "p95_duration_ms",  # p95 latency as proxy for "duration"
-    "loop_count":   "loop_count",
-    "run_count":    "run_count",
+    "error_rate": "error_rate",  # 0.0-1.0 fraction
+    "cost_usd": "total_cost_usd",  # total cost in window
+    "duration_ms": "p95_duration_ms",  # p95 latency as proxy for "duration"
+    "loop_count": "loop_count",
+    "run_count": "run_count",
     # legacy names kept for backward compat
-    "p95_latency":  "p95_duration_ms",
-    "p99_latency":  "p99_duration_ms",
-    "total_cost":   "total_cost_usd",
+    "p95_latency": "p95_duration_ms",
+    "p99_latency": "p99_duration_ms",
+    "total_cost": "total_cost_usd",
     # phase 3 pipeline counters
-    "duplicate_count":      "duplicate_count",
-    "wal_recovered_count":  "wal_recovered_count",
-    "access_denied_count":  "access_denied_count",
-    "dlq_alert_count":      "dlq_alert_count",
+    "duplicate_count": "duplicate_count",
+    "wal_recovered_count": "wal_recovered_count",
+    "access_denied_count": "access_denied_count",
+    "dlq_alert_count": "dlq_alert_count",
     "secrets_blocked_count": None,  # raw events only
 }
 
@@ -102,14 +103,16 @@ def evaluate_alerts(db: Session) -> None:
 
 def _load_rules(db: Session) -> list[dict]:
     try:
-        rows = db.execute(text("""
+        rows = db.execute(
+            text("""
             SELECT r.id, r.org_id, r.agent_id, r.metric, r.operator, r.threshold,
                    r.window_minutes, r.notify_email, o.email AS org_email,
                    o.company_name, o.settings AS org_settings, r.name
             FROM alert_rules r
             JOIN organizations o ON o.id = r.org_id
             WHERE r.enabled = true
-        """)).fetchall()
+        """)
+        ).fetchall()
         rules = []
         for row in rows:
             d = dict(row._mapping)
@@ -126,20 +129,31 @@ def _load_rules(db: Session) -> list[dict]:
 def _evaluate_rule(db: Session, rule: dict) -> None:
     metric_col = _METRIC_COLUMN.get(rule["metric"])
     if not metric_col:
-        logger.debug("[alerts] Unknown metric '%s' for rule %s, skipping", rule["metric"], rule["id"])
+        logger.debug(
+            "[alerts] Unknown metric '%s' for rule %s, skipping", rule["metric"], rule["id"]
+        )
         return
 
     window_hours = max(1, (rule["window_minutes"] or 60) // 60)
     params: dict = {
-        "org_id": str(rule["org_id"]), "window_hours": window_hours, "agent_id": rule.get("agent_id"),
-        "cutoff": timestamp_cutoff(hours=window_hours), "hour_cutoff": hour_cutoff(window_hours),
+        "org_id": str(rule["org_id"]),
+        "window_hours": window_hours,
+        "agent_id": rule.get("agent_id"),
+        "cutoff": timestamp_cutoff(hours=window_hours),
+        "hour_cutoff": hour_cutoff(window_hours),
     }
 
     # Try metrics_hourly first
     actual_value = _query_metrics_hourly(db, metric_col, params, window_hours)
 
     # Fall back to raw events if metrics_hourly is empty
-    if actual_value is None and rule["metric"] in ("error_rate", "cost_usd", "run_count", "loop_count", "secrets_blocked_count"):
+    if actual_value is None and rule["metric"] in (
+        "error_rate",
+        "cost_usd",
+        "run_count",
+        "loop_count",
+        "secrets_blocked_count",
+    ):
         actual_value = _query_events_fallback(db, rule["metric"], params, window_hours)
 
     if actual_value is None:
@@ -150,40 +164,55 @@ def _evaluate_rule(db: Session, rule: dict) -> None:
         return
 
     # Dedup: don't re-fire within the same window
-    already_fired = db.execute(text("""
+    already_fired = db.execute(
+        text("""
         SELECT id FROM alert_events
         WHERE rule_id = :rule_id
           AND fired_at >= :cutoff
         LIMIT 1
-    """), {"rule_id": str(rule["id"]), "cutoff": params["cutoff"]}).fetchone()
+    """),
+        {"rule_id": str(rule["id"]), "cutoff": params["cutoff"]},
+    ).fetchone()
 
     if already_fired:
         return
 
-    db.execute(text("""
+    db.execute(
+        text("""
         INSERT INTO alert_events (id, rule_id, org_id, value, notified, fired_at)
         VALUES (:id, :rule_id, :org_id, :value, false, CURRENT_TIMESTAMP)
-    """), {
-        "id": id_param(uuid.uuid4()), "rule_id": str(rule["id"]),
-        "org_id": str(rule["org_id"]), "value": float(actual_value),
-    })
+    """),
+        {
+            "id": id_param(uuid.uuid4()),
+            "rule_id": str(rule["id"]),
+            "org_id": str(rule["org_id"]),
+            "value": float(actual_value),
+        },
+    )
 
     # Flush so the row exists before we try to update notified
     db.flush()
 
     logger.info(
         "[alerts] Rule '%s' fired: %s %s %s (actual=%.4f)",
-        rule.get("name", rule["id"]), rule["metric"], rule["operator"], threshold, actual_value,
+        rule.get("name", rule["id"]),
+        rule["metric"],
+        rule["operator"],
+        threshold,
+        actual_value,
     )
 
     sent = _send_alert_notification(rule=rule, actual_value=actual_value, threshold=threshold)
 
     # Only mark notified if email actually succeeded
     if sent:
-        db.execute(text("""
+        db.execute(
+            text("""
             UPDATE alert_events SET notified = true
             WHERE rule_id = :rule_id AND fired_at >= :recent
-        """), {"rule_id": str(rule["id"]), "recent": timestamp_cutoff(minutes=1)})
+        """),
+            {"rule_id": str(rule["id"]), "recent": timestamp_cutoff(minutes=1)},
+        )
 
 
 def _query_metrics_hourly(
@@ -193,7 +222,8 @@ def _query_metrics_hourly(
     # agent_filter is either "" or the hardcoded string "AND agent_id = :agent_id" - safe.
     # All user-supplied values travel through named bind params only.
     try:
-        row = db.execute(text(f"""
+        row = db.execute(
+            text(f"""
             SELECT {metric_col}
             FROM metrics_hourly
             WHERE org_id = :org_id
@@ -201,10 +231,13 @@ def _query_metrics_hourly(
               AND hour >= :hour_cutoff
             ORDER BY hour DESC
             LIMIT 1
-        """), {
-            "org_id": params["org_id"], "hour_cutoff": params["hour_cutoff"],
-            "agent_id_filter": params.get("agent_id"),
-        }).fetchone()
+        """),
+            {
+                "org_id": params["org_id"],
+                "hour_cutoff": params["hour_cutoff"],
+                "agent_id_filter": params.get("agent_id"),
+            },
+        ).fetchone()
         return float(row[0]) if row and row[0] is not None else None
     except Exception as exc:
         if "does not exist" in str(exc).lower() or "no such table" in str(exc).lower():
@@ -218,48 +251,63 @@ def _query_events_fallback(
     """Direct query on raw events - used when metrics_hourly has no data yet."""
     agent_id_filter = params.get("agent_id")
     base_params = {
-        "org_id": params["org_id"], "cutoff": params["cutoff"], "agent_id_filter": agent_id_filter,
+        "org_id": params["org_id"],
+        "cutoff": params["cutoff"],
+        "agent_id_filter": agent_id_filter,
     }
     try:
         _nsm = "AND " + json_sql_not_eq("run_metadata", "event_name", "session_metrics")
         if metric == "error_rate":
-            row = db.execute(text(f"""
+            row = db.execute(
+                text(f"""
                 SELECT AVG(CASE WHEN status = 'failed' THEN 1.0 ELSE 0.0 END)
                 FROM events
                 WHERE org_id = :org_id
                   AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
-            """), base_params).fetchone()
+            """),
+                base_params,
+            ).fetchone()
         elif metric == "cost_usd":
-            row = db.execute(text(f"""
+            row = db.execute(
+                text(f"""
                 SELECT SUM(cost_usd)
                 FROM events
                 WHERE org_id = :org_id
                   AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
-            """), base_params).fetchone()
+            """),
+                base_params,
+            ).fetchone()
         elif metric == "run_count":
-            row = db.execute(text(f"""
+            row = db.execute(
+                text(f"""
                 SELECT COUNT(*)
                 FROM events
                 WHERE org_id = :org_id
                   AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
-            """), base_params).fetchone()
+            """),
+                base_params,
+            ).fetchone()
         elif metric == "loop_count":
-            row = db.execute(text(f"""
+            row = db.execute(
+                text(f"""
                 SELECT SUM(loop_count)
                 FROM events
                 WHERE org_id = :org_id
                   AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
-            """), base_params).fetchone()
+            """),
+                base_params,
+            ).fetchone()
         elif metric == "secrets_blocked_count":
-            row = db.execute(text(f"""
+            row = db.execute(
+                text(f"""
                 SELECT COALESCE(SUM(secrets_blocked_count), 0)
                 FROM events
                 WHERE org_id = :org_id
@@ -267,7 +315,9 @@ def _query_events_fallback(
                   AND timestamp >= :cutoff
                   AND secrets_blocked_count IS NOT NULL
                   {_nsm}
-            """), base_params).fetchone()
+            """),
+                base_params,
+            ).fetchone()
         else:
             return None
         return float(row[0]) if row and row[0] is not None else None
@@ -282,14 +332,18 @@ def _send_alert_notification(rule: dict, actual_value: float, threshold: float) 
         return False
     if _is_safe_webhook(webhook_url):
         from app.services.email_service import send_slack_notification
+
         return send_slack_notification(
             webhook_url=webhook_url,
-            rule=rule, actual_value=actual_value, threshold=threshold,
+            rule=rule,
+            actual_value=actual_value,
+            threshold=threshold,
         )
     else:
         logger.warning(
             "[alerts] Rejected webhook URL that does not match allowed Slack prefixes "
-            "(SSRF guard): %.80s", webhook_url,
+            "(SSRF guard): %.80s",
+            webhook_url,
         )
         return False
 
@@ -310,14 +364,17 @@ def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
 
     try:
         # Load rules for this org only
-        rows = db.execute(text("""
+        rows = db.execute(
+            text("""
             SELECT r.id, r.org_id, r.agent_id, r.metric, r.operator, r.threshold,
                    r.window_minutes, r.notify_email, o.email AS org_email,
                    o.company_name, r.name, o.settings AS org_settings
             FROM alert_rules r
             JOIN organizations o ON o.id = r.org_id
             WHERE r.enabled = true AND r.org_id = :org_id
-        """), {"org_id": org_id}).fetchall()
+        """),
+            {"org_id": org_id},
+        ).fetchall()
 
         if not rows:
             return
@@ -348,7 +405,9 @@ def _evaluate_rule_realtime(db: Session, rule: dict) -> None:
 
     window_hours = max(1, (rule["window_minutes"] or 60) // 60)
     params: dict = {
-        "org_id": str(rule["org_id"]), "window_hours": window_hours, "agent_id": rule.get("agent_id"),
+        "org_id": str(rule["org_id"]),
+        "window_hours": window_hours,
+        "agent_id": rule.get("agent_id"),
         "cutoff": timestamp_cutoff(hours=window_hours),
     }
 
@@ -361,31 +420,48 @@ def _evaluate_rule_realtime(db: Session, rule: dict) -> None:
         return
 
     # Dedup: don't re-fire within the window
-    already_fired = db.execute(text("""
+    already_fired = db.execute(
+        text("""
         SELECT id FROM alert_events
         WHERE rule_id = :rule_id
           AND fired_at >= :cutoff
         LIMIT 1
-    """), {"rule_id": str(rule["id"]), "cutoff": params["cutoff"]}).fetchone()
+    """),
+        {"rule_id": str(rule["id"]), "cutoff": params["cutoff"]},
+    ).fetchone()
 
     if already_fired:
         return
 
-    db.execute(text("""
+    db.execute(
+        text("""
         INSERT INTO alert_events (id, rule_id, org_id, value, notified, fired_at)
         VALUES (:id, :rule_id, :org_id, :value, false, CURRENT_TIMESTAMP)
-    """), {
-        "id": id_param(uuid.uuid4()), "rule_id": str(rule["id"]),
-        "org_id": str(rule["org_id"]), "value": float(actual_value),
-    })
+    """),
+        {
+            "id": id_param(uuid.uuid4()),
+            "rule_id": str(rule["id"]),
+            "org_id": str(rule["org_id"]),
+            "value": float(actual_value),
+        },
+    )
 
     db.flush()
-    logger.info("[alerts:realtime] Rule '%s' fired: %s %s %s (actual=%.4f)",
-        rule.get("name", rule["id"]), metric, rule["operator"], threshold, actual_value)
+    logger.info(
+        "[alerts:realtime] Rule '%s' fired: %s %s %s (actual=%.4f)",
+        rule.get("name", rule["id"]),
+        metric,
+        rule["operator"],
+        threshold,
+        actual_value,
+    )
 
     sent = _send_alert_notification(rule=rule, actual_value=actual_value, threshold=threshold)
     if sent:
-        db.execute(text("""
+        db.execute(
+            text("""
             UPDATE alert_events SET notified = true
             WHERE rule_id = :rule_id AND fired_at >= :recent
-        """), {"rule_id": str(rule["id"]), "recent": timestamp_cutoff(minutes=1)})
+        """),
+            {"rule_id": str(rule["id"]), "recent": timestamp_cutoff(minutes=1)},
+        )

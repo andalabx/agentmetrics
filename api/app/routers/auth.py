@@ -60,9 +60,16 @@ def update_me(
         org_settings["slack_webhook"] = validated or None
         org.settings = org_settings
     audit_log.record(
-        db, org, "org.updated", "organization", str(org.id),
+        db,
+        org,
+        "org.updated",
+        "organization",
+        str(org.id),
         # Which fields changed, never the values: the webhook URL is a secret.
-        {"company_name_changed": body.company_name is not None, "slack_webhook_changed": body.slack_webhook is not None},
+        {
+            "company_name_changed": body.company_name is not None,
+            "slack_webhook_changed": body.slack_webhook is not None,
+        },
         request,
     )
     db.commit()

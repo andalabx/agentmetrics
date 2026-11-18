@@ -25,6 +25,7 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     cost = body.cost_usd
     if body.model and body.input_tokens is not None and body.output_tokens is not None:
         from app.core.pricing import calculate_cost
+
         server_cost = calculate_cost(
             body.model,
             body.input_tokens,
@@ -37,20 +38,22 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     # Only fields that have no dedicated column go into run_metadata.
     # Fields promoted to columns in migration 012 are excluded to avoid storing them twice.
     extra = {
-        k: v for k, v in {
-            "model_provider":           body.model_provider,
-            "tool_names":               body.tool_names,
-            "parent_trace_id":          body.parent_trace_id,
-            "event_id":                 body.event_id,
-            "platform":                 body.platform,
-            "event_name":               body.event_name,
-            "session_id":               body.session_id,
-            "run_id":                   body.run_id,
-            "ts":                       body.ts,
+        k: v
+        for k, v in {
+            "model_provider": body.model_provider,
+            "tool_names": body.tool_names,
+            "parent_trace_id": body.parent_trace_id,
+            "event_id": body.event_id,
+            "platform": body.platform,
+            "event_name": body.event_name,
+            "session_id": body.session_id,
+            "run_id": body.run_id,
+            "ts": body.ts,
             "redaction_policy_version": body.redaction_policy_version,
-            "estimated_cost_usd":       body.estimated_cost_usd,
-            "sdk_version":              body.sdk_version,
-        }.items() if v is not None
+            "estimated_cost_usd": body.estimated_cost_usd,
+            "sdk_version": body.sdk_version,
+        }.items()
+        if v is not None
     }
     metadata = {**(body.metadata or {}), **extra}
 
@@ -95,6 +98,7 @@ def _run_realtime_alerts(org_id: str) -> None:
     """Background task: evaluate alert rules using a fresh DB session."""
     from app.database import SessionLocal
     from app.services.alert_service import evaluate_alerts_for_org
+
     db = SessionLocal()
     try:
         evaluate_alerts_for_org(org_id, db)
@@ -102,46 +106,63 @@ def _run_realtime_alerts(org_id: str) -> None:
         db.close()
 
 
-_ALLOWED_COUNTER_COLS = frozenset({
-    "wal_recovered_count", "access_denied_count",
-    "dlq_alert_count", "duplicate_count",
-})
+_ALLOWED_COUNTER_COLS = frozenset(
+    {
+        "wal_recovered_count",
+        "access_denied_count",
+        "dlq_alert_count",
+        "duplicate_count",
+    }
+)
 
 
-def _increment_pipeline_counter(org_id: str, agent_id: str, counter_col: str, amount: int = 1) -> None:
+def _increment_pipeline_counter(
+    org_id: str, agent_id: str, counter_col: str, amount: int = 1
+) -> None:
     """Background task: upsert a pipeline counter column in metrics_hourly."""
     if counter_col not in _ALLOWED_COUNTER_COLS:
-        _logger.error("[events] _increment_pipeline_counter: rejected unknown column %r", counter_col)
+        _logger.error(
+            "[events] _increment_pipeline_counter: rejected unknown column %r", counter_col
+        )
         return
     from datetime import UTC, datetime
 
     from sqlalchemy import text
 
     from app.database import SessionLocal
+
     db = SessionLocal()
     try:
         if IS_SQLITE:
             # Same storage conventions as the SQLite hourly aggregation: dashless-hex org id
             # and an ISO-8601 UTC hour string, so both writers hit the same row.
-            db.execute(text(f"""
+            db.execute(
+                text(f"""
                 INSERT INTO metrics_hourly (id, org_id, agent_id, hour, {counter_col})
                 VALUES (:id, :org_id, :agent_id, :hour, :amount)
                 ON CONFLICT (org_id, agent_id, hour)
                 DO UPDATE SET {counter_col} = COALESCE({counter_col}, 0) + :amount
-            """), {
-                "id": uuid.uuid4().hex,
-                "org_id": uuid.UUID(org_id).hex,
-                "agent_id": agent_id,
-                "hour": datetime.now(UTC).replace(minute=0, second=0, microsecond=0).isoformat(),
-                "amount": amount,
-            })
+            """),
+                {
+                    "id": uuid.uuid4().hex,
+                    "org_id": uuid.UUID(org_id).hex,
+                    "agent_id": agent_id,
+                    "hour": datetime.now(UTC)
+                    .replace(minute=0, second=0, microsecond=0)
+                    .isoformat(),
+                    "amount": amount,
+                },
+            )
         else:
-            db.execute(text(f"""
+            db.execute(
+                text(f"""
                 INSERT INTO metrics_hourly (id, org_id, agent_id, hour, {counter_col})
                 VALUES (gen_random_uuid(), :org_id, :agent_id, date_trunc('hour', now()), :amount)
                 ON CONFLICT (org_id, agent_id, hour)
                 DO UPDATE SET {counter_col} = COALESCE(metrics_hourly.{counter_col}, 0) + :amount
-            """), {"org_id": org_id, "agent_id": agent_id, "amount": amount})
+            """),
+                {"org_id": org_id, "agent_id": agent_id, "amount": amount},
+            )
         db.commit()
     except Exception as exc:
         _logger.warning("[events] _increment_pipeline_counter failed for %s: %s", counter_col, exc)
@@ -150,7 +171,9 @@ def _increment_pipeline_counter(org_id: str, agent_id: str, counter_col: str, am
         db.close()
 
 
-def _track_audit_event(org_id: str, agent_id: str, event_name: str | None, metadata: dict | None) -> None:
+def _track_audit_event(
+    org_id: str, agent_id: str, event_name: str | None, metadata: dict | None
+) -> None:
     """Background task: track audit event types into metrics_hourly pipeline counters."""
     if not event_name or not event_name.startswith("audit_"):
         return
@@ -173,8 +196,14 @@ def _find_existing_event(db: Session, org_id: uuid.UUID, body: EventCreate) -> u
     if body.event_id:
         cond = (Event.event_id == body.event_id,)
     else:
-        cond = (Event.event_id.is_(None), Event.trace_id == body.trace_id, Event.agent_id == body.agent_id)
-    return db.execute(select(Event.id).where(Event.org_id == org_id, *cond).limit(1)).scalar_one_or_none()
+        cond = (
+            Event.event_id.is_(None),
+            Event.trace_id == body.trace_id,
+            Event.agent_id == body.agent_id,
+        )
+    return db.execute(
+        select(Event.id).where(Event.org_id == org_id, *cond).limit(1)
+    ).scalar_one_or_none()
 
 
 def _dedup_key(body: EventCreate) -> tuple[str, ...]:
@@ -244,7 +273,9 @@ def ingest_events_batch(
             # Log field names only; the payload may contain user content.
             _logger.warning(
                 "[batch] Event rejected by validation: %s",
-                "; ".join(".".join(str(p) for p in e["loc"]) + f" ({e['type']})" for e in exc.errors()[:5]),
+                "; ".join(
+                    ".".join(str(p) for p in e["loc"]) + f" ({e['type']})" for e in exc.errors()[:5]
+                ),
             )
 
     # Keys are seeded from the DB, then extended as the batch is processed so duplicates

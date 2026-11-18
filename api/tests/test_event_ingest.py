@@ -16,6 +16,7 @@ def test_duplicate_trace_same_agent_is_deduplicated(client, db):
     assert r2.status_code in (200, 201)
     # Only one row should exist
     from app.models.event import Event
+
     count = db.query(Event).filter_by(trace_id="dup-trace-001").count()
     assert count == 1
 
@@ -28,6 +29,7 @@ def test_same_trace_different_agent_is_not_deduplicated(client, db):
     assert r1.status_code in (200, 201)
     assert r2.status_code in (200, 201)
     from app.models.event import Event
+
     count = db.query(Event).filter_by(trace_id="shared-trace").count()
     assert count == 2
 
@@ -38,54 +40,68 @@ def test_missing_required_fields_returns_422(client):
 
 
 def test_negative_duration_ms_is_rejected(client):
-    r = client.post("/v1/events", json={
-        "trace_id": "t1", "agent_id": "a", "status": "success",
-        "duration_ms": -1,
-    })
+    r = client.post(
+        "/v1/events",
+        json={
+            "trace_id": "t1",
+            "agent_id": "a",
+            "status": "success",
+            "duration_ms": -1,
+        },
+    )
     assert r.status_code == 422
 
 
 def test_negative_cost_usd_is_rejected(client):
-    r = client.post("/v1/events", json={
-        "trace_id": "t2", "agent_id": "a", "status": "success",
-        "cost_usd": -0.01,
-    })
+    r = client.post(
+        "/v1/events",
+        json={
+            "trace_id": "t2",
+            "agent_id": "a",
+            "status": "success",
+            "cost_usd": -0.01,
+        },
+    )
     assert r.status_code == 422
 
 
 def test_oversized_metadata_is_rejected(client):
     big = {"key": "x" * 70_000}
-    r = client.post("/v1/events", json={
-        "trace_id": "t3", "agent_id": "a", "status": "success",
-        "metadata": big,
-    })
+    r = client.post(
+        "/v1/events",
+        json={
+            "trace_id": "t3",
+            "agent_id": "a",
+            "status": "success",
+            "metadata": big,
+        },
+    )
     assert r.status_code == 422
 
 
 def test_error_field_is_truncated_to_max_length(client):
     long_error = "e" * 5000
-    r = client.post("/v1/events", json={
-        "trace_id": "t4", "agent_id": "a", "status": "failed",
-        "error": long_error,
-    })
+    r = client.post(
+        "/v1/events",
+        json={
+            "trace_id": "t4",
+            "agent_id": "a",
+            "status": "failed",
+            "error": long_error,
+        },
+    )
     # Should be accepted but truncated / rejected — whichever the schema enforces
     assert r.status_code in (200, 201, 422)
 
 
 def test_batch_accepts_up_to_100_events(client):
-    events = [
-        {"trace_id": f"batch-{i}", "agent_id": "a", "status": "success"}
-        for i in range(100)
-    ]
+    events = [{"trace_id": f"batch-{i}", "agent_id": "a", "status": "success"} for i in range(100)]
     r = client.post("/v1/events/batch", json={"events": events})
     assert r.status_code in (200, 201)
 
 
 def test_batch_rejects_more_than_100_events(client):
-    events = [
-        {"trace_id": f"over-{i}", "agent_id": "a", "status": "success"}
-        for i in range(101)
-    ]
+    events = [{"trace_id": f"over-{i}", "agent_id": "a", "status": "success"} for i in range(101)]
     r = client.post("/v1/events/batch", json={"events": events})
     assert r.status_code == 422
 
@@ -96,6 +112,7 @@ def _batch(client, events):
 
 def _count(db, trace_id):
     from app.models.event import Event
+
     return db.query(Event).filter_by(trace_id=trace_id).count()
 
 
@@ -121,9 +138,9 @@ def test_batch_without_event_id_dedups_on_trace_and_agent(client, db):
     a = {"trace_id": "bt-1", "agent_id": "agent-a", "status": "success"}
     b = {"trace_id": "bt-1", "agent_id": "agent-b", "status": "success"}
     assert _batch(client, [a, b]).json()["accepted"] == 2
-    assert _count(db, "bt-1") == 2          # different agents: both kept
+    assert _count(db, "bt-1") == 2  # different agents: both kept
     assert _batch(client, [a, a, b]).status_code == 201
-    assert _count(db, "bt-1") == 2          # repeats: nothing added
+    assert _count(db, "bt-1") == 2  # repeats: nothing added
 
 
 def test_batch_duplicate_of_single_endpoint_event_is_not_reinserted(client, db):
@@ -168,7 +185,9 @@ def test_pipeline_counter_works_on_sqlite():
     s = SessionLocal()
     try:
         total = s.execute(
-            text("SELECT SUM(dlq_alert_count) FROM metrics_hourly WHERE agent_id = 'agent-x' AND org_id = :o"),
+            text(
+                "SELECT SUM(dlq_alert_count) FROM metrics_hourly WHERE agent_id = 'agent-x' AND org_id = :o"
+            ),
             {"o": uuid.UUID(org_id).hex},
         ).scalar()
     finally:
@@ -179,8 +198,8 @@ def test_pipeline_counter_works_on_sqlite():
 def test_batch_rejects_only_the_invalid_event(client, db):
     """One malformed event must not fail (and force endless retries of) the whole batch."""
     good = {"trace_id": "pb-1", "agent_id": "a", "status": "success"}
-    bad_status = {"trace_id": "pb-2", "agent_id": "a", "status": "canceled"}   # one-L spelling
-    missing = {"agent_id": "a", "status": "success"}                            # no trace_id
+    bad_status = {"trace_id": "pb-2", "agent_id": "a", "status": "canceled"}  # one-L spelling
+    missing = {"agent_id": "a", "status": "success"}  # no trace_id
     r = _batch(client, [good, bad_status, missing])
     assert r.status_code == 201
     assert r.json() == {"status": "accepted", "accepted": 1, "rejected": 2}
@@ -200,7 +219,10 @@ def test_oversized_content_length_is_rejected_before_parsing(client):
     r = client.post(
         "/v1/events",
         content=b"x",
-        headers={"Content-Length": str(settings.MAX_REQUEST_BYTES + 1), "Content-Type": "application/json"},
+        headers={
+            "Content-Length": str(settings.MAX_REQUEST_BYTES + 1),
+            "Content-Type": "application/json",
+        },
     )
     assert r.status_code == 413
 
@@ -225,9 +247,18 @@ def test_oversized_gzip_body_is_rejected_before_decompression(client):
     # highly compressible, so the compressed size stays small; pad it past the cap with
     # trailing garbage-free chunks instead of relying on compression ratio
     big = payload + b"\0" * (settings.MAX_REQUEST_BYTES + 1)
-    r = client.post("/v1/events", content=big, headers={"Content-Encoding": "gzip", "Content-Type": "application/json"})
+    r = client.post(
+        "/v1/events",
+        content=big,
+        headers={"Content-Encoding": "gzip", "Content-Type": "application/json"},
+    )
     assert r.status_code == 413
 
 
 def test_normal_events_still_pass_the_cap(client):
-    assert client.post("/v1/events", json={"trace_id": "cap-ok", "agent_id": "a", "status": "success"}).status_code == 201
+    assert (
+        client.post(
+            "/v1/events", json={"trace_id": "cap-ok", "agent_id": "a", "status": "success"}
+        ).status_code
+        == 201
+    )

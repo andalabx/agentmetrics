@@ -16,7 +16,7 @@ from .events import (
 )
 
 _MAX_STRING_LEN = 2000  # cap free-text fields before sending (SEC-D04)
-_MAX_TOOL_NAMES = 200   # cap tool names list length
+_MAX_TOOL_NAMES = 200  # cap tool names list length
 
 
 def _cap(value: str, limit: int = _MAX_STRING_LEN) -> str:

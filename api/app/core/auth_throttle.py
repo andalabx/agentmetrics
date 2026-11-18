@@ -3,6 +3,7 @@
 The key is 256 bits, so guessing is not the worry; this keeps a misbehaving client or a probe
 from hammering the auth path. In memory and per process, like the ingest rate limiter.
 """
+
 import collections
 import threading
 import time

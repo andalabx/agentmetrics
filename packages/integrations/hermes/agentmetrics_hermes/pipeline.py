@@ -16,10 +16,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_CB_THRESHOLD = 10         # consecutive failures before circuit opens
-_CB_PROBE_SECS = 300       # 5 minutes before probing a closed circuit
-_COMPACT_EVERY = 100       # WAL compactions every N acked events
-_DLQ_ALERT_DEPTH = 100    # warn when DLQ grows past this
+_CB_THRESHOLD = 10  # consecutive failures before circuit opens
+_CB_PROBE_SECS = 300  # 5 minutes before probing a closed circuit
+_COMPACT_EVERY = 100  # WAL compactions every N acked events
+_DLQ_ALERT_DEPTH = 100  # warn when DLQ grows past this
 
 
 @dataclass
@@ -110,9 +110,7 @@ class DeadLetterQueue:
         try:
             with open(self._path) as fh:
                 data = json.load(fh)
-            self._items = [
-                QueueItem(event=d["event"], attempt=d.get("attempt", 0)) for d in data
-            ]
+            self._items = [QueueItem(event=d["event"], attempt=d.get("attempt", 0)) for d in data]
         except (FileNotFoundError, json.JSONDecodeError):
             self._items = []
 
@@ -120,9 +118,7 @@ class DeadLetterQueue:
         try:
             os.makedirs(os.path.dirname(self._path), exist_ok=True)
             with open(self._path, "w") as fh:
-                json.dump(
-                    [{"event": i.event, "attempt": i.attempt} for i in self._items], fh
-                )
+                json.dump([{"event": i.event, "attempt": i.attempt} for i in self._items], fh)
         except Exception:
             logger.exception("agentmetrics: failed to persist DLQ")
 
@@ -184,7 +180,9 @@ class EventPipeline:
         self._stop.set()
         if flush_remaining and not self._queue.empty():
             self.flush_now()
-        logger.info("agentmetrics: flush thread stopped (sent=%d failed=%d)", self.sent, self.failed)
+        logger.info(
+            "agentmetrics: flush thread stopped (sent=%d failed=%d)", self.sent, self.failed
+        )
 
     def flush_now(self) -> dict[str, int]:
         """Force-flush all queued events. Returns sent/failed counts."""
@@ -205,6 +203,7 @@ class EventPipeline:
         try:
             from .events import AuditEvent
             from .schema import audit_to_payload
+
             ev = AuditEvent(event_name=f"audit_{sub_type}", metadata=metadata)
             self._queue.put_nowait(QueueItem(event=audit_to_payload(ev)))
         except Exception:
@@ -258,7 +257,9 @@ class EventPipeline:
             self.cb.record_success()  # API is healthy; our data is wrong.
             self.failed += len(batch)
             self._wal.ack(batch)
-            logger.warning("agentmetrics: HTTP %d — discarding %d events: %s", status, len(batch), error)
+            logger.warning(
+                "agentmetrics: HTTP %d — discarding %d events: %s", status, len(batch), error
+            )
             return False
 
         # 5xx or network error — retry.

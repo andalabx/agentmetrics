@@ -7,6 +7,7 @@ Create Date: 2026-06-16
 Adds sdk_key_hash (sha256 of the raw API key) to organizations.
 The raw key is never stored — it is printed once at first run.
 """
+
 import sqlalchemy as sa
 from alembic import op
 

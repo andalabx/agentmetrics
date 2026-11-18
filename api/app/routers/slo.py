@@ -5,6 +5,7 @@ Returns aggregate statistics for a configurable look-back window (default 24 h).
 Works on PostgreSQL and SQLite. SQLite has no PERCENTILE_CONT, so there the percentiles are
 computed in Python with the same linear interpolation.
 """
+
 import logging
 from datetime import UTC, datetime
 
@@ -57,7 +58,7 @@ def get_slo(
 
     window_hours - look-back window in hours (1-720, default 24).
     """
-    org_id  = id_param(org.id)
+    org_id = id_param(org.id)
     trend_hours = min(window_hours, 24)
     p = {
         "org_id": org_id,
@@ -82,7 +83,9 @@ def get_slo(
                     FILTER (WHERE duration_ms IS NOT NULL AND duration_ms > 0)                    AS p99_ms,"""
             hour_expr = "date_trunc('hour', timestamp)"
 
-        core = list(db.execute(text(f"""
+        core = list(
+            db.execute(
+                text(f"""
             SELECT
                 COUNT(*)                                                                          AS total_runs,
                 SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END)                               AS success_runs,
@@ -98,26 +101,37 @@ def get_slo(
             WHERE org_id       = :org_id
               AND timestamp    >= :cutoff
               AND {not_summary}
-        """), p).fetchone())
+        """),
+                p,
+            ).fetchone()
+        )
 
         if IS_SQLITE:
             durations = [
-                float(r[0]) for r in db.execute(text(f"""
+                float(r[0])
+                for r in db.execute(
+                    text(f"""
                     SELECT duration_ms FROM events
                     WHERE org_id = :org_id AND timestamp >= :cutoff
                       AND duration_ms IS NOT NULL AND duration_ms > 0
                       AND {not_summary}
-                """), p).fetchall()
+                """),
+                    p,
+                ).fetchall()
             ]
             core[6] = _percentile(durations, 0.50)
             core[7] = _percentile(durations, 0.95)
             core[8] = _percentile(durations, 0.99)
 
-        agents_total_row = db.execute(text("""
+        agents_total_row = db.execute(
+            text("""
             SELECT COUNT(DISTINCT agent_id) FROM events WHERE org_id = :org_id
-        """), {"org_id": org_id}).fetchone()
+        """),
+            {"org_id": org_id},
+        ).fetchone()
 
-        error_rows = db.execute(text(f"""
+        error_rows = db.execute(
+            text(f"""
             SELECT error_message, COUNT(*) AS cnt
             FROM events
             WHERE org_id        = :org_id
@@ -128,9 +142,12 @@ def get_slo(
             GROUP BY error_message
             ORDER BY cnt DESC
             LIMIT 5
-        """), p).fetchall()
+        """),
+            p,
+        ).fetchall()
 
-        trend_rows = db.execute(text(f"""
+        trend_rows = db.execute(
+            text(f"""
             SELECT
                 {hour_expr}                                                   AS hour,
                 COUNT(*)                                                      AS total,
@@ -141,17 +158,19 @@ def get_slo(
               AND {not_summary}
             GROUP BY 1
             ORDER BY 1 ASC
-        """), p).fetchall()
+        """),
+            p,
+        ).fetchall()
 
-        total      = int(core[0] or 0)
-        successes  = int(core[1] or 0)
-        failures   = int(core[2] or 0)
-        others     = int(core[3] or 0)
-        latest_at  = _as_datetime(core[4])
-        now_utc    = datetime.now(tz=UTC)
+        total = int(core[0] or 0)
+        successes = int(core[1] or 0)
+        failures = int(core[2] or 0)
+        others = int(core[3] or 0)
+        latest_at = _as_datetime(core[4])
+        now_utc = datetime.now(tz=UTC)
 
         success_rate = round(successes / total, 4) if total > 0 else None
-        error_rate   = round(failures  / total, 4) if total > 0 else None
+        error_rate = round(failures / total, 4) if total > 0 else None
 
         freshness_seconds = None
         if latest_at is not None:
@@ -163,7 +182,8 @@ def get_slo(
         fresh = None
         try:
             if IS_SQLITE:
-                rows = db.execute(text(f"""
+                rows = db.execute(
+                    text(f"""
                     SELECT
                       MAX(0, (julianday(timestamp) - 2440587.5) * 86400000.0
                              - CAST(json_extract(run_metadata, '$.ts') AS REAL)) AS freshness_ms,
@@ -174,12 +194,19 @@ def get_slo(
                       AND timestamp >= :cutoff
                       AND json_extract(run_metadata, '$.ts') IS NOT NULL
                       AND COALESCE({event_name}, '') NOT LIKE 'audit_%'
-                """), p).fetchall()
+                """),
+                    p,
+                ).fetchall()
                 activity = [float(r[0]) for r in rows if r[1] == "activity"]
                 summary = [float(r[0]) for r in rows if r[1] == "summary"]
-                fresh = (_percentile(activity, 0.5), _percentile(activity, 0.99), _percentile(summary, 0.99))
+                fresh = (
+                    _percentile(activity, 0.5),
+                    _percentile(activity, 0.99),
+                    _percentile(summary, 0.99),
+                )
             else:
-                fresh = db.execute(text("""
+                fresh = db.execute(
+                    text("""
                     SELECT
                       PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY freshness_ms) FILTER (WHERE cls = 'activity') AS p50_activity_ms,
                       PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY freshness_ms) FILTER (WHERE cls = 'activity') AS p99_activity_ms,
@@ -194,7 +221,9 @@ def get_slo(
                         AND run_metadata->>'ts' IS NOT NULL
                         AND COALESCE(run_metadata->>'event_name','') NOT LIKE 'audit_%'
                     ) sub
-                """), p).fetchone()
+                """),
+                    p,
+                ).fetchone()
         except Exception:
             db.rollback()
             fresh = None
@@ -203,10 +232,12 @@ def get_slo(
         audit = None
         try:
             recovered = (
-                "CAST(json_extract(run_metadata, '$.metadata.recovered_count') AS INTEGER)" if IS_SQLITE
+                "CAST(json_extract(run_metadata, '$.metadata.recovered_count') AS INTEGER)"
+                if IS_SQLITE
                 else "(run_metadata->'metadata'->>'recovered_count')::int"
             )
-            audit = db.execute(text(f"""
+            audit = db.execute(
+                text(f"""
                 SELECT
                   SUM(CASE WHEN {event_name} = 'audit_access_denied' THEN 1 ELSE 0 END)   AS access_denied_count,
                   COALESCE(SUM(CASE WHEN {event_name} = 'audit_wal_recovery'
@@ -215,7 +246,9 @@ def get_slo(
                   SUM(CASE WHEN {event_name} = 'audit_redaction_change' THEN 1 ELSE 0 END) AS redaction_changes
                 FROM events
                 WHERE org_id = :org_id AND timestamp >= :cutoff
-            """), p).fetchone()
+            """),
+                p,
+            ).fetchone()
         except Exception:
             db.rollback()
             audit = None
@@ -223,71 +256,85 @@ def get_slo(
         # --- pipeline: duplicate count ---
         dup_count = 0
         try:
-            dup_row = db.execute(text("""
+            dup_row = db.execute(
+                text("""
                 SELECT COALESCE(SUM(duplicate_count), 0) FROM metrics_hourly
                 WHERE org_id = :org_id AND hour >= :hour_cutoff
-            """), p).fetchone()
+            """),
+                p,
+            ).fetchone()
             dup_count = int(dup_row[0] or 0) if dup_row else 0
         except Exception:
             db.rollback()
             dup_count = 0
 
         result = {
-            "window_hours":   window_hours,
-            "generated_at":   now_utc.isoformat(),
+            "window_hours": window_hours,
+            "generated_at": now_utc.isoformat(),
             "runs": {
-                "total":        total,
-                "success":      successes,
-                "failed":       failures,
-                "other":        others,
+                "total": total,
+                "success": successes,
+                "failed": failures,
+                "other": others,
                 "success_rate": success_rate,
-                "error_rate":   error_rate,
+                "error_rate": error_rate,
             },
             "freshness": {
-                "latest_event_at":  latest_at.isoformat() if latest_at else None,
-                "age_seconds":      freshness_seconds,
-                "agents_active":    int(core[5] or 0),
-                "agents_total":     int(agents_total_row[0] or 0) if agents_total_row else 0,
+                "latest_event_at": latest_at.isoformat() if latest_at else None,
+                "age_seconds": freshness_seconds,
+                "agents_active": int(core[5] or 0),
+                "agents_total": int(agents_total_row[0] or 0) if agents_total_row else 0,
             },
             "latency": {
-                "p50_ms":  round(float(core[6]), 1)  if core[6]  is not None else None,
-                "p95_ms":  round(float(core[7]), 1)  if core[7]  is not None else None,
-                "p99_ms":  round(float(core[8]), 1)  if core[8]  is not None else None,
-                "avg_ms":  round(float(core[9]), 1)  if core[9]  is not None else None,
+                "p50_ms": round(float(core[6]), 1) if core[6] is not None else None,
+                "p95_ms": round(float(core[7]), 1) if core[7] is not None else None,
+                "p99_ms": round(float(core[8]), 1) if core[8] is not None else None,
+                "avg_ms": round(float(core[9]), 1) if core[9] is not None else None,
             },
             "cost": {
-                "total_usd":       round(float(core[10]), 6),
+                "total_usd": round(float(core[10]), 6),
                 "avg_per_run_usd": round(float(core[11]), 6) if core[11] is not None else None,
             },
-            "top_errors": [
-                {"message": row[0], "count": int(row[1])}
-                for row in error_rows
-            ],
+            "top_errors": [{"message": row[0], "count": int(row[1])} for row in error_rows],
             "trend": [
                 {
-                    "hour":         _iso(row[0]),
-                    "total":        int(row[1]),
-                    "successes":    int(row[2] or 0),
-                    "success_rate": round(int(row[2] or 0) / int(row[1]), 4) if int(row[1]) > 0 else None,
+                    "hour": _iso(row[0]),
+                    "total": int(row[1]),
+                    "successes": int(row[2] or 0),
+                    "success_rate": round(int(row[2] or 0) / int(row[1]), 4)
+                    if int(row[1]) > 0
+                    else None,
                 }
                 for row in trend_rows
             ],
         }
         result["pipeline"] = {
             "ingest": {
-                "access_denied_count":  int(audit[0] or 0) if audit else 0,
-                "wal_recovered_count":  int(audit[1] or 0) if audit else 0,
-                "dlq_alert_count":      int(audit[2] or 0) if audit else 0,
-                "redaction_changes":    int(audit[3] or 0) if audit else 0,
-                "duplicate_count":      int(dup_count or 0),
-                "ingest_success_rate":  round(1.0 - (int(audit[0] or 0) / max(total, 1)), 6) if (total > 0 and audit) else None,
+                "access_denied_count": int(audit[0] or 0) if audit else 0,
+                "wal_recovered_count": int(audit[1] or 0) if audit else 0,
+                "dlq_alert_count": int(audit[2] or 0) if audit else 0,
+                "redaction_changes": int(audit[3] or 0) if audit else 0,
+                "duplicate_count": int(dup_count or 0),
+                "ingest_success_rate": round(1.0 - (int(audit[0] or 0) / max(total, 1)), 6)
+                if (total > 0 and audit)
+                else None,
             },
             "freshness": {
-                "p50_activity_ms":  round(float(fresh[0]), 1) if fresh and fresh[0] is not None else None,
-                "p99_activity_ms":  round(float(fresh[1]), 1) if fresh and fresh[1] is not None else None,
-                "p99_summary_ms":   round(float(fresh[2]), 1) if fresh and fresh[2] is not None else None,
-                "slo_activity_met": (float(fresh[1]) <= 5000)  if fresh and fresh[1] is not None else None,
-                "slo_summary_met":  (float(fresh[2]) <= 30000) if fresh and fresh[2] is not None else None,
+                "p50_activity_ms": round(float(fresh[0]), 1)
+                if fresh and fresh[0] is not None
+                else None,
+                "p99_activity_ms": round(float(fresh[1]), 1)
+                if fresh and fresh[1] is not None
+                else None,
+                "p99_summary_ms": round(float(fresh[2]), 1)
+                if fresh and fresh[2] is not None
+                else None,
+                "slo_activity_met": (float(fresh[1]) <= 5000)
+                if fresh and fresh[1] is not None
+                else None,
+                "slo_summary_met": (float(fresh[2]) <= 30000)
+                if fresh and fresh[2] is not None
+                else None,
             },
         }
         return result

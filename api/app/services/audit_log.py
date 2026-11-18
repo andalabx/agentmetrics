@@ -32,14 +32,16 @@ def record(
     Never put secrets in `details`: log that a value changed, not the value.
     """
     try:
-        db.add(AuditLog(
-            org_id=org.id,
-            action=action,
-            entity_type=entity_type,
-            entity_id=None if entity_id is None else str(entity_id)[:255],
-            details=details,
-            client_ip=client_ip(request),
-        ))
+        db.add(
+            AuditLog(
+                org_id=org.id,
+                action=action,
+                entity_type=entity_type,
+                entity_id=None if entity_id is None else str(entity_id)[:255],
+                details=details,
+                client_ip=client_ip(request),
+            )
+        )
     except Exception:
         # Auditing must never take down the operation it describes.
         logger.exception("[audit-log] could not record %s", action)

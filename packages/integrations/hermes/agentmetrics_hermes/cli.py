@@ -11,7 +11,9 @@ if TYPE_CHECKING:
 
 def cmd_status(cfg: AgentMetricsConfig, pipeline: EventPipeline, store: StateStore) -> str:
     """Report plugin health, config, and live counters."""
-    key_preview = (cfg.api_key[:8] + "..." + cfg.api_key[-4:]) if len(cfg.api_key) > 12 else "not set"
+    key_preview = (
+        (cfg.api_key[:8] + "..." + cfg.api_key[-4:]) if len(cfg.api_key) > 12 else "not set"
+    )
     lines = [
         "AgentMetrics — status",
         f"  API key            : {key_preview}",

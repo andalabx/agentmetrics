@@ -26,7 +26,9 @@ def test_small_call():
 
 def test_short_key_does_not_match_inside_unrelated_id():
     # "o1" used to match any id containing it
-    assert calculate_cost("ollama-custom-o1x", input_tokens=1_000_000, output_tokens=1_000_000) == 0.0
+    assert (
+        calculate_cost("ollama-custom-o1x", input_tokens=1_000_000, output_tokens=1_000_000) == 0.0
+    )
 
 
 def test_provider_prefix_and_date_suffix_resolve_to_base_model():
@@ -50,11 +52,11 @@ def test_free_tier_model_is_zero():
 
 def test_current_claude_and_gpt5_prices():
     # Spot checks against the published tables (2026-11-17)
-    assert calculate_cost("claude-opus-4-7", 1_000_000, 1_000_000) == 30.00      # $5 + $25
-    assert calculate_cost("claude-haiku-4-5", 1_000_000, 1_000_000) == 6.00      # $1 + $5
-    assert calculate_cost("claude-sonnet-5-5", 1_000_000, 1_000_000) == 12.00    # $2 + $10
-    assert calculate_cost("gpt-5", 1_000_000, 1_000_000) == 11.25                # $1.25 + $10
-    assert calculate_cost("o3", 1_000_000, 1_000_000) == 10.00                   # $2 + $8
+    assert calculate_cost("claude-opus-4-7", 1_000_000, 1_000_000) == 30.00  # $5 + $25
+    assert calculate_cost("claude-haiku-4-5", 1_000_000, 1_000_000) == 6.00  # $1 + $5
+    assert calculate_cost("claude-sonnet-5-5", 1_000_000, 1_000_000) == 12.00  # $2 + $10
+    assert calculate_cost("gpt-5", 1_000_000, 1_000_000) == 11.25  # $1.25 + $10
+    assert calculate_cost("o3", 1_000_000, 1_000_000) == 10.00  # $2 + $8
 
 
 def test_gpt5_tier_variants_do_not_inherit_base_price():
@@ -78,7 +80,12 @@ def test_run_payload_includes_price_status():
     from app.schemas.agent import RecentRun
 
     run = RecentRun(
-        trace_id="t", status="success", cost_usd=0.0, duration_ms=None, error_message=None,
-        timestamp=datetime.now(UTC), model="meituan/longcat-2.5:free",
+        trace_id="t",
+        status="success",
+        cost_usd=0.0,
+        duration_ms=None,
+        error_message=None,
+        timestamp=datetime.now(UTC),
+        model="meituan/longcat-2.5:free",
     )
     assert run.model_dump()["price_status"] == "free"

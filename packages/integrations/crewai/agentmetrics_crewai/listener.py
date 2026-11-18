@@ -43,16 +43,16 @@ class _KickoffState:
     )
 
     def __init__(self, agent_id: str) -> None:
-        self.trace_id   = str(uuid.uuid4())
-        self.agent_id   = agent_id
-        self.start_ms   = time.monotonic()
-        self.input_tokens     = 0
-        self.output_tokens    = 0
-        self.cache_read_tokens: int | None  = None   # CrewAI does not expose cache token breakdown
+        self.trace_id = str(uuid.uuid4())
+        self.agent_id = agent_id
+        self.start_ms = time.monotonic()
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cache_read_tokens: int | None = None  # CrewAI does not expose cache token breakdown
         self.cache_write_tokens: int | None = None
-        self.llm_calls    = 0
-        self.tool_calls   = 0
-        self.tool_errors  = 0
+        self.llm_calls = 0
+        self.tool_calls = 0
+        self.tool_errors = 0
         self.tool_names: set[str] = set()
         self.model: str | None = None
         self.status = "success"
@@ -80,8 +80,8 @@ class AgentMetricsListener(BaseEventListener):
         agent_id: str = "crewai-agent",
         base_url: str = "http://localhost:8099",
     ) -> None:
-        self._client     = HttpClient(api_key=api_key, base_url=base_url)
-        self._agent_id   = agent_id
+        self._client = HttpClient(api_key=api_key, base_url=base_url)
+        self._agent_id = agent_id
         self._lock = threading.Lock()
         # run_key (UUID str) → KickoffState (tracks concurrent kickoffs)
         self._active: dict[str, _KickoffState] = {}
@@ -124,8 +124,10 @@ class AgentMetricsListener(BaseEventListener):
                 return
             state.llm_calls += 1
             usage = event.usage or {}
-            state.input_tokens  += usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0) or 0
-            state.output_tokens += usage.get("completion_tokens", 0) or usage.get("output_tokens", 0) or 0
+            state.input_tokens += usage.get("prompt_tokens", 0) or usage.get("input_tokens", 0) or 0
+            state.output_tokens += (
+                usage.get("completion_tokens", 0) or usage.get("output_tokens", 0) or 0
+            )
             # cache_read_tokens / cache_write_tokens remain None — CrewAI does not expose cache breakdown
             if not state.model and event.model:
                 state.model = event.model
@@ -150,7 +152,7 @@ class AgentMetricsListener(BaseEventListener):
             state = _state_for_event(event)
             if state is None:
                 return
-            state.tool_calls  += 1
+            state.tool_calls += 1
             # INT-03: use getattr with None check instead of hasattr
             if getattr(event, "error", None) is not None:
                 state.tool_errors += 1
@@ -168,26 +170,26 @@ class AgentMetricsListener(BaseEventListener):
             state = _pop_state_for_event(event)
             if state:
                 state.status = "failed"
-                state.error  = str(event.error)[:500] if event.error else None
+                state.error = str(event.error)[:500] if event.error else None
                 self._emit(state)
 
     def _emit(self, state: _KickoffState) -> None:
         duration_ms = (time.monotonic() - state.start_ms) * 1000
         ev = AgentEndEvent(agent_id=state.agent_id, platform="crewai")
-        ev.trace_id           = state.trace_id
-        ev.input_tokens       = state.input_tokens
-        ev.output_tokens      = state.output_tokens
-        ev.llm_calls          = state.llm_calls
-        ev.tool_calls         = state.tool_calls
-        ev.tool_errors        = state.tool_errors
-        ev.tool_names         = list(state.tool_names)
-        ev.status             = state.status
-        ev.duration_ms        = round(duration_ms, 2)
-        ev.error              = state.error
-        ev.model              = state.model
-        ev.estimated_cost_usd = estimate_cost(
-            state.model or "", state.input_tokens, state.output_tokens, 0, 0
-        ) or None
+        ev.trace_id = state.trace_id
+        ev.input_tokens = state.input_tokens
+        ev.output_tokens = state.output_tokens
+        ev.llm_calls = state.llm_calls
+        ev.tool_calls = state.tool_calls
+        ev.tool_errors = state.tool_errors
+        ev.tool_names = list(state.tool_names)
+        ev.status = state.status
+        ev.duration_ms = round(duration_ms, 2)
+        ev.error = state.error
+        ev.model = state.model
+        ev.estimated_cost_usd = (
+            estimate_cost(state.model or "", state.input_tokens, state.output_tokens, 0, 0) or None
+        )
         self._client.fire_and_forget(ev.to_payload())
 
     def flush(self, timeout: float = 10.0) -> None:

@@ -14,8 +14,10 @@ from app.services.agent_service import get_agent_detail, get_agents_summary
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
+
 class RenameAgentRequest(BaseModel):
     name: str
+
 
 @router.get("", response_model=list[AgentSummary])
 def list_agents(
@@ -25,8 +27,12 @@ def list_agents(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ):
-    result = [a.model_dump() for a in get_agents_summary(org.id, db, limit=limit, offset=offset, platform=platform)]
+    result = [
+        a.model_dump()
+        for a in get_agents_summary(org.id, db, limit=limit, offset=offset, platform=platform)
+    ]
     return result
+
 
 @router.get("/names", response_model=dict[str, str])
 def get_agent_names(
@@ -35,6 +41,7 @@ def get_agent_names(
     """Return the org's custom agent name map: { agent_id: display_name }"""
     settings = org.settings or {}
     return settings.get("agent_names", {})
+
 
 @router.get("/{agent_id}/hourly")
 def get_hourly_runs(
@@ -45,7 +52,9 @@ def get_hourly_runs(
     """Return run counts and cost bucketed by hour for the last 24 hours."""
     since_expr = interval_hours_ago(24)
     if IS_SQLITE:
-        rows = db.execute(text(f"""
+        rows = (
+            db.execute(
+                text(f"""
             SELECT
                 strftime('%Y-%m-%dT%H:00:00', timestamp)                         AS hour,
                 COUNT(*)                                                           AS runs,
@@ -55,9 +64,16 @@ def get_hourly_runs(
             WHERE org_id = :org_id AND agent_id = :agent_id
               AND timestamp >= {since_expr}
             GROUP BY hour ORDER BY hour
-        """), {"org_id": str(org.id), "agent_id": agent_id}).mappings().all()
+        """),
+                {"org_id": str(org.id), "agent_id": agent_id},
+            )
+            .mappings()
+            .all()
+        )
     else:
-        rows = db.execute(text(f"""
+        rows = (
+            db.execute(
+                text(f"""
             SELECT
                 date_trunc('hour', timestamp)                                      AS hour,
                 COUNT(*)                                                            AS runs,
@@ -69,10 +85,17 @@ def get_hourly_runs(
               AND (run_metadata IS NULL OR run_metadata->>'event_name' IS NULL
                    OR run_metadata->>'event_name' != 'session_metrics')
             GROUP BY hour ORDER BY hour
-        """), {"org_id": str(org.id), "agent_id": agent_id}).mappings().all()
+        """),
+                {"org_id": str(org.id), "agent_id": agent_id},
+            )
+            .mappings()
+            .all()
+        )
     result = [
         {
-            "hour": r["hour"].strftime("%H:%M") if hasattr(r["hour"], "strftime") else str(r["hour"])[11:16],
+            "hour": r["hour"].strftime("%H:%M")
+            if hasattr(r["hour"], "strftime")
+            else str(r["hour"])[11:16],
             "runs": r["runs"],
             "cost_usd": round(float(r["cost_usd"]), 6),
             "failed": r["failed"],
@@ -80,6 +103,7 @@ def get_hourly_runs(
         for r in rows
     ]
     return result
+
 
 @router.get("/{agent_id}/runs")
 def list_agent_runs(
@@ -91,9 +115,18 @@ def list_agent_runs(
     db: Session = Depends(get_db),
 ):
     from app.services.agent_service import get_agent_runs
-    runs, total = get_agent_runs(org.id, agent_id, db, limit=limit, offset=offset, platform=platform)
-    result = {"runs": [r.model_dump() for r in runs], "total": total, "limit": limit, "offset": offset}
+
+    runs, total = get_agent_runs(
+        org.id, agent_id, db, limit=limit, offset=offset, platform=platform
+    )
+    result = {
+        "runs": [r.model_dump() for r in runs],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
     return result
+
 
 @router.get("/{agent_id}", response_model=AgentDetail)
 def get_agent(
@@ -105,6 +138,7 @@ def get_agent(
     if not detail:
         raise HTTPException(status_code=404, detail=f"Agent '{agent_id}' not found")
     return detail
+
 
 @router.put("/{agent_id}/name", response_model=dict[str, str])
 def rename_agent(
@@ -131,6 +165,7 @@ def rename_agent(
     db.commit()
     return agent_names
 
+
 @router.delete("/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_agent(
     request: Request,
@@ -138,11 +173,17 @@ def delete_agent(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ):
-    deleted = db.query(Event).filter(
-        Event.org_id == org.id,
-        Event.agent_id == agent_id,
-    ).delete(synchronize_session=False)
+    deleted = (
+        db.query(Event)
+        .filter(
+            Event.org_id == org.id,
+            Event.agent_id == agent_id,
+        )
+        .delete(synchronize_session=False)
+    )
     if deleted == 0:
         raise HTTPException(status_code=404, detail=f"Agent '{agent_id}' not found")
-    audit_log.record(db, org, "agent.deleted", "agent", agent_id, {"events_deleted": deleted}, request)
+    audit_log.record(
+        db, org, "agent.deleted", "agent", agent_id, {"events_deleted": deleted}, request
+    )
     db.commit()

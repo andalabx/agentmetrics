@@ -94,6 +94,7 @@ async def stream_live(
 
         try:
             while True:
+
                 def _get_event():
                     try:
                         return q.get(timeout=25)

@@ -60,6 +60,7 @@ logger = logging.getLogger(__name__)
 try:
     from agent.usage_pricing import CanonicalUsage as _CanonicalUsage
     from agent.usage_pricing import estimate_usage_cost as _estimate_usage_cost
+
     _HERMES_PRICING = True
 except ImportError:
     _HERMES_PRICING = False
@@ -73,7 +74,11 @@ def _infer_provider(model: str) -> str:
     model_lower = model.lower()
     if model_lower.startswith("claude"):
         return "anthropic"
-    if model_lower.startswith("gpt") or model_lower.startswith("o1") or model_lower.startswith("o3"):
+    if (
+        model_lower.startswith("gpt")
+        or model_lower.startswith("o1")
+        or model_lower.startswith("o3")
+    ):
         return "openai"
     if model_lower.startswith("gemini"):
         return "google"
@@ -113,7 +118,12 @@ class AgentMetricsHooks:
     # ── Session lifecycle ─────────────────────────────────────────────────────
 
     def on_session_start(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         agent_id = str(kwargs.get("agent_id") or "hermes")
         mode = active_mode(self._cfg)
 
@@ -128,7 +138,12 @@ class AgentMetricsHooks:
         self._enqueue(session_start_to_payload(ev), mode)
 
     def on_session_end(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         mode = active_mode(self._cfg)
 
         # If a run is still active when the session ends, close it out.
@@ -166,7 +181,12 @@ class AgentMetricsHooks:
     # ── LLM call tracking ─────────────────────────────────────────────────────
 
     def pre_llm_call(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         # Ensure a run exists for this turn — creates one if needed.
         self._store.get_or_create_run(session_key)
 
@@ -176,7 +196,12 @@ class AgentMetricsHooks:
         pass
 
     def pre_api_request(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         model = str(kwargs.get("model") or "")
         provider = str(kwargs.get("provider") or _infer_provider(model))
         images = int(kwargs.get("images_count") or 0)
@@ -211,7 +236,12 @@ class AgentMetricsHooks:
         self._enqueue(llm_input_to_payload(ev), mode)
 
     def post_api_request(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         model = str(kwargs.get("model") or "")
         provider = str(kwargs.get("provider") or _infer_provider(model))
         usage: dict[str, Any] = kwargs.get("usage") or {}
@@ -220,8 +250,15 @@ class AgentMetricsHooks:
 
         input_tokens = int(usage.get("input_tokens") or usage.get("prompt_tokens") or 0)
         output_tokens = int(usage.get("output_tokens") or usage.get("completion_tokens") or 0)
-        cache_read = int(usage.get("cache_read_input_tokens") or usage.get("cache_read_tokens") or 0)
-        cache_write = int(usage.get("cache_creation_input_tokens") or usage.get("cache_creation_tokens") or usage.get("cache_write_tokens") or 0)
+        cache_read = int(
+            usage.get("cache_read_input_tokens") or usage.get("cache_read_tokens") or 0
+        )
+        cache_write = int(
+            usage.get("cache_creation_input_tokens")
+            or usage.get("cache_creation_tokens")
+            or usage.get("cache_write_tokens")
+            or 0
+        )
 
         if _HERMES_PRICING:
             _cu = _CanonicalUsage(
@@ -231,7 +268,9 @@ class AgentMetricsHooks:
                 cache_write_tokens=cache_write,
             )
             _result = _estimate_usage_cost(model, _cu, provider=provider)
-            cost: float | None = float(_result.amount_usd) if _result.amount_usd is not None else None
+            cost: float | None = (
+                float(_result.amount_usd) if _result.amount_usd is not None else None
+            )
         else:
             cost = None
 
@@ -276,7 +315,12 @@ class AgentMetricsHooks:
                 session.run_count += 1
 
     def api_request_error(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         model = str(kwargs.get("model") or "")
         provider = str(kwargs.get("provider") or _infer_provider(model))
         error_msg = str(kwargs.get("error") or kwargs.get("error_message") or "")
@@ -302,7 +346,12 @@ class AgentMetricsHooks:
     # ── Tool call tracking ────────────────────────────────────────────────────
 
     def pre_tool_call(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         tool_name_raw = str(kwargs.get("tool_name") or kwargs.get("name") or "")
         tool_call_id = str(kwargs.get("tool_call_id") or "")
         mode = active_mode(self._cfg)
@@ -334,7 +383,12 @@ class AgentMetricsHooks:
         self._enqueue(tool_start_to_payload(ev), mode)
 
     def post_tool_call(self, **kwargs: Any) -> None:
-        session_key = str(kwargs.get("session_id") or kwargs.get("session_key") or kwargs.get("task_id") or "unknown")
+        session_key = str(
+            kwargs.get("session_id")
+            or kwargs.get("session_key")
+            or kwargs.get("task_id")
+            or "unknown"
+        )
         tool_name_raw = str(kwargs.get("tool_name") or kwargs.get("name") or "")
         tool_call_id = str(kwargs.get("tool_call_id") or "")
         raw_status = str(kwargs.get("status") or "ok")
@@ -541,7 +595,9 @@ class AgentMetricsHooks:
             session_id=session_key,
             run_id=run.run_id if run else "",
             agent_id=session.agent_id,
-            target_session_key=str(kwargs.get("child_session_id") or kwargs.get("target_session_key") or ""),
+            target_session_key=str(
+                kwargs.get("child_session_id") or kwargs.get("target_session_key") or ""
+            ),
             outcome=outcome,
             error=error_msg[:2000],
         )
@@ -690,13 +746,13 @@ class AgentMetricsHooks:
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
-    def _emit_agent_end(
-        self, session_key: str, run: Any, status: str, mode: RedactionMode
-    ) -> None:
+    def _emit_agent_end(self, session_key: str, run: Any, status: str, mode: RedactionMode) -> None:
         """Serialize a completed RunState into an agent_end event and enqueue it."""
         session = self._store.get_or_create_session(session_key)
         duration_ms = int((time.time() - run.started_at) * 1000)
-        total_tokens = run.input_tokens + run.output_tokens + run.cache_read_tokens + run.cache_write_tokens
+        total_tokens = (
+            run.input_tokens + run.output_tokens + run.cache_read_tokens + run.cache_write_tokens
+        )
         if _HERMES_PRICING:
             _cu = _CanonicalUsage(
                 input_tokens=run.input_tokens,
@@ -705,7 +761,9 @@ class AgentMetricsHooks:
                 cache_write_tokens=run.cache_write_tokens,
             )
             _result = _estimate_usage_cost(run.model, _cu, provider=run.provider)
-            cost: float | None = float(_result.amount_usd) if _result.amount_usd is not None else None
+            cost: float | None = (
+                float(_result.amount_usd) if _result.amount_usd is not None else None
+            )
         else:
             cost = None
         if cost is not None:
