@@ -153,27 +153,7 @@ async function emit(
 }
 
 
-/**
- * Wraps a Claude Managed Agents session stream and tracks observability data.
- *
- * Usage (async iterator)::
- *
- *   import { AgentMetricsSessionTracker } from "agentmetrics-anthropic";
- *
- *   const tracker = new AgentMetricsSessionTracker({ apiKey: "am_..." });
- *
- *   await tracker.track(client, sessionId, async (stream) => {
- *     for await (const event of stream) {
- *       // handle events as normal
- *     }
- *   });
- *
- * Or wrapping an existing stream::
- *
- *   const rawStream = client.beta.sessions.events.stream(sessionId);
- *   const tracked   = tracker.wrap(rawStream, sessionId);
- *   for await (const event of tracked) { ... }
- */
+// Wraps a Claude Managed Agents session stream and tracks observability data.
 export class AgentMetricsSessionTracker {
   private readonly _apiKey:  string;
   private readonly _agentId: string;
@@ -189,11 +169,6 @@ export class AgentMetricsSessionTracker {
     this._baseUrl = opts.baseUrl ?? "http://localhost:8099";
   }
 
-  /**
-   * Wraps any async iterable of session events with tracking.
-   * Emits metrics when `session.status_terminated` is received or the
-   * iterator exhausts.
-   */
   wrap(
     rawStream: AsyncIterable<Record<string, unknown>>,
     sessionId: string,
@@ -239,14 +214,6 @@ export class AgentMetricsSessionTracker {
     };
   }
 
-  /**
-   * Higher-level helper: opens a session event stream, wraps it with
-   * tracking, and passes the tracked stream to your callback.
-   *
-   * @param client     - Anthropic SDK client (with beta.sessions.events.stream)
-   * @param sessionId  - The session ID to stream events for
-   * @param fn         - Async callback receiving the tracked stream
-   */
   async track<T>(
     client: {
       beta: {

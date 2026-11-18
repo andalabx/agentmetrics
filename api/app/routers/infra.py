@@ -192,7 +192,6 @@ def get_infra_correlation(
 
         cutoff = datetime.now(UTC) - timedelta(hours=window_hours)
 
-        # Agent runs for this host
         from sqlalchemy import case, func
 
         agent_row = (
@@ -210,7 +209,6 @@ def get_infra_correlation(
             .one()
         )
 
-        # Host infra metrics for the same window
         infra_row = (
             db.query(
                 func.count(InfraMetric.id).label("samples"),

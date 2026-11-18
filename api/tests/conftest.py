@@ -90,9 +90,9 @@ def db():
         session.close()
 
 
+# Seed the default organization with a known test API key.
 @pytest.fixture
 def org(db):
-    """Seed the default organization with a known test API key."""
     organization = Organization(
         email="test@example.com",
         company_name="Test Co",

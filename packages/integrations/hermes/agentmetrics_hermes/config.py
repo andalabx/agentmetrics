@@ -1,4 +1,4 @@
-"""Plugin settings, read from Hermes's config.yaml (`plugins.agentmetrics`) and the environment."""
+# Plugin settings, read from Hermes's config.yaml (`plugins.agentmetrics`) and the environment.
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_ENDPOINT = "http://localhost:8099"
 
 
+# The server address, without a trailing slash. Falls back to the default for a bad value.
 def _endpoint(url: str) -> str:
-    """The server address, without a trailing slash. Falls back to the default for a bad value."""
     url = (url or DEFAULT_ENDPOINT).strip().rstrip("/")
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -52,11 +52,11 @@ class Config:
     batch_size: int = 50
     queue_size: int = 5000
 
+    # Build the config from the `plugins.agentmetrics` mapping. Environment wins.
     @classmethod
     def from_mapping(
         cls, raw: dict[str, Any] | None, env: Mapping[str, str] | None = None
     ) -> Config:
-        """Build the config from the `plugins.agentmetrics` mapping. Environment wins."""
         environ: Mapping[str, str] = os.environ if env is None else env
         raw = raw or {}
         agent_id = str(
@@ -76,9 +76,9 @@ class Config:
             queue_size=int(_number(raw.get("queue_size"), 5000, 100)),
         )
 
+    # Read Hermes's own config; outside Hermes, use the environment alone.
     @classmethod
     def load(cls) -> Config:
-        """Read Hermes's own config; outside Hermes, use the environment alone."""
         try:
             from hermes_cli.config import cfg_get, load_config  # type: ignore[import-not-found]  # only exists inside a running Hermes
 

@@ -37,7 +37,6 @@ _RUNS_ONLY_SQL = "kind = 'run'"
 
 
 def _use_sqlite(db: Session) -> bool:
-    """Detect the actual dialect of the current session at runtime."""
     if IS_SQLITE:
         return True
     try:
@@ -172,7 +171,6 @@ def get_agent_runs(
 def _percentiles(
     db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime
 ) -> tuple[Any, ...]:
-    """Compute p50/p95/p99 latency percentiles, cross-dialect."""
     is_sqlite = _use_sqlite(db)
     sm = _RUNS_ONLY_SQL
     if is_sqlite:
@@ -219,7 +217,6 @@ def _percentiles(
 def _meta_aggregates(
     db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime
 ) -> Row[Any] | None:
-    """Aggregate promoted + JSONB-fallback columns, cross-dialect."""
     is_sqlite = _use_sqlite(db)
     sm = _RUNS_ONLY_SQL
 
@@ -268,7 +265,6 @@ def _meta_aggregates(
 
 
 def _mttr(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) -> float | None:
-    """Mean time to recovery — cross-dialect."""
     is_sqlite = _use_sqlite(db)
     sm = _RUNS_ONLY_SQL
     diff_expr = epoch_diff_ms("timestamp", "prev_ts", is_sqlite=is_sqlite)
@@ -293,7 +289,6 @@ def _mttr(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) 
 
 
 def _top_tools(db: Session, org_id: uuid.UUID | str, agent_id: str, since: datetime) -> list[str]:
-    """Aggregate tool names from JSON arrays, cross-dialect."""
     is_sqlite = _use_sqlite(db)
     if is_sqlite:
         # SQLite has no array-unnest; fetch JSON blobs and aggregate in Python.

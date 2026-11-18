@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function polarToCart(cx, cy, r, angleDeg) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -13,7 +12,6 @@ function formatTokens(n) {
   return String(n);
 }
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
 
 function PulseRing({ cx, cy, r, color, delay = 0, duration = 2 }) {
   return (
@@ -39,7 +37,6 @@ function ConnectionLine({ x1, y1, x2, y2, color = "#6366f1", animated = false, p
 }
 
 function ToolNode({ cx, cy, name, state, index }) {
-  // state: 'active' | 'done' | 'error'
   const color  = state === "error" ? "var(--danger)" : state === "active" ? "var(--warn)" : "#4B6B63";
   const glow   = state === "active" ? "var(--warn)44" : "transparent";
   const short  = name.length > 10 ? name.slice(0, 9) + "…" : name;
@@ -67,7 +64,6 @@ function SubagentNode({ cx, cy, agentId, outcome }) {
   );
 }
 
-// ─── Main component ───────────────────────────────────────────────────────────
 
 export default function AgentVisualizer({ agentId, recentEvents = [], stats = {} }) {
   // Derived visual state from events
@@ -77,7 +73,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
   const [lastModel, setLastModel] = useState(null);
   const toolIdRef = useRef(0);
 
-  // Derive visual state from the most recent events
   useEffect(() => {
     if (!recentEvents.length) return;
     const last = recentEvents[recentEvents.length - 1];
@@ -117,7 +112,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
       setVizState("idle");
     } else if (type === "run_end") {
       setVizState(last.data?.status === "failed" ? "error" : "done");
-      // Reset after a short flash
       setTimeout(() => {
         setVizState("idle");
         setActiveTools([]);
@@ -130,13 +124,11 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
     }
   }, [recentEvents]);
 
-  // ── Layout constants ────────────────────────────────────────────────────────
   const W  = 560;
   const H  = 380;
   const cx = 200; // agent center x
   const cy = H / 2;
 
-  // Agent glow color based on state
   const agentColor =
     vizState === "thinking" ? "#6366f1" :
     vizState === "tool"     ? "var(--warn)" :
@@ -147,7 +139,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
 
   const agentGlowOpacity = vizState === "idle" ? 0.08 : 0.2;
 
-  // Tool node positions - fan out to the right
   const toolPositions = activeTools.map((_, i) => {
     const total  = Math.max(activeTools.length, 1);
     const spread = Math.min(total * 50, 200);
@@ -156,7 +147,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
     return { x: cx + 160, y: startY + i * step };
   });
 
-  // Subagent positions - fan below-right
   const subagentPositions = activeSubagents.map((_, i) => {
     const total  = Math.max(activeSubagents.length, 1);
     const spread = Math.min(total * 60, 180);
@@ -216,7 +206,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
         className="w-full max-w-[560px]"
         style={{ overflow: "visible" }}
       >
-        {/* ── Background dot grid ───────────────────────────────────────── */}
         <defs>
           <pattern id="vizGrid" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
             <circle cx="1" cy="1" r="1" fill="var(--border)" />
@@ -233,7 +222,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
 
         <rect width={W} height={H} fill="url(#vizGrid)" opacity="0.4" rx="16" />
 
-        {/* ── Connections: agent → tools ────────────────────────────────── */}
         {activeTools.map((tool, i) => (
           <ConnectionLine key={tool.id}
             x1={cx + 44} y1={cy}
@@ -243,7 +231,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
           />
         ))}
 
-        {/* ── Connections: agent → subagents ───────────────────────────── */}
         {activeSubagents.map((sub, i) => (
           <ConnectionLine key={i}
             x1={cx} y1={cy + 44}
@@ -253,16 +240,13 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
           />
         ))}
 
-        {/* ── Agent glow circle ─────────────────────────────────────────── */}
         <circle cx={cx} cy={cy} r={90} fill="url(#agentGlow)" />
 
-        {/* ── Pulse rings (always present, faster when active) ──────────── */}
         <PulseRing cx={cx} cy={cy} r={48} color={agentColor}
           delay={0} duration={vizState === "idle" ? 3 : 1.5} />
         <PulseRing cx={cx} cy={cy} r={48} color={agentColor}
           delay={vizState === "idle" ? 1 : 0.5} duration={vizState === "idle" ? 3 : 1.5} />
 
-        {/* ── Thinking orbit dots ───────────────────────────────────────── */}
         {vizState === "thinking" && orbitDots.map((dot, i) => (
           <circle key={i} cx={dot.x} cy={dot.y} r={4}
             fill={agentColor} opacity={0.9 - i * 0.25}
@@ -270,17 +254,14 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
           />
         ))}
 
-        {/* ── Agent center node ─────────────────────────────────────────── */}
         <circle cx={cx} cy={cy} r={44}
           fill="var(--surface)"
           stroke={agentColor} strokeWidth="2"
           filter={vizState !== "idle" ? "url(#glow)" : undefined}
           style={vizState === "thinking" ? { animation: "vizFlash 1s ease-in-out infinite" } : undefined}
         />
-        {/* Inner ring */}
         <circle cx={cx} cy={cy} r={36} fill="none" stroke={agentColor} strokeWidth="0.5" strokeOpacity="0.3" />
 
-        {/* Agent icon - aperture / initials */}
         <text x={cx} y={cy - 6} textAnchor="middle" fontSize="20"
           fill={agentColor} fontFamily="monospace" fontWeight="700">
           {agentId ? agentId.slice(0, 2).toUpperCase() : "AG"}
@@ -294,7 +275,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
            vizState === "error"    ? "FAILED" : "IDLE"}
         </text>
 
-        {/* ── Tool nodes ────────────────────────────────────────────────── */}
         {activeTools.map((tool, i) => (
           <ToolNode key={tool.id}
             cx={toolPositions[i].x} cy={toolPositions[i].y}
@@ -302,7 +282,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
           />
         ))}
 
-        {/* ── Subagent nodes ────────────────────────────────────────────── */}
         {activeSubagents.map((sub, i) => (
           <SubagentNode key={i}
             cx={subagentPositions[i].x} cy={subagentPositions[i].y}
@@ -310,7 +289,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
           />
         ))}
 
-        {/* ── Stats bar (bottom) ────────────────────────────────────────── */}
         <g transform={`translate(${W / 2 - 160}, ${H - 32})`}>
           {[
             { label: "tokens", value: formatTokens((stats.inputTokens ?? 0) + (stats.outputTokens ?? 0)) },
@@ -328,7 +306,6 @@ export default function AgentVisualizer({ agentId, recentEvents = [], stats = {}
           ))}
         </g>
 
-        {/* ── Model badge (top right) ───────────────────────────────────── */}
         {lastModel && (
           <g transform={`translate(${W - 12}, 16)`}>
             <text textAnchor="end" fontSize="10" fill="var(--text-2)" fontFamily="monospace">

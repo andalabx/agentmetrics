@@ -1,4 +1,4 @@
-"""Notification channels: where fired alerts are delivered."""
+# Notification channels: where fired alerts are delivered.
 
 import uuid
 from typing import Any, Literal

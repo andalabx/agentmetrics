@@ -5,13 +5,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 
+# Serve a pre-built dashboard from static_dir. Call it after the API routers are added.
+#
+# Hashed bundles come from /assets, real files in the folder (favicon, web manifest, logos)
+# are served as themselves, and every other path gets index.html so client-side routes work.
+# Unknown API paths get a JSON 404 instead of the HTML page.
 def mount_dashboard(app: FastAPI, static_dir: pathlib.Path) -> None:
-    """Serve a pre-built dashboard from static_dir. Call it after the API routers are added.
-
-    Hashed bundles come from /assets, real files in the folder (favicon, web manifest, logos)
-    are served as themselves, and every other path gets index.html so client-side routes work.
-    Unknown API paths get a JSON 404 instead of the HTML page.
-    """
     root = static_dir.resolve()
 
     assets = root / "assets"

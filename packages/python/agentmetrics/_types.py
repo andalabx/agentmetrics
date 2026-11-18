@@ -1,4 +1,4 @@
-"""Shared types for AgentMetrics SDK."""
+# Shared types for AgentMetrics SDK.
 
 from __future__ import annotations
 
@@ -7,8 +7,6 @@ from dataclasses import dataclass
 
 @dataclass
 class TokenUsage:
-    """Normalised token counts across all LLM providers."""
-
     input_tokens: int = 0
     output_tokens: int = 0
     cache_read_tokens: int | None = None
@@ -30,7 +28,6 @@ class TokenUsage:
 
     @classmethod
     def from_openai(cls, usage) -> TokenUsage:
-        """Parse OpenAI usage object or dict."""
         if isinstance(usage, dict):
             details = usage.get("prompt_tokens_details") or {}
             return cls(
@@ -50,7 +47,6 @@ class TokenUsage:
 
     @classmethod
     def from_anthropic(cls, usage) -> TokenUsage:
-        """Parse Anthropic usage object or dict."""
         if isinstance(usage, dict):
             return cls(
                 input_tokens=usage.get("input_tokens", 0),

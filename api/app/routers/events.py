@@ -102,11 +102,10 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     )
 
 
+# Show an ingested run in the live Activity feed.
+#
+# OpenClaw posts its own activity events, so its runs are skipped to avoid duplicates.
 def _publish_activity(org_id: str, item: EventCreate) -> None:
-    """Show an ingested run in the live Activity feed.
-
-    OpenClaw posts its own activity events, so its runs are skipped to avoid duplicates.
-    """
     if item.platform == "openclaw":
         return
     store.publish(
@@ -131,7 +130,6 @@ def _publish_activity(org_id: str, item: EventCreate) -> None:
 
 
 def _run_realtime_alerts(org_id: str) -> None:
-    """Background task: evaluate alert rules using a fresh DB session."""
     from app.database import SessionLocal
     from app.services.alert_service import evaluate_alerts_for_org
 
@@ -155,7 +153,6 @@ _ALLOWED_COUNTER_COLS = frozenset(
 def _increment_pipeline_counter(
     org_id: str, agent_id: str, counter_col: str, amount: int = 1
 ) -> None:
-    """Background task: upsert a pipeline counter column in metrics_hourly."""
     if counter_col not in _ALLOWED_COUNTER_COLS:
         _logger.error(
             "[events] _increment_pipeline_counter: rejected unknown column %r", counter_col
@@ -210,7 +207,6 @@ def _increment_pipeline_counter(
 def _track_audit_event(
     org_id: str, agent_id: str, event_name: str | None, metadata: dict[str, Any] | None
 ) -> None:
-    """Background task: track audit event types into metrics_hourly pipeline counters."""
     if not event_name or not event_name.startswith("audit_"):
         return
     if event_name == "audit_wal_recovery":
@@ -227,8 +223,8 @@ def _track_audit_event(
         _increment_pipeline_counter(org_id, agent_id, "dlq_alert_count", 1)
 
 
+# Idempotency lookup: event_id when the client sent one, else (trace_id, agent_id).
 def _find_existing_event(db: Session, org_id: uuid.UUID, body: EventCreate) -> uuid.UUID | None:
-    """Idempotency lookup: event_id when the client sent one, else (trace_id, agent_id)."""
     cond: tuple[ColumnElement[bool], ...]
     if body.event_id:
         cond = (Event.event_id == body.event_id,)

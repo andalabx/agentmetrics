@@ -1,5 +1,5 @@
-"""Replays hook payloads shaped like Hermes's observer API (hermes.observer.v1) and checks the
-events produced. The kwargs mirror hermes-agent's own call sites."""
+# Replays hook payloads shaped like Hermes's observer API (hermes.observer.v1) and checks the
+# events produced. The kwargs mirror hermes-agent's own call sites.
 
 from __future__ import annotations
 
@@ -374,10 +374,10 @@ def test_replaying_the_same_turn_gives_the_same_event_ids(make, out, clock):
     assert ids[0] == ids[1]
 
 
+# Hermes fires no end hook for a turn that dies on a hard error (seen live with a bad model id).
 def test_a_turn_that_dies_on_an_api_error_is_closed_as_failed_after_a_pause(
     make, out, clock, timers
 ):
-    """Hermes fires no end hook for a turn that dies on a hard error (seen live with a bad model id)."""
     h = make()
     h["pre_llm_call"](session_id=SESSION, turn_id=TURN)
     h["pre_api_request"](**api_kwargs(n=1))

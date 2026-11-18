@@ -1,8 +1,7 @@
-"""The Hermes plugin's output, posted to the real API, becomes the trace we expect.
-
-This is the contract between a collector and the server: if either side drifts (a renamed
-field, a kind that is no longer recognised), these fail before a real agent notices.
-"""
+# The Hermes plugin's output, posted to the real API, becomes the trace we expect.
+#
+# This is the contract between a collector and the server: if either side drifts (a renamed
+# field, a kind that is no longer recognised), these fail before a real agent notices.
 
 import sys
 from pathlib import Path
@@ -110,9 +109,7 @@ def test_a_turn_is_one_run_whose_totals_cover_the_subagent_too(client, events):
     assert runs["total"] == 1
     run = runs["runs"][0]
     assert run["trace_id"] == TURN and run["span_count"] == 5  # 3 chat + 1 tool + 1 subagent
-    assert (
-        run["step_count"] == 4 and run["input_tokens"] == 3_000_000
-    )  # model requests + tool calls
+    assert run["step_count"] == 4 and run["input_tokens"] == 3_000_000
 
 
 def test_the_trace_page_gets_a_nested_tree_in_order(client, events):

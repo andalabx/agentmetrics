@@ -63,8 +63,8 @@ def test_recommendations(client):
     assert isinstance(res.json(), list)
 
 
+# The row's .count attribute is the tuple method, not the column: read it by position.
 def test_agent_detail_lists_top_errors_with_counts(client):
-    """The row's .count attribute is the tuple method, not the column: read it by position."""
     for i in range(3):
         client.post(
             "/v1/events",

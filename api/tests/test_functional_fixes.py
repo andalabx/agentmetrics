@@ -1,4 +1,4 @@
-"""Regression tests for features that silently returned nothing on the default SQLite install."""
+# Regression tests for features that silently returned nothing on the default SQLite install.
 
 from datetime import UTC, datetime, timedelta
 

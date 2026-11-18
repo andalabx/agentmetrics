@@ -27,7 +27,6 @@ def _issue_ticket(org_id: str) -> str:
     ticket = secrets.token_urlsafe(32)
     expires_at = datetime.now(UTC) + timedelta(seconds=30)
     with _tickets_lock:
-        # Purge expired tickets
         now = datetime.now(UTC)
         expired = [t for t, (_, exp) in _tickets.items() if exp < now]
         for t in expired:
@@ -36,10 +35,9 @@ def _issue_ticket(org_id: str) -> str:
     return ticket
 
 
+# Consume a ticket exactly once. Returns org_id or None if invalid/expired.
 def _consume_ticket(ticket: str) -> str | None:
-    """Consume a ticket exactly once. Returns org_id or None if invalid/expired."""
     with _tickets_lock:
-        # Purge all expired tickets while the lock is held (cheap, bounded set)
         now = datetime.now(UTC)
         expired = [t for t, (_, exp) in _tickets.items() if exp < now]
         for t in expired:

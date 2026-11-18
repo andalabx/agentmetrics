@@ -59,20 +59,11 @@ class _KickoffState:
         self.error: str | None = None
 
 
+# CrewAI event listener that sends a run summary to AgentMetrics
+# after each crew kickoff completes or fails.
+#
+# Instantiating this class is enough - it auto-registers globally.
 class AgentMetricsListener(BaseEventListener):
-    """
-    CrewAI event listener that sends a run summary to AgentMetrics
-    after each crew kickoff completes or fails.
-
-    Instantiating this class is enough - it auto-registers globally.
-
-    Usage::
-
-        from agentmetrics_crewai import AgentMetricsListener
-
-        AgentMetricsListener(api_key="am_...")
-        result = MyCrew().kickoff()
-    """
 
     def __init__(
         self,
@@ -87,13 +78,13 @@ class AgentMetricsListener(BaseEventListener):
         self._active: dict[str, _KickoffState] = {}
         # source_fingerprint → run_key; allows other events to find their state
         self._fingerprint_map: dict[str, str] = {}
-        super().__init__()  # calls setup_listeners
+        super().__init__()
 
     def setup_listeners(self, bus: Any) -> None:
 
         @crewai_event_bus.on(CrewKickoffStartedEvent)
         def on_kickoff_started(source: Any, event: CrewKickoffStartedEvent) -> None:
-            # INT-02: use a UUID per kickoff as the run key to avoid fingerprint collisions
+            # Use a UUID per kickoff as the run key to avoid fingerprint collisions
             run_key = str(uuid.uuid4())
             fp = event.source_fingerprint or run_key
             name = event.crew_name or self._agent_id
@@ -128,7 +119,6 @@ class AgentMetricsListener(BaseEventListener):
             state.output_tokens += (
                 usage.get("completion_tokens", 0) or usage.get("output_tokens", 0) or 0
             )
-            # cache_read_tokens / cache_write_tokens remain None — CrewAI does not expose cache breakdown
             if not state.model and event.model:
                 state.model = event.model
 
@@ -153,7 +143,6 @@ class AgentMetricsListener(BaseEventListener):
             if state is None:
                 return
             state.tool_calls += 1
-            # INT-03: use getattr with None check instead of hasattr
             if getattr(event, "error", None) is not None:
                 state.tool_errors += 1
             if event.tool_name:

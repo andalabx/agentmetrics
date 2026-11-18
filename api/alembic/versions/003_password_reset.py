@@ -17,10 +17,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # Drop custom auth columns no longer needed
     op.drop_column("organizations", "hashed_password")
 
-    # Add Supabase user ID for JWT-based auth
     op.add_column(
         "organizations",
         sa.Column("supabase_user_id", sa.String(255), nullable=True),

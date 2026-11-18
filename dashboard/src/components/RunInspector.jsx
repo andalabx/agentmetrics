@@ -56,16 +56,13 @@ export default function RunInspector({ run, onClose }) {
 
   return (
     <>
-      {/* Backdrop */}
       <div
         className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Panel */}
       <aside className="fixed right-0 top-0 z-50 flex h-screen w-full max-w-md flex-col border-l border-[var(--border)] bg-surface shadow-2xl overflow-hidden">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4 shrink-0">
           <div>
             <p className="text-[10px] uppercase tracking-wide text-t2">Run inspector</p>
@@ -82,10 +79,8 @@ export default function RunInspector({ run, onClose }) {
           </button>
         </div>
 
-        {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-5">
 
-          {/* Status + timestamp */}
           <div className="mb-5 flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-3">
             <span className={`text-sm font-bold uppercase tracking-wide ${statusColor(run.status)}`}>
               {run.status}
@@ -95,7 +90,6 @@ export default function RunInspector({ run, onClose }) {
             </span>
           </div>
 
-          {/* Performance */}
           <Section title="Performance">
             <Row label="Duration" value={fmtDur(run.duration_ms)} mono />
             <Row label="Model" value={run.model} mono />
@@ -103,12 +97,10 @@ export default function RunInspector({ run, onClose }) {
             <Row label="Version" value={run.version} mono />
           </Section>
 
-          {/* Cost */}
           <Section title="Cost">
             <Row label="Total cost" value={fmtRunCost(run, 6)} mono valueClass="text-cost" />
           </Section>
 
-          {/* Tokens */}
           {hasTokenDetail && (
             <Section title="Token usage">
               <Row label="Input tokens" value={fmtTok(run.input_tokens)} mono />
@@ -118,7 +110,6 @@ export default function RunInspector({ run, onClose }) {
             </Section>
           )}
 
-          {/* Activity */}
           {hasActivity && (
             <Section title="Activity">
               <Row label="LLM calls" value={run.llm_calls?.toLocaleString()} mono />
@@ -129,7 +120,6 @@ export default function RunInspector({ run, onClose }) {
             </Section>
           )}
 
-          {/* Step traces */}
           {run.steps?.length > 0 && (
             <div className="mb-5">
               <p className="mb-2 text-[10px] uppercase tracking-wide text-t2">Step traces</p>
@@ -158,7 +148,6 @@ export default function RunInspector({ run, onClose }) {
             </div>
           )}
 
-          {/* Error */}
           {run.status === "failed" && run.error_message && (
             <div className="rounded-2xl border border-danger/25 bg-danger/[0.05] px-4 py-4">
               <p className="mb-2 text-[10px] uppercase tracking-wide text-danger">Failure signal</p>

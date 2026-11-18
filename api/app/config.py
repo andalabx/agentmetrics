@@ -6,9 +6,9 @@ from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
+# Per-user data directory. Must match agentmetrics/daemon.py so that a server started by
+# hand and the installed service open the same database.
 def _data_dir() -> _Path:
-    """Per-user data directory. Must match agentmetrics/daemon.py so that a server started by
-    hand and the installed service open the same database."""
     system = platform.system()
     if system == "Windows":
         d = _Path(os.environ.get("APPDATA", _Path.home())) / "AgentMetrics"

@@ -1,4 +1,4 @@
-"""Audit log of destructive/config changes, and throttling of failed key attempts."""
+# Audit log of destructive/config changes, and throttling of failed key attempts.
 
 import uuid
 
@@ -61,7 +61,7 @@ def test_channel_changes_are_logged_without_the_secret_target(client):
 def test_key_rotation_is_recorded_and_the_old_key_stops_working(client):
     new_key = client.post("/v1/auth/rotate-key").json()["api_key"]
 
-    assert client.get("/v1/auth/me").status_code == 401  # the client still sends the old key
+    assert client.get("/v1/auth/me").status_code == 401
     entries = client.get("/v1/audit-log", headers={"Authorization": f"Bearer {new_key}"}).json()[
         "entries"
     ]
@@ -112,7 +112,7 @@ def test_throttle_is_per_address_and_bounded():
 
     for _ in range(auth_throttle.MAX_FAILURES):
         auth_throttle.record_failure("10.0.0.1")
-    auth_throttle.check_not_blocked("10.0.0.2")  # a different address is unaffected
+    auth_throttle.check_not_blocked("10.0.0.2")
 
     for i in range(auth_throttle._MAX_TRACKED_ADDRESSES + 50):
         auth_throttle.record_failure(f"addr-{uuid.uuid4()}-{i}")

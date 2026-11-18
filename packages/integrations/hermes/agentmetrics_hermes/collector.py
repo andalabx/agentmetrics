@@ -1,15 +1,14 @@
-"""Turns Hermes's observer hooks into AgentMetrics traces.
-
-One user turn is one trace. Inside it, every provider request is a `chat` span and every tool
-call an `execute_tool` span; a delegated subagent nests under the turn that started it. When the
-turn ends, one `agent_end` event carries the totals and is the only event the server counts as a
-run. The hook payloads used here are the ones Hermes documents as its observer API
-(`hermes.observer.v1`): turn_id, api_request_id, tool_call_id and the parent/child session ids tie
-the pieces together.
-
-Every hook returns None and never raises: Hermes treats some return values as instructions
-(`pre_llm_call`, `pre_tool_call`), and a telemetry plugin must never change or break a run.
-"""
+# Turns Hermes's observer hooks into AgentMetrics traces.
+#
+# One user turn is one trace. Inside it, every provider request is a `chat` span and every tool
+# call an `execute_tool` span; a delegated subagent nests under the turn that started it. When the
+# turn ends, one `agent_end` event carries the totals and is the only event the server counts as a
+# run. The hook payloads used here are the ones Hermes documents as its observer API
+# (`hermes.observer.v1`): turn_id, api_request_id, tool_call_id and the parent/child session ids tie
+# the pieces together.
+#
+# Every hook returns None and never raises: Hermes treats some return values as instructions
+# (`pre_llm_call`, `pre_tool_call`), and a telemetry plugin must never change or break a run.
 
 from __future__ import annotations
 
@@ -61,8 +60,8 @@ def _span_id(*parts: str) -> str:
     return hashlib.sha1(":".join(parts).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
+# Stable per span, so a retried or replayed delivery is recognised by the server.
 def _event_id(trace_id: str, span_id: str) -> str:
-    """Stable per span, so a retried or replayed delivery is recognised by the server."""
     return hashlib.sha1(f"{trace_id}:{span_id}".encode(), usedforsecurity=False).hexdigest()[:32]
 
 
@@ -116,8 +115,8 @@ class Turn:
         return self.rollup is not None
 
 
+# Run `fn` once after `delay` seconds on a daemon thread, so it never holds the process open.
 def _timer(delay: float, fn: Callable[[], None]) -> None:
-    """Run `fn` once after `delay` seconds on a daemon thread, so it never holds the process open."""
     timer = threading.Timer(delay, fn)
     timer.daemon = True
     timer.start()
@@ -144,10 +143,8 @@ class Collector:
         self._open: dict[str, list[float]] = {}
         self._warned: set[str] = set()
 
-    # ── plumbing ───────────────────────────────────────────────────────────────────────────
-
+    # Hermes hook name -> handler. Each handler is safe to hand straight to Hermes.
     def handlers(self) -> dict[str, Callable[..., None]]:
-        """Hermes hook name -> handler. Each handler is safe to hand straight to Hermes."""
         table = {
             "pre_llm_call": self._pre_llm_call,
             "post_llm_call": self._post_llm_call,
@@ -220,8 +217,8 @@ class Collector:
                     turn.platform = platform
             return turn
 
+    # Forget turns that never ended (a crashed or killed run), so state cannot grow forever.
     def _prune(self) -> None:
-        """Forget turns that never ended (a crashed or killed run), so state cannot grow forever."""
         if len(self._turns) <= _MAX_OPEN_TURNS:
             return
         cutoff = self._clock() - _STALE_SECONDS
@@ -290,8 +287,6 @@ class Collector:
                 chain.model = model
                 chain.provider = provider
             chain = chain.rollup
-
-    # ── turn ───────────────────────────────────────────────────────────────────────────────
 
     def _pre_llm_call(self, **kw: Any) -> None:
         turn = self._turn(kw)
@@ -375,8 +370,6 @@ class Collector:
             error=turn.last_error or None if status == "failed" else None,
         )
         self._close(turn)
-
-    # ── model requests ──────────────────────────────────────────────────────────────────────────
 
     def _request_key(self, turn: Turn, kw: dict[str, Any]) -> str:
         return str(
@@ -491,8 +484,8 @@ class Collector:
             error=text,
         )
 
+    # If a failed request is followed by nothing, the turn is over: close it as failed.
     def _watch_for_abandoned(self, turn: Turn) -> None:
-        """If a failed request is followed by nothing, the turn is over: close it as failed."""
         if turn.is_child:
             return
         seen = turn.last_activity
@@ -514,8 +507,6 @@ class Collector:
                 logger.exception("agentmetrics: closing an abandoned turn failed")
 
         self._schedule(_FAIL_GRACE_SECONDS, check)
-
-    # ── tools ─────────────────────────────────────────────────────────────────────────────────
 
     def _tool_key(self, turn: Turn, kw: dict[str, Any]) -> str:
         return str(kw.get("tool_call_id") or f"{turn.turn_id}:{kw.get('tool_name') or 'tool'}")
@@ -591,8 +582,6 @@ class Collector:
             tool_errors=1 if status == "failed" else None,
             error=error,
         )
-
-    # ── subagents ─────────────────────────────────────────────────────────────────────────────
 
     def _subagent_start(self, **kw: Any) -> None:
         child = str(kw.get("child_session_id") or "")

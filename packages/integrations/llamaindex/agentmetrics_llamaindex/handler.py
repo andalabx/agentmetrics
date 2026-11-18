@@ -53,9 +53,7 @@ class _RunState:
         self.error: str | None = None
 
 
-# INT-05: multi-path token extraction helper
 def _extract_tokens(response: Any) -> dict:
-    """Return a dict with token counts extracted from any known LlamaIndex response shape."""
     for path in [
         lambda r: (
             getattr(r, "raw", {}).get("usage")
@@ -88,7 +86,6 @@ def _extract_tokens(response: Any) -> dict:
         except (AttributeError, TypeError):
             continue
 
-    # Final fallback: try raw as object with usage attribute
     try:
         raw = getattr(response, "raw", None)
         if raw and not hasattr(raw, "get"):
@@ -111,19 +108,18 @@ def _extract_tokens(response: Any) -> dict:
     return {}
 
 
-# INT-06: bounded root span cache (LRU) — evicts oldest entries beyond MAX_CACHE_SIZE
+# Bounded root span cache (LRU) — evicts oldest entries beyond MAX_CACHE_SIZE
 _MAX_CACHE_SIZE = 4096
 _root_cache: dict[str, str] = {}
 
 
 def _find_root(span_id: str, spans: dict, _visited: set | None = None) -> str:
-    """Walk up the span hierarchy to find the root, with caching and cycle protection."""
     if span_id in _root_cache:
         return _root_cache[span_id]
     if _visited is None:
         _visited = set()
     if span_id in _visited:
-        return span_id  # cycle guard
+        return span_id
     _visited.add(span_id)
     span = spans.get(span_id)
     parent = span.parent_id if span is not None else None
@@ -137,16 +133,13 @@ def _find_root(span_id: str, spans: dict, _visited: set | None = None) -> str:
 
 def _cache_put(key: str, value: str) -> None:
     if len(_root_cache) >= _MAX_CACHE_SIZE:
-        # Evict the oldest entry (dict preserves insertion order in Python 3.7+)
         _root_cache.pop(next(iter(_root_cache)))
     _root_cache[key] = value
 
 
+# LlamaIndex instrumentation event handler - accumulates per-run state
+# and delegates emission to the paired span handler.
 class AgentMetricsEventHandler(BaseEventHandler):
-    """
-    LlamaIndex instrumentation event handler - accumulates per-run state
-    and delegates emission to the paired span handler.
-    """
 
     def __init__(self, span_handler: AgentMetricsSpanHandler) -> None:
         self._sh = span_handler
@@ -181,7 +174,6 @@ class AgentMetricsEventHandler(BaseEventHandler):
                 if name:
                     state.tool_names.add(name)
 
-        # INT-07: extract tool errors from the exception field in tool call events
         payload = getattr(event, "payload", None)
         if (
             payload is not None
@@ -191,11 +183,9 @@ class AgentMetricsEventHandler(BaseEventHandler):
             state.tool_errors = getattr(state, "tool_errors", 0) + 1
 
 
+# LlamaIndex instrumentation span handler - tracks top-level agent spans
+# and emits AgentMetrics events when they complete.
 class AgentMetricsSpanHandler(BaseSpanHandler[SimpleSpan]):
-    """
-    LlamaIndex instrumentation span handler - tracks top-level agent spans
-    and emits AgentMetrics events when they complete.
-    """
 
     def __init__(
         self,
@@ -210,14 +200,12 @@ class AgentMetricsSpanHandler(BaseSpanHandler[SimpleSpan]):
         self._runs: dict[str, _RunState] = {}
 
     def _find_run(self, span_id: str) -> _RunState | None:
-        """Walk up the span hierarchy to find a tracked RunState."""
         sid = span_id
         seen: set[str] = set()
         while sid and sid not in seen:
             seen.add(sid)
             if sid in self._runs:
                 return self._runs[sid]
-            # SimpleSpan parent tracking via span map
             span = self.open_spans.get(sid)
             if span is None:
                 break
@@ -304,9 +292,9 @@ class AgentMetricsSpanHandler(BaseSpanHandler[SimpleSpan]):
         self._client.flush(timeout=timeout)
 
 
-# INT-08: append to existing callback manager instead of replacing it
+# Append to existing callback manager instead of replacing it
+# Register a LlamaIndex handler without clobbering an existing callback manager.
 def register_handler(handler: Any) -> None:
-    """Register a LlamaIndex handler without clobbering an existing callback manager."""
     try:
         from llama_index.core import Settings
 
@@ -320,22 +308,12 @@ def register_handler(handler: Any) -> None:
         pass  # older LlamaIndex versions
 
 
+# Register AgentMetrics handlers on the global LlamaIndex root dispatcher.
 def instrument(
     api_key: str,
     agent_id: str = "llamaindex-agent",
     base_url: str = "http://localhost:8099",
 ) -> AgentMetricsSpanHandler:
-    """
-    Register AgentMetrics handlers on the global LlamaIndex root dispatcher.
-
-    Usage::
-
-        from agentmetrics_llamaindex import instrument
-
-        span_handler = instrument(api_key="am_...")
-        # Run your LlamaIndex agents normally - events are captured automatically.
-        span_handler.flush()
-    """
     from llama_index.core.instrumentation import root_dispatcher
 
     span_handler = AgentMetricsSpanHandler(api_key=api_key, agent_id=agent_id, base_url=base_url)

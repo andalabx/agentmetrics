@@ -28,7 +28,6 @@ const adaptive = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fi
 `;
 fs.writeFileSync(`${pub}/favicon.svg`, adaptive);
 
-// Opaque tile: mark scaled down inside a dark rounded square.
 const tile = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
   <rect width="24" height="24" rx="5.4" fill="#09090b"/>
   <g transform="translate(3.6 3.6) scale(0.7)">${mark("#fafafa", "#fafafa")}</g>

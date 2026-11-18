@@ -5,26 +5,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        // ── Semantic surface tokens ────────────────────────────────────────────
         bg:       "var(--bg)",
         surface:  "var(--surface)",
         surface2: "var(--surface-2)",
 
-        // ── Accent (indigo) ───────────────────────────────────────────────────
         accent:        "var(--accent)",
         "accent-dim":  "var(--accent-dim)",
         "accent-txt":  "var(--accent-txt)",
         "accent-bg":   "var(--accent-bg)",
 
-        // ── Live / streaming (cyan) ───────────────────────────────────────────
         live: "var(--live)",
 
-        // ── Text scale ────────────────────────────────────────────────────────
         t1: "var(--text-1)",
         t2: "var(--text-2)",
         t3: "var(--text-3)",
 
-        // ── Semantic data colors ───────────────────────────────────────────────
         cost:    "var(--warn)",   // amber — warnings only
         savings: "var(--accent)",   // improvements use the accent; green is not part of the palette
         danger:  "var(--danger)",   // red — errors, failures

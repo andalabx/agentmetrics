@@ -100,15 +100,12 @@ export default function CommandPalette({ agents = [], namesMap = {}, isOpen, onC
       className="fixed inset-0 z-[200] flex items-start justify-center pt-[12vh] px-4"
       onClick={onClose}
     >
-      {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
-      {/* Panel */}
       <div
         className="relative w-full max-w-[560px] overflow-hidden rounded-2xl border border-[var(--border)] bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Search input */}
         <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3.5">
           <svg className="h-4 w-4 shrink-0 text-t2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -126,7 +123,6 @@ export default function CommandPalette({ agents = [], namesMap = {}, isOpen, onC
           </kbd>
         </div>
 
-        {/* Results */}
         <div
           ref={listRef}
           className="max-h-[360px] overflow-y-auto py-2"
@@ -163,7 +159,6 @@ export default function CommandPalette({ agents = [], namesMap = {}, isOpen, onC
           )}
         </div>
 
-        {/* Footer */}
         <div className="border-t border-[var(--border)] px-4 py-2 flex items-center gap-4 text-[10px] text-t3">
           <span><kbd className="font-mono">↑↓</kbd> navigate</span>
           <span><kbd className="font-mono">↵</kbd> select</span>

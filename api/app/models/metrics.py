@@ -20,13 +20,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
 
+# One row per (org, agent, UTC hour). Written by the hourly aggregation job.
+# Uses generic SQLAlchemy types so create_all() works on SQLite.
+# PostgreSQL uses the Alembic migration (007); this model is for SQLite only.
 class MetricsHourly(Base):
-    """
-    One row per (org, agent, UTC hour). Written by the hourly aggregation job.
-    Uses generic SQLAlchemy types so create_all() works on SQLite.
-    PostgreSQL uses the Alembic migration (007); this model is for SQLite only.
-    """
-
     __tablename__ = "metrics_hourly"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -94,10 +91,6 @@ class InfraMetric(Base):
 
 
 class MonthlyUsage(Base):
-    """
-    One row per (org, YYYY-MM). Written by the daily aggregation job.
-    """
-
     __tablename__ = "monthly_usage"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

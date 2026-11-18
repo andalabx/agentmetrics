@@ -23,7 +23,6 @@ def _col_names(table: str) -> set:
 
 
 def upgrade() -> None:
-    # --- events: new dimension + security columns ---
     events_cols = _col_names("events")
     new_event_cols = [
         ("host_id", sa.String(255)),
@@ -56,7 +55,6 @@ def upgrade() -> None:
     except Exception:
         pass
 
-    # --- metrics_hourly: pipeline counter columns ---
     mh_cols = _col_names("metrics_hourly")
     new_mh_cols = [
         ("duplicate_count", sa.Integer, sa.text("0")),
@@ -71,7 +69,6 @@ def upgrade() -> None:
                 sa.Column(col_name, col_type, nullable=True, server_default=srv_default),
             )
 
-    # --- infra_metrics table ---
     existing_tables = inspect(op.get_bind()).get_table_names()
     if "infra_metrics" not in existing_tables:
         op.create_table(

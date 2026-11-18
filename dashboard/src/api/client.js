@@ -32,7 +32,6 @@ const client = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
-// Attach the API key from localStorage on every request
 client.interceptors.request.use((config) => {
   const key = getStoredKey();
   if (key) {

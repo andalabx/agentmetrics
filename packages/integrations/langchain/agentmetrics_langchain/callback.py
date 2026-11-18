@@ -12,10 +12,10 @@ from langchain_core.outputs import LLMResult
 
 logger = logging.getLogger(__name__)
 
-# INT-18: maximum depth for the parent chain walk (cycle guard)
+# Maximum depth for the parent chain walk (cycle guard)
 _MAX_CHAIN_DEPTH = 50
 
-# INT-17: maximum number of concurrent tracked runs (memory cap)
+# Maximum number of concurrent tracked runs (memory cap)
 _MAX_TRACKED_RUNS = 5_000
 
 
@@ -48,25 +48,15 @@ class _RunState:
         self.tool_calls = 0
         self.tool_errors = 0
         self.tool_names: set[str] = set()
-        self._counted_errors: set[str] = set()  # INT-19: dedup error IDs
+        self._counted_errors: set[str] = set()
         self.model: str | None = None
         self.status = "success"
         self.error: str | None = None
 
 
+# LangChain callback handler that sends a run summary to AgentMetrics
+# whenever a top-level chain (agent run) completes.
 class AgentMetricsCallback(BaseCallbackHandler):
-    """
-    LangChain callback handler that sends a run summary to AgentMetrics
-    whenever a top-level chain (agent run) completes.
-
-    Usage::
-
-        from agentmetrics_langchain import AgentMetricsCallback
-
-        cb = AgentMetricsCallback(api_key="am_...", agent_id="my-agent")
-        result = agent.invoke({"input": "..."}, config={"callbacks": [cb]})
-    """
-
     def __init__(
         self,
         api_key: str,
@@ -83,8 +73,8 @@ class AgentMetricsCallback(BaseCallbackHandler):
         # tool run_id → tool name (resolved in on_tool_end)
         self._tool_names_pending: dict[str, str] = {}
 
+    # Store a run state with a safety cap to prevent unbounded memory growth.
     def _track_run(self, run_id: str, data: _RunState) -> None:
-        """INT-17: Store a run state with a safety cap to prevent unbounded memory growth."""
         if len(self._runs) >= _MAX_TRACKED_RUNS:
             logger.warning(
                 "agentmetrics: _runs cap (%d) reached, dropping oldest entry",
@@ -133,7 +123,7 @@ class AgentMetricsCallback(BaseCallbackHandler):
             if run:
                 run.status = "failed"
                 run.error = str(error)[:500]
-            self._emit(str(run_id))  # _emit already pops from _runs (INT-17)
+            self._emit(str(run_id))
 
     def on_llm_start(
         self,
@@ -175,7 +165,6 @@ class AgentMetricsCallback(BaseCallbackHandler):
         found_usage = False
         for gen_list in response.generations:
             for gen in gen_list:
-                # Path 1: ChatGeneration → message.usage_metadata (Anthropic / OpenAI)
                 msg = getattr(gen, "message", None)
                 umeta = getattr(msg, "usage_metadata", None) if msg else None
                 if umeta:
@@ -191,12 +180,10 @@ class AgentMetricsCallback(BaseCallbackHandler):
         if found_usage:
             return
 
-        # Path 2: llm_output dict (older models / non-chat)
         lo = response.llm_output or {}
         usage = lo.get("token_usage") or lo.get("usage") or {}
         run.input_tokens += usage.get("prompt_tokens", 0) or 0
         run.output_tokens += usage.get("completion_tokens", 0) or 0
-        # INT-16: also extract cache tokens from the llm_output token_usage path
         token_usage = lo.get("token_usage") or {}
         cache_read = (
             token_usage.get("cache_read_input_tokens") or token_usage.get("cache_read_tokens") or 0
@@ -264,22 +251,19 @@ class AgentMetricsCallback(BaseCallbackHandler):
         run = self._find_top_run(rid)
         if run:
             run.tool_calls += 1
-            # INT-19: deduplicate error counting to avoid double-counting the same failure
+            # Deduplicate error counting to avoid double-counting the same failure
             if rid not in run._counted_errors:
                 run._counted_errors.add(rid)
                 run.tool_errors += 1
             name = self._tool_names_pending.pop(rid, None)
             if name:
                 run.tool_names.add(name)
-        # Clean up tool-level entries from parent map (INT-17: prevent unbounded growth)
         self._parent_map.pop(rid, None)
         self._tool_names_pending.pop(rid, None)
 
+    # Walk the parent chain upward to the top-level RunState. The depth limit stops a cyclic
+    # parent reference from looping forever.
     def _find_top_run(self, run_id: str, depth: int = 0) -> _RunState | None:
-        """Walk the parent chain from run_id upward to find a top-level RunState.
-
-        INT-18: depth limit prevents infinite loops from cyclic parent references.
-        """
         seen: set[str] = set()
         rid = run_id
         current_depth = 0
@@ -302,7 +286,6 @@ class AgentMetricsCallback(BaseCallbackHandler):
         run = self._runs.pop(run_id, None)
         if run is None:
             return
-        # clean up orphan parent-map entries
         dead = [k for k, v in self._parent_map.items() if v == run_id]
         for k in dead:
             self._parent_map.pop(k, None)
@@ -335,5 +318,4 @@ class AgentMetricsCallback(BaseCallbackHandler):
         self._client.fire_and_forget(ev.to_payload())
 
     def flush(self, timeout: float = 10.0) -> None:
-        """Wait for all in-flight HTTP requests to complete."""
         self._client.flush(timeout=timeout)

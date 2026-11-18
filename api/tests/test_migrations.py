@@ -1,4 +1,4 @@
-"""Alembic migrations against a real PostgreSQL (skipped on SQLite, which has no migrations)."""
+# Alembic migrations against a real PostgreSQL (skipped on SQLite, which has no migrations).
 
 import uuid
 
@@ -16,9 +16,9 @@ def alembic_cfg():
     return Config("alembic.ini")
 
 
+# Whatever a test does, leave the shared schema at head for the tests that follow.
 @pytest.fixture(autouse=True)
 def back_at_head(alembic_cfg):
-    """Whatever a test does, leave the shared schema at head for the tests that follow."""
     from alembic import command
 
     yield

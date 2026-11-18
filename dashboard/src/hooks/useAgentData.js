@@ -2,10 +2,8 @@ import { useCallback, useState } from "react";
 import { getAgent, getAgentNames, getAgentHourly, renameAgent } from "../api/agents";
 import usePolling from "./usePolling";
 
-/**
- * Fetches and polls the core agent data set: stats, display names, hourly volume.
- * Extra fetches (recommendations, runs list) stay in the calling page.
- */
+// Fetches and polls the core agent data set: stats, display names, hourly volume.
+// Extra fetches (recommendations, runs list) stay in the calling page.
 export function useAgentData(agentId, pollMs = 10_000) {
   const [agent, setAgent]         = useState(null);
   const [namesMap, setNamesMap]   = useState({});
@@ -39,10 +37,8 @@ export function useAgentData(agentId, pollMs = 10_000) {
   return { agent, namesMap, setNamesMap, hourlyData, loading, error };
 }
 
-/**
- * Manages agent rename UI state. Requires setNamesMap from useAgentData so the
- * displayed name updates immediately without a refetch.
- */
+// Manages agent rename UI state. Requires setNamesMap from useAgentData so the
+// displayed name updates immediately without a refetch.
 export function useAgentRename(agentId, namesMap, setNamesMap) {
   const [renaming, setRenaming]     = useState(false);
   const [nameInput, setNameInput]   = useState("");

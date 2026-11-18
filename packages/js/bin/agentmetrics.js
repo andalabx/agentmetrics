@@ -6,7 +6,6 @@ const path = require("path");
 
 const [,, command = "help"] = process.argv;
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function hasDockerCompose() {
   try {
@@ -43,7 +42,6 @@ function ensureServer(py) {
   }
 }
 
-// ── Commands ──────────────────────────────────────────────────────────────────
 
 function cmdDashboard() {
   console.log("AgentMetrics\n");
@@ -86,17 +84,14 @@ function cmdService(subcmd) {
     process.exit(1);
   }
 
-  // Pass through any extra args (e.g. --port, --db)
   const extraArgs = process.argv.slice(3);
 
-  // Prefer the Python agentmetrics CLI if available
   try {
     execSync("agentmetrics --help", { stdio: "ignore" });
     const result = spawnSync("agentmetrics", [subcmd, ...extraArgs], { stdio: "inherit" });
     process.exit(result.status ?? 0);
   } catch { /* fall through to python -m */ }
 
-  // Fallback: run via python -m agentmetrics
   const result = spawnSync(py, ["-m", "agentmetrics", subcmd, ...extraArgs], { stdio: "inherit" });
   process.exit(result.status ?? 0);
 }
@@ -120,7 +115,6 @@ function cmdHelp() {
   );
 }
 
-// ── Router ────────────────────────────────────────────────────────────────────
 
 switch (command) {
   case "dashboard":

@@ -13,7 +13,6 @@ def _hash_key(raw: str) -> str:
 
 
 def _extract_key(authorization: str | None, x_api_key: str | None) -> str | None:
-    """Pull the raw key from Authorization: Bearer <key> or X-API-Key: <key>."""
     if authorization:
         parts = authorization.split(" ", 1)
         if len(parts) == 2 and parts[0].lower() == "bearer":
@@ -27,7 +26,6 @@ def get_current_org_from_api_key(
     x_api_key: str | None = Header(None, alias="X-API-Key"),
     db: Session = Depends(get_db),
 ) -> Organization:
-    """Validate the API key and return the owning org. Used by ingest + dashboard routes."""
     addr = request.client.host if request.client else "unknown"
     auth_throttle.check_not_blocked(addr)
     raw_key = _extract_key(authorization, x_api_key)
@@ -56,11 +54,9 @@ def get_current_org_from_api_key(
 get_current_org_from_jwt = get_current_org_from_api_key
 
 
+# Unauthenticated org lookup — for the /health endpoint only.
+# Every other route must use get_current_org_from_api_key.
 def get_default_org(db: Session = Depends(get_db)) -> Organization:
-    """
-    Unauthenticated org lookup — for the /health endpoint only.
-    Every other route must use get_current_org_from_api_key.
-    """
     org = db.query(Organization).first()
     if not org:
         raise HTTPException(

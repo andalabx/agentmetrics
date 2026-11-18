@@ -1,17 +1,16 @@
-"""What an ingested event *is*: a run, a step inside a run, or a note.
-
-Collectors report lifecycle hooks, LLM calls, tool calls and whole-run summaries through the
-same endpoint. Counting every one of them as a run inflated run counts and tripled cost, so each
-event gets a kind and only runs are counted:
-
-  run   one finished run of an agent (carries the totals: duration, tokens, cost, steps)
-  span  a step inside a run (an LLM call, a tool call, a subagent); shown in the trace view
-  note  something that is not part of a run (a session starting, a gateway reconnecting, an
-        audit record); shown on the timeline but never counted
-
-A collector may send `kind` itself. Otherwise it is inferred from the event name, and an event
-with no name or an unknown name is a run, which is what every SDK that predates this did.
-"""
+# What an ingested event *is*: a run, a step inside a run, or a note.
+#
+# Collectors report lifecycle hooks, LLM calls, tool calls and whole-run summaries through the
+# same endpoint. Counting every one of them as a run inflated run counts and tripled cost, so each
+# event gets a kind and only runs are counted:
+#
+#   run   one finished run of an agent (carries the totals: duration, tokens, cost, steps)
+#   span  a step inside a run (an LLM call, a tool call, a subagent); shown in the trace view
+#   note  something that is not part of a run (a session starting, a gateway reconnecting, an
+#         audit record); shown on the timeline but never counted
+#
+# A collector may send `kind` itself. Otherwise it is inferred from the event name, and an event
+# with no name or an unknown name is a run, which is what every SDK that predates this did.
 
 from typing import Literal
 
@@ -58,7 +57,6 @@ _NOTE_NAMES = frozenset(
 
 
 def classify(event_name: str | None, explicit: str | None = None) -> EventKind:
-    """The kind of an event. An explicit kind from the collector wins."""
     if explicit in ("run", "span", "note"):
         return explicit  # type: ignore[return-value]  # narrowed by the membership test above
     if not event_name:
@@ -72,12 +70,11 @@ def classify(event_name: str | None, explicit: str | None = None) -> EventKind:
     return "run"
 
 
+# A SQL CASE expression giving the kind for rows written before kinds existed.
+#
+# `name_expr` is the dialect's expression for the event name. Used by the SQLite upgrade at
+# startup and by the PostgreSQL migration, so both classify old rows the same way.
 def sql_case_for_backfill(name_expr: str) -> str:
-    """A SQL CASE expression giving the kind for rows written before kinds existed.
-
-    `name_expr` is the dialect's expression for the event name. Used by the SQLite upgrade at
-    startup and by the PostgreSQL migration, so both classify old rows the same way.
-    """
     spans = ", ".join(f"'{n}'" for n in sorted(_SPAN_NAMES))
     notes = ", ".join(f"'{n}'" for n in sorted(_NOTE_NAMES))
     return (

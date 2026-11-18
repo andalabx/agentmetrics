@@ -8,9 +8,8 @@ from agentmetrics_hermes.collector import Collector
 from agentmetrics_hermes.config import Config
 
 
+# Collects what the collector emits, in place of the HTTP sender.
 class FakeTransport:
-    """Collects what the collector emits, in place of the HTTP sender."""
-
     def __init__(self) -> None:
         self.events: list[dict[str, Any]] = []
 
@@ -42,9 +41,8 @@ def clock() -> Clock:
     return Clock()
 
 
+# Captures what the collector schedules, so a test decides when the delay has passed.
 class Timers:
-    """Captures what the collector schedules, so a test decides when the delay has passed."""
-
     def __init__(self) -> None:
         self.pending: list[Any] = []
 
@@ -62,9 +60,9 @@ def timers() -> Timers:
     return Timers()
 
 
+# Build a collector, optionally with settings changed, and return its hook handlers.
 @pytest.fixture()
 def make(out: FakeTransport, clock: Clock, timers: Timers):
-    """Build a collector, optionally with settings changed, and return its hook handlers."""
 
     def build(**changes: Any) -> dict[str, Any]:
         base = Config(api_key="am_test_key_1234567890", agent_id="aboki")

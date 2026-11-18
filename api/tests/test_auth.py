@@ -18,7 +18,6 @@ def test_me_deleted_org_returns_401(client, db):
     db.query(Organization).delete()
     db.commit()
     res = client.get("/v1/auth/me")
-    # After org is deleted the key hash no longer matches any org → 401
     assert res.status_code == 401
 
 

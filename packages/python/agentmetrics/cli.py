@@ -1,17 +1,4 @@
-"""
-agentmetrics CLI
-
-Usage:
-  agentmetrics dashboard             Start the server and open the dashboard
-  agentmetrics install               Install as OS service (auto-starts on boot, restarts on crash)
-  agentmetrics install --port 9000   Custom port
-  agentmetrics install --db postgresql://user:pass@localhost/mydb
-  agentmetrics uninstall             Remove the installed service
-  agentmetrics start                 Start the installed service
-  agentmetrics stop                  Stop the installed service
-  agentmetrics restart               Restart the installed service
-  agentmetrics status                Show service state and HTTP health check
-"""
+# agentmetrics CLI
 
 import shutil
 import subprocess
@@ -77,11 +64,7 @@ def main() -> None:
         status(port=args.port)
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
-
 def _has_server() -> bool:
-    """Return True if agentmetrics-server is available on PATH."""
     return shutil.which("agentmetrics-server") is not None
 
 
@@ -92,8 +75,8 @@ def _require_server(command: str) -> None:
         sys.exit(1)
 
 
+# Try Docker Compose first, then fall back to agentmetrics-server.
 def _start_dashboard() -> None:
-    """Try Docker Compose first, then fall back to agentmetrics-server."""
     if _has_docker_compose():
         root = _repo_root()
         if root:
@@ -118,7 +101,6 @@ def _start_dashboard() -> None:
 
 
 def _validate_api_url(url: str) -> str:
-    """SDK-17: Validate that url has an http/https scheme and a host."""
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise SystemExit(f"Invalid API URL: must start with http:// or https://. Got: {url!r}")
@@ -128,7 +110,6 @@ def _validate_api_url(url: str) -> str:
 
 
 def _has_docker_compose() -> bool:
-    # SDK-15: Only catch expected errors, not bare Exception
     try:
         subprocess.run(
             ["docker", "compose", "version"],
@@ -141,7 +122,6 @@ def _has_docker_compose() -> bool:
 
 
 def _repo_root() -> str | None:
-    """Walk up from this file looking for docker-compose.yml."""
     import os
 
     current = os.path.dirname(os.path.abspath(__file__))

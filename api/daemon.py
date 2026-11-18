@@ -1,14 +1,12 @@
-"""
-AgentMetrics daemon management.
-
-Installs, starts, stops, and queries the server as a persistent OS-level service
-so it survives reboots, laptop sleep/wake cycles, and crashes without Docker.
-
-Platform support:
-  Linux   - systemd user service (~/.config/systemd/user/) or system service (/etc/systemd/)
-  macOS   - launchd user agent (~/Library/LaunchAgents/)
-  Windows - Task Scheduler (runs at logon, highest privileges)
-"""
+# AgentMetrics daemon management.
+#
+# Installs, starts, stops, and queries the server as a persistent OS-level service
+# so it survives reboots, laptop sleep/wake cycles, and crashes without Docker.
+#
+# Platform support:
+#   Linux   - systemd user service (~/.config/systemd/user/) or system service (/etc/systemd/)
+#   macOS   - launchd user agent (~/Library/LaunchAgents/)
+#   Windows - Task Scheduler (runs at logon, highest privileges)
 
 from __future__ import annotations
 
@@ -30,11 +28,7 @@ _SERVICE_NAME = "agentmetrics"
 _PLIST_LABEL = "com.agentmetrics.server"
 
 
-# ── Validation ───────────────────────────────────────────────────────────────
-
-
 def _validate_db_url(url: str) -> str:
-    """SDK-20: Validate the database URL scheme before writing any service file."""
     from urllib.parse import urlparse
 
     p = urlparse(url)
@@ -49,9 +43,6 @@ def _validate_db_url(url: str) -> str:
             f"Invalid database URL scheme {p.scheme!r}. Expected sqlite:/// or postgresql://..."
         )
     return url
-
-
-# ── Paths ─────────────────────────────────────────────────────────────────────
 
 
 def _data_dir() -> Path:
@@ -95,15 +86,11 @@ def _plist_path() -> Path:
     return Path.home() / "Library" / "LaunchAgents" / f"{_PLIST_LABEL}.plist"
 
 
-# ── Server binary detection ───────────────────────────────────────────────────
-
-
+# Return the absolute path to agentmetrics-server, or None if not installed.
 def server_exe() -> str | None:
-    """Return the absolute path to agentmetrics-server, or None if not installed."""
     found = shutil.which("agentmetrics-server")
     if found:
         return found
-    # Check alongside the current interpreter (useful in venvs)
     candidate = Path(sys.executable).parent / "agentmetrics-server"
     if candidate.exists():
         return str(candidate)
@@ -117,8 +104,8 @@ def _default_db_url() -> str:
     return f"sqlite:///{_data_dir() / 'agentmetrics.db'}"
 
 
+# The URL with any password replaced, safe to print or log.
 def mask_db_url(url: str) -> str:
-    """The URL with any password replaced, safe to print or log."""
     from urllib.parse import urlsplit
 
     parts = urlsplit(url)
@@ -137,13 +124,12 @@ def _has_secret(db_url: str) -> bool:
     return urlsplit(db_url).password is not None
 
 
+# Write a file only the current user can read, with no window where it is more open.
+#
+# POSIX: the file is created 0600 from the start. Windows: it is created empty and its ACL
+# restricted before the content goes in. If the ACL cannot be restricted and the content is
+# a secret, nothing is written.
 def _write_private(path: Path, content: str, *, secret: bool) -> None:
-    """Write a file only the current user can read, with no window where it is more open.
-
-    POSIX: the file is created 0600 from the start. Windows: it is created empty and its ACL
-    restricted before the content goes in. If the ACL cannot be restricted and the content is
-    a secret, nothing is written.
-    """
     if os.name != "nt":
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -174,11 +160,8 @@ def _write_private(path: Path, content: str, *, secret: bool) -> None:
     path.write_text(content, encoding="utf-8")
 
 
-# ── Service definition generators ────────────────────────────────────────────
-
-
+# Use EnvironmentFile instead of inline Environment= to keep credentials off disk in world-readable unit.
 def _systemd_unit(exe: str, port: int, env_file: Path) -> str:
-    """SDK-18/19: Use EnvironmentFile instead of inline Environment= to keep credentials off disk in world-readable unit."""
     user = os.environ.get("USER", os.environ.get("LOGNAME", ""))
     user_line = f"User={user}\n" if user else ""
     return textwrap.dedent(f"""\
@@ -234,11 +217,8 @@ def _launchd_plist(exe: str, port: int, env_file: Path) -> str:
     """).strip()
 
 
-# ── Installers ────────────────────────────────────────────────────────────────
-
-
 def _install_linux(exe: str, port: int, db_url: str) -> None:
-    # SDK-18/19: Write credentials to a 0o600 env file; reference via EnvironmentFile=
+    # Write credentials to a 0o600 env file; reference via EnvironmentFile=
     env_file = _data_dir() / "server.env"
     _write_private(env_file, f"DATABASE_URL={db_url}\n", secret=_has_secret(db_url))
 
@@ -312,9 +292,6 @@ def _install_windows(exe: str, port: int, db_url: str) -> None:
     print(f"  Database       : {mask_db_url(db_url)}")
 
 
-# ── Public API ────────────────────────────────────────────────────────────────
-
-
 def install(port: int = 8099, db_url: str = "") -> None:
     exe = server_exe()
     if not exe:
@@ -322,7 +299,7 @@ def install(port: int = 8099, db_url: str = "") -> None:
         print("  pip install agentmetrics-server", file=sys.stderr)
         sys.exit(1)
     resolved_db = db_url or _default_db_url()
-    _validate_db_url(resolved_db)  # SDK-20: validate before writing any service file
+    _validate_db_url(resolved_db)
     system = platform.system()
     if system == "Linux":
         _install_linux(exe, port, resolved_db)

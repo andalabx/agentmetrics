@@ -124,7 +124,6 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
 
   return (
     <>
-      {/* Mobile overlay */}
       <div
         className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity md:hidden ${
           isMobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
@@ -140,7 +139,6 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
           ${isCollapsed ? "w-[56px]" : "w-56 max-w-[86vw] md:max-w-none"}
         `}
       >
-        {/* Logo header */}
         <div className={`flex h-12 shrink-0 items-center border-b border-[var(--border)] ${isCollapsed ? "justify-center" : "px-4"}`}>
           {isCollapsed ? (
             <Link to="/dashboard" onClick={onMobileClose}>
@@ -165,7 +163,6 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
           )}
         </div>
 
-        {/* Command palette trigger */}
         {!isCollapsed && (
           <div className="px-2 pt-2">
             <button
@@ -194,7 +191,6 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
           </div>
         )}
 
-        {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-2 py-2">
           {NAV_GROUPS.map((group, gi) => (
             <div key={gi}>
@@ -233,12 +229,10 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
           ))}
         </nav>
 
-        {/* Bottom: theme toggle */}
         <div className="shrink-0 border-t border-[var(--border)] px-2 py-2">
           <DarkToggle collapsed={isCollapsed} />
         </div>
 
-        {/* Collapse tab - desktop only */}
         <button
           onClick={onToggleCollapsed}
           title={isCollapsed ? "Expand" : "Collapse"}

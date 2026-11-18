@@ -8,12 +8,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
 
+# Who changed what. Rows are appended by app.services.audit_log and never edited.
+#
+# PostgreSQL gets this table from migration 018; SQLite builds it from this model.
 class AuditLog(Base):
-    """Who changed what. Rows are appended by app.services.audit_log and never edited.
-
-    PostgreSQL gets this table from migration 018; SQLite builds it from this model.
-    """
-
     __tablename__ = "audit_log"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

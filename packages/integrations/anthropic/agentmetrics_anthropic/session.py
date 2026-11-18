@@ -44,7 +44,6 @@ class _SessionState:
         self._emitted = False
 
     def absorb_span_end(self, event: Any) -> None:
-        """Extract token counts from span.model_request_end event."""
         usage = getattr(event, "usage", None) or {}
         if isinstance(usage, dict):
             self.input_tokens += usage.get("input_tokens", 0) or 0
@@ -69,37 +68,30 @@ class _SessionState:
             self.tool_names.add(str(name))
 
 
+# Process one SSE event from the Managed Agents session stream.
+# Returns True if the session has terminated and the run is complete.
 def _process_event(state: _SessionState, event: Any) -> bool:
-    """
-    Process one SSE event from the Managed Agents session stream.
-    Returns True if the session has terminated and the run is complete.
-    """
     etype = getattr(event, "type", "") or ""
 
-    # LLM call completed - extract tokens
     if etype == "span.model_request_end":
         state.absorb_span_end(event)
 
-    # Tool call
     elif etype in ("agent.tool_use", "agent.mcp_tool_use", "agent.custom_tool_use"):
         state.absorb_tool(event)
 
-    # Tool result error
     elif etype == "agent.tool_result":
         content = getattr(event, "content", None)
         is_error = getattr(content, "is_error", False) if content else False
         if is_error:
             state.tool_errors += 1
 
-    # Session error
     elif etype == "session.error":
         state.status = "failed"
         state.error = str(getattr(event, "error", ""))[:500] or None
 
-    # Session terminated → run complete
     elif etype == "session.status_terminated":
         state.status = "failed"
-        # INT-13: if terminated due to error (not normal completion), count it
+        # If terminated due to error (not normal completion), count it
         if getattr(event, "error", None) is not None:
             state.tool_errors = getattr(state, "tool_errors", 0) + 1
         return True
@@ -107,26 +99,8 @@ def _process_event(state: _SessionState, event: Any) -> bool:
     return False
 
 
+# Wraps a Claude Managed Agents session and tracks observability data.
 class AgentMetricsSessionTracker:
-    """
-    Wraps a Claude Managed Agents session and tracks observability data.
-
-    Usage (sync stream)::
-
-        from agentmetrics_anthropic import AgentMetricsSessionTracker
-
-        tracker = AgentMetricsSessionTracker(api_key="am_...", agent_id="my-agent")
-
-        with tracker.stream(client, session_id="sess_...") as stream:
-            for event in stream:
-                ...  # handle events as normal
-
-    Usage (async stream)::
-
-        async with tracker.astream(client, session_id="sess_...") as stream:
-            async for event in stream:
-                ...
-    """
 
     def __init__(
         self,
@@ -138,7 +112,6 @@ class AgentMetricsSessionTracker:
         self._agent_id = agent_id
 
     def _fresh_state(self, session_id: str) -> _SessionState:
-        """INT-14: Create a fresh per-run state, resetting all counters and the _emitted flag."""
         return _SessionState(self._agent_id, session_id)
 
     def stream(self, client: Any, session_id: str, **kwargs: Any) -> _SyncStreamContext:
@@ -174,7 +147,6 @@ class _SyncStreamContext:
         self._state: _SessionState | None = None
 
     def __enter__(self) -> _SyncTrackingIter:
-        # INT-14: use the factory to create a fresh state, resetting all per-run fields
         if self._fresh_state is not None:
             self._state = self._fresh_state(self._session_id)
         else:
@@ -234,7 +206,6 @@ class _AsyncStreamContext:
         self._state: _SessionState | None = None
 
     async def __aenter__(self) -> _AsyncTrackingIter:
-        # INT-14: use the factory to create a fresh state, resetting all per-run fields
         if self._fresh_state is not None:
             self._state = self._fresh_state(self._session_id)
         else:

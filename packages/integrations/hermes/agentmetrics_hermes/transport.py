@@ -1,10 +1,9 @@
-"""Delivery of events to the AgentMetrics server.
-
-Hooks run on the agent's own threads, so nothing here may block them: events go into a bounded
-queue and a background thread sends them in batches, retrying with backoff. Only the standard
-library is used, because the plugin runs inside Hermes's environment where nothing else can be
-assumed to be installed.
-"""
+# Delivery of events to the AgentMetrics server.
+#
+# Hooks run on the agent's own threads, so nothing here may block them: events go into a bounded
+# queue and a background thread sends them in batches, retrying with backoff. Only the standard
+# library is used, because the plugin runs inside Hermes's environment where nothing else can be
+# assumed to be installed.
 
 from __future__ import annotations
 
@@ -38,8 +37,6 @@ class Transport:
         self.dropped = 0
         self.rejected = 0
 
-    # -- public ------------------------------------------------------------------------------
-
     def start(self) -> None:
         if self._thread is not None:
             return
@@ -47,8 +44,8 @@ class Transport:
         self._thread.start()
         atexit.register(self.close)
 
+    # Queue one event without ever blocking the caller.
     def emit(self, event: dict[str, Any]) -> None:
-        """Queue one event without ever blocking the caller."""
         try:
             self._queue.put_nowait(event)
         except queue.Full:
@@ -57,7 +54,6 @@ class Transport:
                 logger.warning("agentmetrics: queue full, %d event(s) dropped so far", self.dropped)
 
     def flush(self, timeout: float = 10.0) -> bool:
-        """Wait until everything queued so far has been sent or dropped."""
         deadline = time.monotonic() + timeout
         with self._idle:
             while self._queue.qsize() or self._in_flight:
@@ -70,8 +66,6 @@ class Transport:
     def close(self) -> None:
         self.flush(timeout=5.0)
         self._stop.set()
-
-    # -- worker ------------------------------------------------------------------------------
 
     def _take_batch(self) -> list[dict[str, Any]]:
         batch: list[dict[str, Any]] = []

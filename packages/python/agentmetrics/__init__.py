@@ -14,7 +14,6 @@ score = _client.score
 
 
 def trace_id() -> str | None:
-    """Return the active trace ID from inside a @track call, or None."""
     return _client.trace_id
 
 

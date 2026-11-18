@@ -1,11 +1,10 @@
-"""Alert delivery to Slack, Discord, Telegram and email.
-
-This module is pure delivery: it validates channel settings and sends one message. Choosing
-which channels receive an alert, and recording the outcome, lives in notification_service.
-
-Network targets are fixed per channel type (Slack and Discord webhook hosts, api.telegram.org)
-so a channel can never be pointed at an internal address. Secrets never appear in error text.
-"""
+# Alert delivery to Slack, Discord, Telegram and email.
+#
+# This module is pure delivery: it validates channel settings and sends one message. Choosing
+# which channels receive an alert, and recording the outcome, lives in notification_service.
+#
+# Network targets are fixed per channel type (Slack and Discord webhook hosts, api.telegram.org)
+# so a channel can never be pointed at an internal address. Secrets never appear in error text.
 
 import html
 import logging
@@ -40,11 +39,10 @@ _EMAIL = re.compile(r"^[^@\s,;<>]{1,64}@[^@\s,;<>]{1,255}\.[A-Za-z]{2,}$")
 _MAX_RECIPIENTS = 5
 
 
+# A delivery or configuration problem whose message is safe to show to the user.
 class NotifyError(Exception):
-    """A delivery or configuration problem whose message is safe to show to the user."""
+    pass
 
-
-# ── message ─────────────────────────────────────────────────────────────────────────────────
 
 _METRICS: dict[str, tuple[str, Callable[[float], str]]] = {
     "error_rate": ("Error rate", lambda v: f"{v * 100:.1f}%"),
@@ -75,9 +73,9 @@ class AlertMessage:
     is_test: bool = False
 
 
+# Base address for links in messages. APP_URL wins when it was set explicitly; otherwise the
+# API address, which serves the bundled dashboard.
 def dashboard_url() -> str:
-    """Base address for links in messages. APP_URL wins when it was set explicitly; otherwise the
-    API address, which serves the bundled dashboard."""
     base = settings.APP_URL if "APP_URL" in settings.model_fields_set else settings.API_URL
     return base.rstrip("/")
 
@@ -116,9 +114,6 @@ def _stamp(m: AlertMessage) -> str:
     return m.fired_at.strftime("%Y-%m-%d %H:%M UTC")
 
 
-# ── validation ──────────────────────────────────────────────────────────────────────────────
-
-
 def _need(config: dict[str, Any], key: str) -> str:
     value = config.get(key)
     if not isinstance(value, str) or not value.strip():
@@ -127,7 +122,6 @@ def _need(config: dict[str, Any], key: str) -> str:
 
 
 def validate_config(channel_type: str, config: dict[str, Any]) -> dict[str, Any]:
-    """Return the normalised config for a channel type or raise NotifyError."""
     if channel_type == "slack":
         url = _need(config, "webhook_url")
         if not url.startswith(_SLACK_PREFIXES):
@@ -165,8 +159,8 @@ def email_available() -> bool:
     return bool(settings.SMTP_HOST)
 
 
+# The config as the dashboard may see it: targets stay readable, secrets are cut short.
 def mask_config(channel_type: str, config: dict[str, Any]) -> dict[str, Any]:
-    """The config as the dashboard may see it: targets stay readable, secrets are cut short."""
     if channel_type in ("slack", "discord"):
         url = str(config.get("webhook_url", ""))
         host = url.split("/")[2] if url.count("/") >= 2 else ""
@@ -178,9 +172,6 @@ def mask_config(channel_type: str, config: dict[str, Any]) -> dict[str, Any]:
             "chat_id": config.get("chat_id", ""),
         }
     return dict(config)
-
-
-# ── transport ───────────────────────────────────────────────────────────────────────────────
 
 
 def _clip(text: str, limit: int = 160) -> str:
@@ -351,8 +342,8 @@ _SENDERS: dict[str, Callable[[dict[str, Any], AlertMessage], None]] = {
 }
 
 
+# Deliver one message. Raises NotifyError (safe to display) on any failure.
 def send(channel_type: str, config: dict[str, Any], message: AlertMessage) -> None:
-    """Deliver one message. Raises NotifyError (safe to display) on any failure."""
     sender = _SENDERS.get(channel_type)
     if sender is None:
         raise NotifyError(f"Unknown channel type: {channel_type}")

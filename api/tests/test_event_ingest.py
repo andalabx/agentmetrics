@@ -1,10 +1,8 @@
-"""
-Tests for event ingest endpoint — deduplication, validation, rate limiting.
-"""
+# Tests for event ingest endpoint — deduplication, validation, rate limiting.
 
 
+# Second event with same trace_id + agent_id is silently deduplicated.
 def test_duplicate_trace_same_agent_is_deduplicated(client, db):
-    """Second event with same trace_id + agent_id is silently deduplicated."""
     payload = {
         "trace_id": "dup-trace-001",
         "agent_id": "my-agent",
@@ -14,15 +12,14 @@ def test_duplicate_trace_same_agent_is_deduplicated(client, db):
     r2 = client.post("/v1/events", json=payload)
     assert r1.status_code in (200, 201)
     assert r2.status_code in (200, 201)
-    # Only one row should exist
     from app.models.event import Event
 
     count = db.query(Event).filter_by(trace_id="dup-trace-001").count()
     assert count == 1
 
 
+# Same trace_id but different agent_id should produce two rows.
 def test_same_trace_different_agent_is_not_deduplicated(client, db):
-    """Same trace_id but different agent_id should produce two rows."""
     base = {"trace_id": "shared-trace", "status": "success"}
     r1 = client.post("/v1/events", json={**base, "agent_id": "agent-a"})
     r2 = client.post("/v1/events", json={**base, "agent_id": "agent-b"})
@@ -35,7 +32,7 @@ def test_same_trace_different_agent_is_not_deduplicated(client, db):
 
 
 def test_missing_required_fields_returns_422(client):
-    r = client.post("/v1/events", json={"agent_id": "a"})  # missing trace_id + status
+    r = client.post("/v1/events", json={"agent_id": "a"})
     assert r.status_code == 422
 
 
@@ -90,7 +87,6 @@ def test_error_field_is_truncated_to_max_length(client):
             "error": long_error,
         },
     )
-    # Should be accepted but truncated / rejected — whichever the schema enforces
     assert r.status_code in (200, 201, 422)
 
 
@@ -116,8 +112,8 @@ def _count(db, trace_id):
     return db.query(Event).filter_by(trace_id=trace_id).count()
 
 
+# One trace holds many events (session_start, llm_input, ...); event_id tells them apart.
 def test_events_sharing_a_trace_but_with_distinct_event_ids_are_all_stored(client, db):
-    """One trace holds many events (session_start, llm_input, ...); event_id tells them apart."""
     base = {"trace_id": "multi-1", "agent_id": "hermes", "status": "success"}
     assert client.post("/v1/events", json={**base, "event_id": "e1"}).status_code == 201
     assert client.post("/v1/events", json={**base, "event_id": "e2"}).status_code == 201
@@ -138,9 +134,9 @@ def test_batch_without_event_id_dedups_on_trace_and_agent(client, db):
     a = {"trace_id": "bt-1", "agent_id": "agent-a", "status": "success"}
     b = {"trace_id": "bt-1", "agent_id": "agent-b", "status": "success"}
     assert _batch(client, [a, b]).json()["accepted"] == 2
-    assert _count(db, "bt-1") == 2  # different agents: both kept
+    assert _count(db, "bt-1") == 2
     assert _batch(client, [a, a, b]).status_code == 201
-    assert _count(db, "bt-1") == 2  # repeats: nothing added
+    assert _count(db, "bt-1") == 2
 
 
 def test_batch_duplicate_of_single_endpoint_event_is_not_reinserted(client, db):
@@ -150,8 +146,8 @@ def test_batch_duplicate_of_single_endpoint_event_is_not_reinserted(client, db):
     assert _count(db, "bt-3") == 1
 
 
+# The DB itself refuses a second row for the same idempotency key (closes the retry race).
 def test_unique_indexes_reject_raw_duplicates(client, db, org):
-    """The DB itself refuses a second row for the same idempotency key (closes the retry race)."""
     import pytest
     from app.models.event import Event
     from sqlalchemy.exc import IntegrityError
@@ -195,11 +191,11 @@ def test_pipeline_counter_works_on_sqlite():
     assert total == 5
 
 
+# One malformed event must not fail (and force endless retries of) the whole batch.
 def test_batch_rejects_only_the_invalid_event(client, db):
-    """One malformed event must not fail (and force endless retries of) the whole batch."""
     good = {"trace_id": "pb-1", "agent_id": "a", "status": "success"}
-    bad_status = {"trace_id": "pb-2", "agent_id": "a", "status": "canceled"}  # one-L spelling
-    missing = {"agent_id": "a", "status": "success"}  # no trace_id
+    bad_status = {"trace_id": "pb-2", "agent_id": "a", "status": "canceled"}
+    missing = {"agent_id": "a", "status": "success"}
     r = _batch(client, [good, bad_status, missing])
     assert r.status_code == 201
     assert r.json() == {"status": "accepted", "accepted": 1, "rejected": 2}

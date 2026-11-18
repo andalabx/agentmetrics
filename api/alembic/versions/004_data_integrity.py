@@ -16,7 +16,6 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # Add FK from events.org_id → organizations.id with cascade delete
     op.create_foreign_key(
         "fk_events_org_id",
         "events",
@@ -26,7 +25,6 @@ def upgrade() -> None:
         ondelete="CASCADE",
     )
 
-    # Add standalone index on events.org_id for fast per-org queries
     op.create_index("ix_events_org_id", "events", ["org_id"])
 
 

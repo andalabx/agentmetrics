@@ -3,7 +3,6 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFi
 import { gzipSync } from "zlib";
 import { dirname } from "path";
 
-// ── Mutable config ────────────────────────────────────────────────────────────
 
 export const _cfg = {
   apiKey:            undefined as string | undefined,
@@ -24,7 +23,6 @@ export const _cfg = {
   registered:        false,
 };
 
-// ── Delivery state ────────────────────────────────────────────────────────────
 
 export const _metrics = { sent: 0, failed: 0, dropped: 0 };
 
@@ -36,7 +34,6 @@ export interface QueuedEvent {
 export const _queue: QueuedEvent[] = [];
 export const _dlq:   QueuedEvent[] = [];
 
-// ── Circuit breaker ───────────────────────────────────────────────────────────
 
 export const CB_THRESHOLD = 10;
 export const CB_PROBE_MS  = 5 * 60_000;
@@ -47,7 +44,6 @@ export const _cb = {
   openAt:      null as number | null,
 };
 
-// ── WAL with AES-256-GCM encryption ──────────────────────────────────────────
 
 function _walKey(): Buffer | null {
   if (!_cfg.apiKey) return null;
@@ -134,7 +130,6 @@ export function _walInit(walFilePath: string): void {
   }
 }
 
-// ── Queue ─────────────────────────────────────────────────────────────────────
 
 export function _enqueue(payload: Record<string, unknown>, fromWal = false): void {
   if (_queue.length >= _cfg.maxQueueSize) {
@@ -145,7 +140,6 @@ export function _enqueue(payload: Record<string, unknown>, fromWal = false): voi
   if (!fromWal) _walAppend(payload);
 }
 
-// ── Circuit breaker functions ─────────────────────────────────────────────────
 
 export function _cbIsOpen(): boolean {
   if (_cb.state === "closed") return false;
@@ -180,7 +174,6 @@ export function _cbOnFailure(): void {
   }
 }
 
-// ── HTTP helpers ──────────────────────────────────────────────────────────────
 
 export function _buildHeaders(): Record<string, string> {
   return {

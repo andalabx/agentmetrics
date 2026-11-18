@@ -16,23 +16,20 @@ from agentmetrics_shared import estimate_cost as _shared_estimate_cost
 
 from agentmetrics.http_client import HttpClient
 
-# SDK-07: Named constant for tool-loop detection threshold
 _TOOL_LOOP_THRESHOLD = 3  # consecutive identical tool calls marks run as failed
 
-# SEC-J01: Module-level lock to prevent monkey-patch race conditions
+# Module-level lock to prevent monkey-patch race conditions
 _PATCH_LOCK = threading.Lock()
 
-# Sentinel attribute name used for double-patch guard (SDK-02)
+# Sentinel attribute name used for double-patch guard
 _PATCHED_ATTR = "_agentmetrics_patched"
 
 logger = logging.getLogger("agentmetrics")
 
-# SEC-J02: Module-level scrub function hook
 _scrub_fn: Callable[[dict], dict] | None = None
 
 
 def _apply_scrub(payload: dict) -> dict:
-    """SEC-J02: Apply user-supplied scrub_fn to payload before sending."""
     if _scrub_fn is not None:
         try:
             return _scrub_fn(dict(payload))
@@ -41,11 +38,9 @@ def _apply_scrub(payload: dict) -> dict:
     return payload
 
 
-# SDK-01: Helpers to wrap sync/async streaming generators
 def _wrap_sync_stream(
     gen: Any, on_done: Callable[[Any], None]
 ) -> Generator[Any, None, None]:  # type annotation — wraps arbitrary callable
-    """Wrap a sync generator; call on_done(last_chunk) after exhaustion."""
     last = None
     try:
         for chunk in gen:
@@ -58,7 +53,6 @@ def _wrap_sync_stream(
 async def _wrap_async_stream(
     agen: Any, on_done: Callable[[Any], None]
 ) -> AsyncGenerator[Any, None]:  # type annotation — wraps arbitrary callable
-    """Wrap an async generator; call on_done(last_chunk) after exhaustion."""
     last = None
     try:
         async for chunk in agen:
@@ -69,15 +63,12 @@ async def _wrap_async_stream(
 
 
 def _extract_stream_usage(chunk: Any) -> dict:  # type annotation — wraps arbitrary callable
-    """SDK-01: Extract token usage from the last chunk of a streaming response."""
     if chunk is None:
         return {}
-    # Anthropic: chunk.usage.input_tokens
     usage = getattr(chunk, "usage", None)
     if usage:
         input_tokens = getattr(usage, "input_tokens", 0) or 0
         output_tokens = getattr(usage, "output_tokens", 0) or 0
-        # Check for OpenAI-style prompt_tokens / completion_tokens on the same object
         if not input_tokens:
             input_tokens = getattr(usage, "prompt_tokens", 0) or 0
         if not output_tokens:
@@ -236,22 +227,22 @@ class _ToolContext:
 def _patch_litellm(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             import litellm
 
-            # SDK-02: Double-patch guard for sync
+            # Double-patch guard for sync
             _orig_c = getattr(litellm, "completion", None)
             if _orig_c is None or getattr(_orig_c, _PATCHED_ATTR, False):
                 _orig_a = getattr(litellm, "acompletion", None)
                 if _orig_a is None or getattr(_orig_a, _PATCHED_ATTR, False):
-                    return True  # already patched
+                    return True
             _orig_c = litellm.completion
             _orig_a = litellm.acompletion
 
             def _pc(*a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # SDK-01: Streaming support
+                # Streaming support
                 if kw.get("stream"):
                     resp = _orig_c(*a, **kw)
                     m = kw.get("model")
@@ -281,7 +272,7 @@ def _patch_litellm(
                 return resp
 
             async def _pa(*a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # SDK-01: Streaming support
+                # Streaming support
                 if kw.get("stream"):
                     resp = await _orig_a(*a, **kw)
                     m = kw.get("model")
@@ -310,9 +301,9 @@ def _patch_litellm(
                     )
                 return resp
 
-            _pc._agentmetrics_patched = True  # SDK-02
+            _pc._agentmetrics_patched = True
             _pc._agentmetrics_original = _orig_c
-            _pa._agentmetrics_patched = True  # SDK-02
+            _pa._agentmetrics_patched = True
             _pa._agentmetrics_original = _orig_a
             litellm.completion = _pc
             litellm.acompletion = _pa
@@ -325,12 +316,12 @@ def _patch_litellm(
 def _patch_anthropic(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from anthropic.resources.messages import AsyncMessages, Messages
 
-            # SDK-02: Double-patch guard
+            # Double-patch guard
             _orig_sync = getattr(Messages, "create", None)
             if _orig_sync is None or getattr(_orig_sync, _PATCHED_ATTR, False):
                 return True
@@ -353,7 +344,7 @@ def _patch_anthropic(
                     )
 
             def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # SDK-01: Wrap streaming response
+                # Wrap streaming response
                 if kw.get("stream"):
                     resp = _orig_sync(s, *a, **kw)
                     m = kw.get("model")
@@ -381,7 +372,7 @@ def _patch_anthropic(
             async def _pa(
                 s: Any, *a: Any, **kw: Any
             ) -> Any:  # type annotation — wraps arbitrary callable
-                # SDK-01: Wrap async streaming response
+                # Wrap async streaming response
                 if kw.get("stream"):
                     resp = await _orig_async(s, *a, **kw)
                     m = kw.get("model")
@@ -406,9 +397,9 @@ def _patch_anthropic(
                     return await _orig_async(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True  # SDK-02
+            _p._agentmetrics_patched = True
             _p._agentmetrics_original = _orig_sync
-            _pa._agentmetrics_patched = True  # SDK-02
+            _pa._agentmetrics_patched = True
             _pa._agentmetrics_original = _orig_async
             Messages.create = _p
             AsyncMessages.create = _pa
@@ -422,12 +413,12 @@ def _patch_openai(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
     # Covers OpenAI, Azure OpenAI, Groq, Together AI (all use openai SDK).
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from openai.resources.chat.completions import AsyncCompletions, Completions
 
-            # SDK-02: Double-patch guard
+            # Double-patch guard
             _orig_sync = getattr(Completions, "create", None)
             if _orig_sync is None or getattr(_orig_sync, _PATCHED_ATTR, False):
                 return True
@@ -446,7 +437,7 @@ def _patch_openai(
                     )
 
             def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # SDK-01: Wrap streaming response
+                # Wrap streaming response
                 if kw.get("stream"):
                     resp = _orig_sync(s, *a, **kw)
                     m = kw.get("model")
@@ -474,7 +465,7 @@ def _patch_openai(
             async def _pa(
                 s: Any, *a: Any, **kw: Any
             ) -> Any:  # type annotation — wraps arbitrary callable
-                # SDK-01: Wrap async streaming response
+                # Wrap async streaming response
                 if kw.get("stream"):
                     resp = await _orig_async(s, *a, **kw)
                     m = kw.get("model")
@@ -499,9 +490,9 @@ def _patch_openai(
                     return await _orig_async(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True  # SDK-02
+            _p._agentmetrics_patched = True
             _p._agentmetrics_original = _orig_sync
-            _pa._agentmetrics_patched = True  # SDK-02
+            _pa._agentmetrics_patched = True
             _pa._agentmetrics_original = _orig_async
             Completions.create = _p
             AsyncCompletions.create = _pa
@@ -514,12 +505,12 @@ def _patch_openai(
 def _patch_google(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             import google.generativeai as genai
 
-            # SDK-02: Double-patch guard
+            # Double-patch guard
             _orig = getattr(genai.GenerativeModel, "generate_content", None)
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
                 return True
@@ -544,7 +535,7 @@ def _patch_google(
                     return _orig(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True  # SDK-02
+            _p._agentmetrics_patched = True
             _p._agentmetrics_original = _orig
             genai.GenerativeModel.generate_content = _p
             return True
@@ -556,12 +547,12 @@ def _patch_google(
 def _patch_cohere(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             import cohere
 
-            # SDK-02: Double-patch guard
+            # Double-patch guard
             _orig = getattr(cohere.Client, "chat", None)
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
                 return True
@@ -587,7 +578,7 @@ def _patch_cohere(
                     return _orig(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True  # SDK-02
+            _p._agentmetrics_patched = True
             _p._agentmetrics_original = _orig
             cohere.Client.chat = _p
             return True
@@ -599,12 +590,12 @@ def _patch_cohere(
 def _patch_mistral(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from mistralai.client import MistralClient
 
-            # SDK-02: Double-patch guard
+            # Double-patch guard
             _orig = getattr(MistralClient, "chat", None)
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
                 return True
@@ -627,7 +618,7 @@ def _patch_mistral(
                     return _orig(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True  # SDK-02
+            _p._agentmetrics_patched = True
             _p._agentmetrics_original = _orig
             MistralClient.chat = _p
             return True
@@ -640,7 +631,7 @@ def _patch_langchain(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
     # LangChain BaseCallbackHandler covers LangGraph + CrewAI + any chain.
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from langchain_core.callbacks.base import BaseCallbackHandler
@@ -681,7 +672,7 @@ def _patch_langchain(
 def _patch_llamaindex(
     on_response: Callable[..., None],
 ) -> bool:  # type annotation — wraps arbitrary callable
-    # SEC-J01: Acquire patch lock to prevent race conditions
+    # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
             from llama_index.core.callbacks.base import CallbackManager
@@ -689,7 +680,6 @@ def _patch_llamaindex(
             from llama_index.core.callbacks.schema import CBEventType, EventPayload
 
             class _CB(LIH):
-                # SDK-03: Typed ClassVar to prevent accidental mutation of the class-level default
                 event_starts_to_ignore: ClassVar[list[str]] = []
                 event_ends_to_ignore: ClassVar[list[str]] = []
 
@@ -740,7 +730,6 @@ def _patch_llamaindex(
 
 
 def _count_loops(tool_calls: list, threshold: int = _TOOL_LOOP_THRESHOLD) -> int:
-    """Count how many loop sequences (threshold identical consecutive tool names) occur."""
     if len(tool_calls) < threshold:
         return 0
     names = [t["name"] for t in tool_calls]
@@ -749,7 +738,7 @@ def _count_loops(tool_calls: list, threshold: int = _TOOL_LOOP_THRESHOLD) -> int
     while i <= len(names) - threshold:
         if len(set(names[i : i + threshold])) == 1:
             count += 1
-            i += threshold  # skip past this loop
+            i += threshold
         else:
             i += 1
     return count
@@ -788,7 +777,6 @@ class Tracker:
             api_key=api_key, base_url=base_url, compress=compress, allow_insecure=allow_insecure
         )
         self._batch = _BatchSender(self._client, max_size=batch_size, flush_interval=flush_interval)
-        # SEC-J02: Register the scrub function hook
         _scrub_fn = scrub_fn
 
     @property
@@ -895,7 +883,7 @@ class Tracker:
         self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
     ) -> Any:  # type annotation — wraps arbitrary callable
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
-            # SDK-06: Log when a run is sampled out so operators know it happened
+            # Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
             logger.debug(
                 "agentmetrics: run sampled out (sample_rate=%.2f, trace_id=%s)",
@@ -948,7 +936,7 @@ class Tracker:
         self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
     ) -> Any:  # type annotation — wraps arbitrary callable
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
-            # SDK-06: Log when a run is sampled out so operators know it happened
+            # Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
             logger.debug(
                 "agentmetrics: run sampled out (sample_rate=%.2f, trace_id=%s)",
@@ -1073,7 +1061,6 @@ class Tracker:
 
         ev.sdk_version = _SDK_VERSION
 
-        # SEC-J02: Apply scrub function before sending
         self._batch.enqueue(_apply_scrub(ev.to_payload()))
 
     @property

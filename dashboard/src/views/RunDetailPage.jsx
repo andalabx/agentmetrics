@@ -35,10 +35,8 @@ function startOf(step) {
 
 const stepLabel = (s) => STEP_LABELS[s.name] || (s.name ? s.name.replace(/_/g, " ") : s.kind);
 
-/**
- * Order steps as a tree when collectors sent parent ids, otherwise as a flat timeline.
- * A step whose parent is not in the list is treated as a root.
- */
+// Order steps as a tree when collectors sent parent ids, otherwise as a flat timeline.
+// A step whose parent is not in the list is treated as a root.
 function arrange(steps) {
   const ids = new Set(steps.map((s) => s.span_id).filter(Boolean));
   const children = new Map();

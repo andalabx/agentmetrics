@@ -3,11 +3,10 @@ from app.core.pricing import calculate_cost
 
 def test_known_model():
     cost = calculate_cost("gpt-4o-mini", input_tokens=1_000_000, output_tokens=1_000_000)
-    assert cost == 0.75  # $0.15 + $0.60
+    assert cost == 0.75
 
 
 def test_unknown_model_returns_zero():
-    # Unknown models return 0.0 (no longer falls back to gpt-4o pricing)
     cost = calculate_cost("unknown-model-xyz", input_tokens=1_000_000, output_tokens=1_000_000)
     assert cost == 0.0
 
@@ -18,7 +17,6 @@ def test_zero_tokens():
 
 
 def test_small_call():
-    # 1000 input + 500 output tokens on claude-haiku-4-5
     cost = calculate_cost("claude-haiku-4-5", input_tokens=1000, output_tokens=500)
     # (1000 * 1.00 + 500 * 5.00) / 1_000_000 = (1000 + 2500) / 1_000_000 = 0.0035
     assert abs(cost - 0.0035) < 1e-9
@@ -52,11 +50,11 @@ def test_free_tier_model_is_zero():
 
 def test_current_claude_and_gpt5_prices():
     # Spot checks against the published tables (2026-11-17)
-    assert calculate_cost("claude-opus-4-7", 1_000_000, 1_000_000) == 30.00  # $5 + $25
-    assert calculate_cost("claude-haiku-4-5", 1_000_000, 1_000_000) == 6.00  # $1 + $5
-    assert calculate_cost("claude-sonnet-5-5", 1_000_000, 1_000_000) == 12.00  # $2 + $10
-    assert calculate_cost("gpt-5", 1_000_000, 1_000_000) == 11.25  # $1.25 + $10
-    assert calculate_cost("o3", 1_000_000, 1_000_000) == 10.00  # $2 + $8
+    assert calculate_cost("claude-opus-4-7", 1_000_000, 1_000_000) == 30.00
+    assert calculate_cost("claude-haiku-4-5", 1_000_000, 1_000_000) == 6.00
+    assert calculate_cost("claude-sonnet-5-5", 1_000_000, 1_000_000) == 12.00
+    assert calculate_cost("gpt-5", 1_000_000, 1_000_000) == 11.25
+    assert calculate_cost("o3", 1_000_000, 1_000_000) == 10.00
 
 
 def test_gpt5_tier_variants_do_not_inherit_base_price():

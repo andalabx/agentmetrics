@@ -1,4 +1,3 @@
-// These match the FastAPI response schemas
 
 export interface RunResponse {
   trace_id: string;

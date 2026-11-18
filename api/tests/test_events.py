@@ -13,8 +13,8 @@ def test_ingest_event_success(client):
     assert res.json()["status"] == "accepted"
 
 
+# Cost is recalculated server-side when token counts are provided.
 def test_ingest_event_with_tokens(client):
-    """Cost is recalculated server-side when token counts are provided."""
     res = client.post(
         "/v1/events",
         json={
@@ -43,16 +43,16 @@ def test_ingest_event_failed_status(client):
     assert res.status_code == 201
 
 
+# A second event with the same trace_id is silently dropped.
 def test_ingest_event_duplicate_trace_id_deduplicated(client):
-    """A second event with the same trace_id is silently dropped."""
     payload = {"trace_id": "trace-dup", "agent_id": "a", "status": "success"}
     client.post("/v1/events", json=payload)
     res = client.post("/v1/events", json=payload)
     assert res.status_code == 201
 
 
+# The Overview briefing used PostgreSQL-only SQL and failed on the default SQLite install.
 def test_fleet_briefing_works_on_sqlite(client):
-    """The Overview briefing used PostgreSQL-only SQL and failed on the default SQLite install."""
     client.post(
         "/v1/events",
         json={"trace_id": "br-1", "agent_id": "a", "status": "success", "cost_usd": 0.5},
@@ -70,6 +70,5 @@ def test_stats_dimension_is_an_allowlist(client, org, db):
 
     with pytest.raises(ValueError, match="unsupported stats dimension"):
         _stats_by_dimension("model; DROP TABLE events; --", 24, org, db)
-    # the four real dimensions are still served
     for route in ("by-workflow", "by-skill", "by-toolset", "by-host"):
         assert client.get(f"/v1/stats/{route}").status_code == 200, route

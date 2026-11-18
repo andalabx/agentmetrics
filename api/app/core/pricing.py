@@ -89,7 +89,6 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
         "cache_read": 0.03,
         "cache_write": 0.30,
     },
-    # OpenAI
     "gpt-4o": {"input": 2.50, "output": 10.00},
     "gpt-4o-mini": {"input": 0.15, "output": 0.60},
     "gpt-4o-2024-11-20": {"input": 2.50, "output": 10.00},
@@ -126,7 +125,6 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
     "gpt-4.1-nano": {"input": 0.10, "output": 0.40},
     "openai-codex/gpt-5.4": {"input": 2.50, "output": 15.00},
     "openai-codex/gpt-4.1": {"input": 2.00, "output": 8.00},
-    # Google Gemini
     "gemini-2.0-flash": {"input": 0.10, "output": 0.40},
     "gemini-2.0-flash-lite": {"input": 0.075, "output": 0.30},
     "gemini-2.5-pro": {"input": 1.25, "output": 10.00},
@@ -149,7 +147,6 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
     "llama-3-8b": {"input": 0.07, "output": 0.07},
     "llama-2-70b": {"input": 0.70, "output": 0.90},
     "llama-2-13b": {"input": 0.20, "output": 0.20},
-    # Mistral AI
     "mistral-large-latest": {"input": 3.00, "output": 9.00},
     "mistral-large-2411": {"input": 2.00, "output": 6.00},
     "mistral-medium": {"input": 2.75, "output": 8.10},
@@ -159,28 +156,23 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
     "mistral-7b-instruct": {"input": 0.25, "output": 0.25},
     "codestral-latest": {"input": 0.20, "output": 0.60},
     "mistral-nemo": {"input": 0.15, "output": 0.15},
-    # Cohere
     "command-r-plus": {"input": 2.50, "output": 10.00},
     "command-r": {"input": 0.15, "output": 0.60},
     "command-r-plus-08-2024": {"input": 2.50, "output": 10.00},
     "command-r-08-2024": {"input": 0.15, "output": 0.60},
     "command": {"input": 1.00, "output": 2.00},
     "command-light": {"input": 0.30, "output": 0.60},
-    # DeepSeek
     "deepseek-chat": {"input": 0.27, "output": 1.10},
     "deepseek-reasoner": {"input": 0.55, "output": 2.19},
     "deepseek-coder": {"input": 0.27, "output": 1.10},
-    # Groq (hosted open models)
     "groq/llama-3.3-70b-versatile": {"input": 0.59, "output": 0.79},
     "groq/llama-3.1-70b-versatile": {"input": 0.59, "output": 0.79},
     "groq/llama-3.1-8b-instant": {"input": 0.05, "output": 0.08},
     "groq/mixtral-8x7b-32768": {"input": 0.24, "output": 0.24},
     "groq/gemma2-9b-it": {"input": 0.20, "output": 0.20},
-    # Together AI
     "together/llama-3.1-405b-instruct": {"input": 3.50, "output": 3.50},
     "together/llama-3.1-70b-instruct": {"input": 0.88, "output": 0.88},
     "together/mixtral-8x7b-instruct": {"input": 0.60, "output": 0.60},
-    # AWS Bedrock model IDs
     "anthropic.claude-3-5-sonnet-20241022-v2:0": {
         "input": 3.00,
         "output": 15.00,
@@ -207,7 +199,6 @@ MODEL_PRICES: dict[str, dict[str, float]] = {
     "meta.llama3-8b-instruct-v1:0": {"input": 0.30, "output": 0.60},
     "mistral.mistral-large-2402-v1:0": {"input": 4.00, "output": 12.00},
     "mistral.mixtral-8x7b-instruct-v0:1": {"input": 0.45, "output": 0.70},
-    # Azure OpenAI
     "azure/gpt-4o": {"input": 2.50, "output": 10.00},
     "azure/gpt-4o-mini": {"input": 0.15, "output": 0.60},
     "azure/gpt-4-turbo": {"input": 10.00, "output": 30.00},
@@ -294,11 +285,10 @@ def get_price(model: str) -> dict[str, float] | None:
     return prices
 
 
+# "free" (priced at zero), "priced", or "unpriced" (model missing from the table).
+#
+# Lets the UI tell a genuinely free model apart from one whose cost is simply unknown.
 def price_status(model: str | None) -> str:
-    """ "free" (priced at zero), "priced", or "unpriced" (model missing from the table).
-
-    Lets the UI tell a genuinely free model apart from one whose cost is simply unknown.
-    """
     if not model:
         return "unpriced"
     prices = get_price(model)
@@ -314,7 +304,6 @@ def calculate_cost(
     cache_read_tokens: int = 0,
     cache_write_tokens: int = 0,
 ) -> float:
-    """Calculate USD cost including cache tokens. Returns 0.0 for unknown models."""
     prices = get_price(model)
     if prices is None:
         return 0.0

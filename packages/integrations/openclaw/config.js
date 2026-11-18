@@ -2,7 +2,7 @@
 
 export const DEFAULT_ENDPOINT = "http://localhost:8099";
 
-/** The server address without a trailing slash, or the default (with a warning) for a bad value. */
+// The server address without a trailing slash, or the default (with a warning) for a bad value.
 export function cleanEndpoint(value, warn = () => {}) {
   const text = String(value || DEFAULT_ENDPOINT).trim().replace(/\/+$/, "");
   let url;

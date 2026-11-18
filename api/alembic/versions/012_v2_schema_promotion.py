@@ -27,11 +27,9 @@ def _col_names(table: str) -> set:
 def upgrade() -> None:
     cols = _col_names("events")
 
-    # Rename metadata → run_metadata (all raw SQL and v2 code uses run_metadata)
     if "metadata" in cols and "run_metadata" not in cols:
         op.alter_column("events", "metadata", new_column_name="run_metadata")
 
-    # Promote frequently-queried JSONB fields to first-class columns
     new_cols = [
         ("cache_read_tokens", sa.Float),
         ("cache_write_tokens", sa.Float),
@@ -50,7 +48,6 @@ def upgrade() -> None:
         if col_name not in cols_after:
             op.add_column("events", sa.Column(col_name, col_type, nullable=True))
 
-    # Index cache tokens alongside input/output for cost queries
     try:
         op.execute(
             "CREATE INDEX IF NOT EXISTS ix_events_org_agent_model_ts ON events (org_id, agent_id, model, timestamp DESC) WHERE model IS NOT NULL"

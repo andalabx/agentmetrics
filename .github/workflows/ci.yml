@@ -11,7 +11,6 @@ permissions:
 
 jobs:
 
-  # ── API ─────────────────────────────────────────────────────────────────────
 
   api-lint:
     name: "API - lint"
@@ -85,7 +84,6 @@ jobs:
           AGENTMETRICS_TEST_DB_RESET: "1"  # the service container is disposable
         run: pytest tests/ -v --tb=short
 
-  # ── SDK and integrations ─────────────────────────────────────────────────────
 
   sdk-python-lint:
     name: "SDK Python - lint"
@@ -102,7 +100,6 @@ jobs:
       - run: ruff check packages/python/ packages/shared/python/ packages/integrations/
       - run: ruff format --check packages/python/ packages/shared/python/ packages/integrations/
 
-  # ── Dashboard ────────────────────────────────────────────────────────────────
 
   dashboard:
     name: "Dashboard - build"
@@ -145,7 +142,6 @@ jobs:
           pnpm exec eslint src
           pnpm exec vitest run
 
-  # ── Supply chain and hygiene ─────────────────────────────────────────────────
 
   dependency-audit:
     name: "Dependencies - known vulnerabilities"
@@ -253,7 +249,6 @@ jobs:
       - working-directory: packages/integrations/hermes
         run: mypy agentmetrics_hermes
 
-  # ── Docker ───────────────────────────────────────────────────────────────────
 
   docker:
     name: "Docker - build images"

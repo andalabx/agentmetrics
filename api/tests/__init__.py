@@ -1,4 +1,4 @@
-"""Keep the test suite from writing the real first-run key file in the home directory."""
+# Keep the test suite from writing the real first-run key file in the home directory.
 
 import os
 

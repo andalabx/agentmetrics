@@ -13,7 +13,6 @@ describe("HttpClient", () => {
   it("strips trailing slash and /v1 suffix from baseUrl", () => {
     const c1 = new HttpClient({ apiKey: "k", baseUrl: "http://localhost:8099/" });
     const c2 = new HttpClient({ apiKey: "k", baseUrl: "http://localhost:8099/v1" });
-    // Both should post to the same URL (verified indirectly via fireAndForget)
     const mockFetch = vi.mocked(fetch);
     mockFetch.mockResolvedValue(new Response(null, { status: 200 }));
 

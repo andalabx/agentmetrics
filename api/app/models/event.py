@@ -28,9 +28,7 @@ class Event(Base):
         Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
     )
     trace_id: Mapped[str] = mapped_column(String(255), nullable=False)
-    event_id: Mapped[str | None] = mapped_column(
-        String(64), nullable=True
-    )  # client idempotency key
+    event_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     agent_id: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[str] = mapped_column(
         String(50), nullable=False
@@ -44,13 +42,11 @@ class Event(Base):
     timestamp: Mapped[datetime.datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
-    # Added in migration 005, renamed metadata→run_metadata in migration 012
     run_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     step_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tool_calls: Mapped[int | None] = mapped_column(Integer, nullable=True)
     environment: Mapped[str | None] = mapped_column(String(50), nullable=True)
     version: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    # Promoted from JSONB in migration 012 (v2 schema)
     cache_read_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)
     cache_write_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)
     total_tokens: Mapped[float | None] = mapped_column(Float, nullable=True)

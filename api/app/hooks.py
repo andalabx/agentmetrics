@@ -67,7 +67,6 @@ _DEFAULT_ALERT_RULES = [
 
 
 def _provision_default_alert_rules(org_id: str, db: Session) -> None:
-    """Insert any missing default alert rules for an org (one per metric)."""
     from app.db_compat import id_param
 
     try:

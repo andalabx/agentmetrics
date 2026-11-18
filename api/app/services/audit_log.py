@@ -10,14 +10,17 @@ from app.models.organization import Organization
 logger = logging.getLogger("agentmetrics")
 
 
+# The direct peer address. X-Forwarded-For is client-controlled unless a proxy sets it, so
+# it is deliberately not trusted here.
 def client_ip(request: Request | None) -> str | None:
-    """The direct peer address. X-Forwarded-For is client-controlled unless a proxy sets it, so
-    it is deliberately not trusted here."""
     if request is not None and request.client is not None:
         return request.client.host
     return None
 
 
+# Append an audit row to the caller's transaction (the caller commits).
+#
+# Never put secrets in `details`: log that a value changed, not the value.
 def record(
     db: Session,
     org: Organization,
@@ -27,10 +30,6 @@ def record(
     details: dict[str, Any] | None = None,
     request: Request | None = None,
 ) -> None:
-    """Append an audit row to the caller's transaction (the caller commits).
-
-    Never put secrets in `details`: log that a value changed, not the value.
-    """
     try:
         db.add(
             AuditLog(

@@ -1,27 +1,23 @@
 #!/usr/bin/env python3
-"""
-AgentMetrics CLI
-
-Run the server:
-    agentmetrics-server               # foreground (original entry point)
-    agentmetrics run                  # same
-
-Service management (no Docker needed):
-    agentmetrics install              # install as OS service, auto-starts on boot
-    agentmetrics install --port 9000  # custom port
-    agentmetrics install --db postgresql://user:pass@localhost/mydb
-    agentmetrics uninstall            # remove service
-    agentmetrics start                # start installed service
-    agentmetrics stop                 # stop installed service
-    agentmetrics restart              # restart installed service
-    agentmetrics status               # show service state and health check
-"""
+# AgentMetrics CLI
+#
+# Run the server:
+# agentmetrics-server               # foreground (original entry point)
+# agentmetrics run                  # same
+#
+# Service management (no Docker needed):
+# agentmetrics install              # install as OS service, auto-starts on boot
+# agentmetrics install --port 9000  # custom port
+# agentmetrics install --db postgresql://user:pass@localhost/mydb
+# agentmetrics uninstall            # remove service
+# agentmetrics start                # start installed service
+# agentmetrics stop                 # stop installed service
+# agentmetrics restart              # restart installed service
+# agentmetrics status               # show service state and health check
 
 import os
 import sys
 import webbrowser
-
-# ── Shared server startup ─────────────────────────────────────────────────────
 
 
 def _do_serve(host: str, port: int, db: str | None, open_browser: bool) -> None:
@@ -55,11 +51,7 @@ def _do_serve(host: str, port: int, db: str | None, open_browser: bool) -> None:
     uvicorn.run("app.main:app", host=host, port=port, reload=False)
 
 
-# ── Entry points ──────────────────────────────────────────────────────────────
-
-
 def serve() -> None:
-    """agentmetrics-server — original foreground entry point (kept for backwards compat)."""
     import argparse
 
     parser = argparse.ArgumentParser(
@@ -89,7 +81,6 @@ def serve() -> None:
 
 
 def main() -> None:
-    """agentmetrics — service management + foreground run."""
     import argparse
 
     parser = argparse.ArgumentParser(
@@ -98,14 +89,12 @@ def main() -> None:
     )
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    # run (foreground)
     p_run = sub.add_parser("run", help="Start server in foreground")
     p_run.add_argument("--host", default="127.0.0.1")
     p_run.add_argument("--port", default=8099, type=int)
     p_run.add_argument("--db", default=None, metavar="URL")
     p_run.add_argument("--open", action="store_true", dest="open_browser")
 
-    # install
     p_install = sub.add_parser(
         "install",
         help="Install as OS service — auto-starts on boot/login, restarts on crash",
@@ -118,15 +107,12 @@ def main() -> None:
         help="Database URL (default: SQLite in user data directory)",
     )
 
-    # uninstall
     sub.add_parser("uninstall", help="Remove the installed OS service")
 
-    # start / stop / restart
     sub.add_parser("start", help="Start the installed service")
     sub.add_parser("stop", help="Stop the installed service")
     sub.add_parser("restart", help="Restart the installed service")
 
-    # status
     p_status = sub.add_parser("status", help="Show service state and HTTP health")
     p_status.add_argument("--port", default=8099, type=int)
 

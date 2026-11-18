@@ -25,7 +25,7 @@ export class Transport {
     this.stopped = false;
   }
 
-  /** Queue one event without ever blocking the caller. */
+  // Queue one event without ever blocking the caller.
   emit(event) {
     if (this.stopped) return;
     if (this.queue.length >= this.cfg.queueSize) {
@@ -40,7 +40,7 @@ export class Transport {
     else this.#schedule();
   }
 
-  /** Send what is queued now instead of waiting for the timer (a run just ended). */
+  // Send what is queued now instead of waiting for the timer (a run just ended).
   kick() {
     if (this.timer) {
       clearTimeout(this.timer);
@@ -136,7 +136,7 @@ export class Transport {
     }
   }
 
-  /** Resolve once everything queued so far has been sent or dropped. */
+  // Resolve once everything queued so far has been sent or dropped.
   async flush() {
     if (this.timer) {
       clearTimeout(this.timer);

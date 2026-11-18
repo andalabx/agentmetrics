@@ -17,7 +17,6 @@ export default function SetupPage() {
     setError(null);
     setLoading(true);
     try {
-      // Verify the key actually works before saving
       setStoredKey(trimmed);
       await client.get("/auth/me");
       window.location.href = "/";

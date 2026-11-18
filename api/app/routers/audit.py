@@ -1,10 +1,8 @@
-"""
-Security audit stream - surfaces redaction policy usage across agent runs.
-
-Useful for compliance review: shows which policy versions are active, flags
-any runs collected under debug mode (full data exposure), and reports
-platform/agent coverage.
-"""
+# Security audit stream - surfaces redaction policy usage across agent runs.
+#
+# Useful for compliance review: shows which policy versions are active, flags
+# any runs collected under debug mode (full data exposure), and reports
+# platform/agent coverage.
 
 import logging
 from typing import Any
@@ -23,8 +21,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/audit", tags=["audit"])
 
 
+# Timestamps are datetimes on PostgreSQL and text on SQLite.
 def _iso(value: object) -> str | None:
-    """Timestamps are datetimes on PostgreSQL and text on SQLite."""
     if value is None:
         return None
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
@@ -32,7 +30,7 @@ def _iso(value: object) -> str | None:
 
 @router.get("")
 def get_audit_stream(
-    window_hours: int = Query(default=168, ge=1, le=2160),  # default 7 days
+    window_hours: int = Query(default=168, ge=1, le=2160),
     agent_id: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=1000),
     org: Organization = Depends(get_current_org_from_jwt),

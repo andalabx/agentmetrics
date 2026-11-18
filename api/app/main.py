@@ -46,8 +46,6 @@ _MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 class GzipRequestMiddleware:
-    """Transparently decompress gzip-encoded request bodies before routing."""
-
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
@@ -55,7 +53,6 @@ class GzipRequestMiddleware:
         if scope["type"] == "http":
             headers = Headers(scope=scope)
             if headers.get("content-encoding", "").lower() == "gzip":
-                # Consume the full body
                 chunks: list[bytes] = []
                 more = True
                 while more:
@@ -84,7 +81,6 @@ class GzipRequestMiddleware:
                     return
                 raw = decompressed
 
-                # Rebuild scope without the content-encoding header
                 new_headers = [
                     (k, v) for k, v in scope["headers"] if k.lower() != b"content-encoding"
                 ]
@@ -99,12 +95,10 @@ class GzipRequestMiddleware:
         await self.app(scope, receive, send)
 
 
+# Attach a StreamHandler to the root logger.
+# Must be called inside the startup event, after uvicorn has run its own
+# logging.config.dictConfig - otherwise basicConfig is a no-op.
 def _configure_logging() -> None:
-    """
-    Attach a StreamHandler to the root logger.
-    Must be called inside the startup event, after uvicorn has run its own
-    logging.config.dictConfig - otherwise basicConfig is a no-op.
-    """
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(
         logging.Formatter(
@@ -115,7 +109,6 @@ def _configure_logging() -> None:
     root = logging.getLogger()
     root.setLevel(logging.INFO)
     root.handlers = [handler]
-    # Suppress loggers that would otherwise flood stdout
     logging.getLogger("uvicorn.access").propagate = False  # we log requests ourselves
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
     # httpx logs the full URL of every request at INFO. Slack and Discord webhook URLs and
@@ -124,9 +117,9 @@ def _configure_logging() -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
+# create_all() never alters existing tables. Add the kind and span columns that migration
+# 020 adds on PostgreSQL, and classify the rows already stored.
 def _ensure_sqlite_event_kinds() -> None:
-    """create_all() never alters existing tables. Add the kind and span columns that migration
-    020 adds on PostgreSQL, and classify the rows already stored."""
     from sqlalchemy import text
 
     from app.core.event_kinds import sql_case_for_backfill
@@ -159,9 +152,9 @@ def _ensure_sqlite_event_kinds() -> None:
         raise
 
 
+# create_all() never alters existing tables, so older SQLite DBs lack the event_id
+# column and unique indexes that migration 017 adds on PostgreSQL. Mirror that migration.
 def _ensure_sqlite_event_idempotency_schema() -> None:
-    """create_all() never alters existing tables, so older SQLite DBs lack the event_id
-    column and unique indexes that migration 017 adds on PostgreSQL. Mirror that migration."""
     from sqlalchemy import text
 
     from app.database import engine
@@ -288,7 +281,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS
 allowed_origins = [settings.FRONTEND_URL]
 if _IS_DEV:
     allowed_origins += ["http://localhost:5173", "http://localhost:3099", "http://localhost:3000"]
@@ -304,8 +296,8 @@ app.add_middleware(GzipRequestMiddleware)
 app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.MAX_REQUEST_BYTES)
 
 
+# Create the default organization and API key on first run.
 def _provision_default_org() -> None:
-    """Create the default organization and API key on first run."""
     import hashlib
     import secrets
 
@@ -412,7 +404,6 @@ async def security_headers(
     return response
 
 
-# Routers
 app.include_router(auth.router, prefix="/v1")
 app.include_router(events.router, prefix="/v1")
 app.include_router(agents.router, prefix="/v1")

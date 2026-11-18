@@ -13,11 +13,10 @@ _SECRET_PATTERNS = [
 
 
 class EventCreate(BaseModel):
-    # v2 canonical identity fields
     event_id: str | None = Field(None, max_length=64)  # UUID v4, used for idempotency on retry
     trace_id: str = Field(..., max_length=255)
-    session_id: str | None = Field(None, max_length=255)  # OpenClaw session identifier
-    run_id: str | None = Field(None, max_length=255)  # OpenClaw run identifier
+    session_id: str | None = Field(None, max_length=255)
+    run_id: str | None = Field(None, max_length=255)
     agent_id: str = Field(..., max_length=255)
     platform: str | None = Field(None, max_length=64)  # "openclaw" | "python" | "javascript"
     event_name: str | None = Field(None, max_length=128)  # "agent_end" | "session_metrics" etc.
@@ -33,40 +32,29 @@ class EventCreate(BaseModel):
     cache_read_tokens: int | None = Field(None, ge=0)
     cache_write_tokens: int | None = Field(None, ge=0)
     total_tokens: int | None = Field(None, ge=0)
-    # Tools
     tool_calls: int | None = Field(None, ge=0, le=1_000_000)
     tool_errors: int | None = Field(None, ge=0, le=1_000_000)
-    tool_names: list[str] | None = None  # unique tool names used in run
-    # Run shape
+    tool_names: list[str] | None = None
     step_count: int | None = Field(None, ge=0, le=1_000_000)
     loop_count: int | None = Field(None, ge=0, le=1_000_000)
     llm_calls: int | None = Field(None, ge=0, le=1_000_000)
     images_count: int | None = Field(None, ge=0, le=100_000)
-    # Subagents
     subagents_spawned: int | None = Field(None, ge=0, le=100_000)
     subagent_errors: int | None = Field(None, ge=0, le=100_000)
-    # Context health
     compactions: int | None = Field(None, ge=0, le=100_000)
     resets: int | None = Field(None, ge=0, le=100_000)
-    # Error
     error: str | None = Field(None, max_length=2000)
-    # Deployment context
     environment: str | None = Field(None, max_length=100)
     version: str | None = Field(None, max_length=100)
-    # Privacy
     redaction_policy_version: str | None = Field(None, max_length=64)
-    # Subagent / multi-agent tracing
     parent_trace_id: str | None = Field(None, max_length=255)
     # Client-side cost estimate (plugin-calculated from local pricing table)
     estimated_cost_usd: float | None = Field(None, ge=0)
-    # SDK version that emitted this event
     sdk_version: str | None = Field(None, max_length=32)
-    # Infra / dimension tagging
     host_id: str | None = Field(None, max_length=255)
     workflow_id: str | None = Field(None, max_length=255)
     skill_name: str | None = Field(None, max_length=255)
     toolset: str | None = Field(None, max_length=100)
-    # Security audit fields (from Hermes plugin agent_end)
     secrets_blocked_count: int | None = Field(None, ge=0, le=1_000_000)
     pii_detected_count: int | None = Field(None, ge=0, le=1_000_000)
     # What this event is. Omit it and the server infers it from event_name.
@@ -74,7 +62,6 @@ class EventCreate(BaseModel):
     # Tree position, so a trace can be drawn as nested steps.
     span_id: str | None = Field(None, max_length=64)
     parent_span_id: str | None = Field(None, max_length=64)
-    # Catch-all for future fields
     metadata: dict[str, Any] | None = None
 
     @field_validator("trace_id")

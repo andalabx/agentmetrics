@@ -1,9 +1,8 @@
-"""Alert and recommendation tables.
-
-PostgreSQL gets these from Alembic migration 008. SQLite has no migrations, so these models
-exist so create_all() builds the same tables there. The code reads and writes them with raw
-SQL; keep column names in sync with migration 008.
-"""
+# Alert and recommendation tables.
+#
+# PostgreSQL gets these from Alembic migration 008. SQLite has no migrations, so these models
+# exist so create_all() builds the same tables there. The code reads and writes them with raw
+# SQL; keep column names in sync with migration 008.
 
 import datetime
 import uuid

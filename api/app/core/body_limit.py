@@ -4,14 +4,12 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
+# Reject request bodies over max_bytes before anything buffers them.
+#
+# Must be the outermost middleware: the gzip middleware reads the whole compressed body
+# into memory before it can check anything, so the cap has to apply first. A declared
+# Content-Length is rejected up front; chunked bodies are counted as they stream in.
 class BodySizeLimitMiddleware:
-    """Reject request bodies over max_bytes before anything buffers them.
-
-    Must be the outermost middleware: the gzip middleware reads the whole compressed body
-    into memory before it can check anything, so the cap has to apply first. A declared
-    Content-Length is rejected up front; chunked bodies are counted as they stream in.
-    """
-
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
         self.app = app
         self.max_bytes = max_bytes

@@ -1,4 +1,4 @@
-"""Serving the bundled dashboard: real files as themselves, client routes as index.html."""
+# Serving the bundled dashboard: real files as themselves, client routes as index.html.
 
 import pytest
 from app.dashboard import mount_dashboard

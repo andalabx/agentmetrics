@@ -1,4 +1,4 @@
-"""SLO and audit endpoints must work on the default SQLite install."""
+# SLO and audit endpoints must work on the default SQLite install.
 
 
 def _ev(client, trace, **kw):
@@ -67,8 +67,8 @@ def test_slo_freshness_uses_client_timestamp(client):
 def test_audit_summary_policies_and_flags(client):
     _ev(client, "au-1", redaction_policy_version="strict-v1", platform="hermes")
     _ev(client, "au-2", redaction_policy_version="strict-v1-debug", platform="hermes")
-    _ev(client, "au-3", platform="hermes")  # no policy version
-    _ev(client, "au-4", redaction_policy_version="strict-v1")  # unknown platform
+    _ev(client, "au-3", platform="hermes")
+    _ev(client, "au-4", redaction_policy_version="strict-v1")
 
     r = client.get("/v1/audit")
     assert r.status_code == 200, r.text

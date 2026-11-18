@@ -49,7 +49,7 @@ const eventId = (traceId, span) => createHash("sha1").update(`${traceId}:${span}
 const count = (value) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : 0);
 const orNull = (value) => (value === undefined || value === "" ? null : value);
 
-/** The hooks this plugin registers. The manifest test keeps this and the docs in step. */
+// The hooks this plugin registers. The manifest test keeps this and the docs in step.
 export const HOOKS = [
   "model_call_started",
   "model_call_ended",
@@ -83,7 +83,7 @@ export class Collector {
     this.warned = new Set();
   }
 
-  /** Hook name -> handler, each safe to hand straight to OpenClaw. */
+  // Hook name -> handler, each safe to hand straight to OpenClaw.
   handlers() {
     const table = {
       model_call_started: (e, c) => this.#run(e, c),
@@ -113,7 +113,6 @@ export class Collector {
     );
   }
 
-  // ── runs ─────────────────────────────────────────────────────────────────────────────────────
 
   #run(event, ctx, create = true) {
     const sessionKey = String(ctx.sessionKey ?? event.sessionKey ?? "");
@@ -182,7 +181,7 @@ export class Collector {
     if (this.bySession.get(run.sessionKey) === id) this.bySession.delete(run.sessionKey);
   }
 
-  /** Apply `fn` to the run and every run it rolls up into (a subagent's usage counts for its parent). */
+  // Apply `fn` to the run and every run it rolls up into (a subagent's usage counts for its parent).
   #chain(run, fn) {
     for (let r = run; r; r = r.rollup) fn(r);
   }
@@ -212,7 +211,6 @@ export class Collector {
     this.out.emit(Object.fromEntries(Object.entries(event).filter(([, v]) => v !== null && v !== undefined)));
   }
 
-  // ── model calls ──────────────────────────────────────────────────────────────────────────────
 
   #modelEnded(event, ctx) {
     const run = this.#run(event, ctx);
@@ -273,7 +271,6 @@ export class Collector {
     if (this.cfg.captureContent && event.prompt && !run.prompt) run.prompt = clean(event.prompt, TEXT_LIMIT);
   }
 
-  /** Usage and billed cost for the whole run, delivered once, after `agent_end`. */
   #llmOutput(event, ctx) {
     const run = this.#run(event, ctx);
     if (!run) return;
@@ -301,7 +298,6 @@ export class Collector {
     this.#maybeFinish(run, false);
   }
 
-  // ── tools ────────────────────────────────────────────────────────────────────────────────────
 
   #toolEnded(event, ctx) {
     const run = this.#run(event, ctx);
@@ -342,7 +338,6 @@ export class Collector {
     });
   }
 
-  // ── subagents ────────────────────────────────────────────────────────────────────────────────
 
   #subagentSpawned(event, ctx) {
     const child = String(event.childSessionKey ?? ctx.childSessionKey ?? "");
@@ -379,7 +374,6 @@ export class Collector {
     });
   }
 
-  // ── the run ──────────────────────────────────────────────────────────────────────────────────
 
   #agentEnd(event, ctx) {
     const run = this.#run(event, ctx);

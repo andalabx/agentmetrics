@@ -1,8 +1,7 @@
-"""The OpenClaw plugin's output, posted to the real API, becomes the trace we expect.
-
-The events come from packages/integrations/openclaw/tests/golden-events.json, which the plugin's
-own tests pin to the collector's exact output. If either side drifts, one of the two fails.
-"""
+# The OpenClaw plugin's output, posted to the real API, becomes the trace we expect.
+#
+# The events come from packages/integrations/openclaw/tests/golden-events.json, which the plugin's
+# own tests pin to the collector's exact output. If either side drifts, one of the two fails.
 
 import json
 from pathlib import Path

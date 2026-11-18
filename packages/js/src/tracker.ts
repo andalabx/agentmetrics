@@ -66,7 +66,6 @@ try {
   };
   _als = new ah.AsyncLocalStorage<RunContext>();
 } catch {
-  // Not Node.js -- use fallback
 }
 
 const _stack: RunContext[] = [];
@@ -352,7 +351,6 @@ export class AgentMetrics {
           ctx.cacheWriteTokens,
         );
         const event: AgentEndEvent = {
-          // v2 identity fields
           event_id:                 _randomUUID(),
           trace_id:                 ctx.traceId,
           agent_id:                 ctx.agentId,
@@ -360,7 +358,6 @@ export class AgentMetrics {
           event_name:               "agent_end",
           ts:                       Date.now(),
           redaction_policy_version: "v1-strict",
-          // run data
           status,
           duration_ms:  durationMs,
           input_tokens:  ctx.inputTokens,

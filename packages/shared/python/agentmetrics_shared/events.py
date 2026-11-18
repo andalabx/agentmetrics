@@ -24,19 +24,15 @@ def _hostname() -> str:
 
 @dataclass
 class AgentEndEvent:
-    """Canonical agent_end event. Call to_payload() to get the wire dict."""
-
     event_id: str = field(default_factory=_new_id)
     trace_id: str = field(default_factory=_new_id)
     ts: int = field(default_factory=_now_ms)
     event_name: str = "agent_end"
     redaction_policy_version: str = "v1-strict"
 
-    # Caller must supply these
     agent_id: str = ""
     platform: str = ""
 
-    # Auto-detected
     host_id: str | None = field(default_factory=_hostname)
 
     status: str = "success"
@@ -87,16 +83,15 @@ class AgentEndEvent:
 
     metadata: dict[str, Any] = field(default_factory=dict)
 
+    # Return a wire-format dict for this event.
+    #
+    #         Always-included fields: event_id, trace_id, ts, event_name, agent_id,
+    #         platform, status, redaction_policy_version, tool_calls, tool_errors,
+    #         tool_names, input_tokens, output_tokens, duration_ms.
+    #
+    #         Optional fields are included only when non-None / non-empty / non-zero.
+    #         total_tokens is computed when any token count > 0.
     def to_payload(self) -> dict[str, Any]:
-        """Return a wire-format dict for this event.
-
-        Always-included fields: event_id, trace_id, ts, event_name, agent_id,
-        platform, status, redaction_policy_version, tool_calls, tool_errors,
-        tool_names, input_tokens, output_tokens, duration_ms.
-
-        Optional fields are included only when non-None / non-empty / non-zero.
-        total_tokens is computed when any token count > 0.
-        """
         payload: dict[str, Any] = {
             "event_id": self.event_id,
             "trace_id": self.trace_id,
@@ -114,7 +109,6 @@ class AgentEndEvent:
             "duration_ms": self.duration_ms,
         }
 
-        # Compute total_tokens when any token count is positive
         total = (
             self.input_tokens
             + self.output_tokens
@@ -124,7 +118,6 @@ class AgentEndEvent:
         if total > 0:
             payload["total_tokens"] = total
 
-        # Optional fields — include only when meaningful
         if self.model:
             payload["model"] = self.model
         if self.model_provider:
@@ -199,10 +192,9 @@ class SessionStartEvent:
     redaction_policy_version: str = "v1-strict"
 
 
+# Fired once at session end — aggregates all runs in the session.
 @dataclass
 class SessionMetricsEvent:
-    """Fired once at session end — aggregates all runs in the session."""
-
     event_id: str = field(default_factory=_new_id)
     trace_id: str = ""
     session_id: str = ""
@@ -270,8 +262,6 @@ class ToolEndEvent:
 
 @dataclass
 class AuditEvent:
-    """Security/config audit events — redaction changes, access denials, WAL recovery."""
-
     event_id: str = field(default_factory=_new_id)
     trace_id: str = ""
     session_id: str = ""

@@ -10,9 +10,8 @@ Create Date: 2026-11-18
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy import inspect
-
 from app.core.event_kinds import sql_case_for_backfill
+from sqlalchemy import inspect
 
 revision = "020"
 down_revision = "019"
@@ -33,7 +32,9 @@ def upgrade() -> None:
 
     name = "run_metadata->>'event_name'"
     op.execute(f"UPDATE events SET kind = {sql_case_for_backfill(name)}")
-    op.execute("CREATE INDEX IF NOT EXISTS ix_events_org_kind_ts ON events (org_id, kind, timestamp)")
+    op.execute(
+        "CREATE INDEX IF NOT EXISTS ix_events_org_kind_ts ON events (org_id, kind, timestamp)"
+    )
     op.execute("CREATE INDEX IF NOT EXISTS ix_events_org_trace ON events (org_id, trace_id)")
 
 

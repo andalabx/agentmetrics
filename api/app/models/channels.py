@@ -8,13 +8,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
 
+# Where fired alerts are delivered: Slack, Discord, Telegram or email.
+#
+# `config` holds the target and any secret (webhook URL, bot token). It is never returned by
+# the API unmasked. PostgreSQL gets this table from migration 019; SQLite builds it from here.
 class NotificationChannel(Base):
-    """Where fired alerts are delivered: Slack, Discord, Telegram or email.
-
-    `config` holds the target and any secret (webhook URL, bot token). It is never returned by
-    the API unmasked. PostgreSQL gets this table from migration 019; SQLite builds it from here.
-    """
-
     __tablename__ = "notification_channels"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

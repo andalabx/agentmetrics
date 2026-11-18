@@ -179,7 +179,6 @@ export default function OnboardingOverlay({ onDismiss }) {
           </button>
         </div>
 
-        {/* Step 1: Framework picker */}
         {step === 0 && (
           <div className="space-y-5">
             <div>
@@ -218,7 +217,6 @@ export default function OnboardingOverlay({ onDismiss }) {
           </div>
         )}
 
-        {/* Step 2: Install */}
         {step === 1 && (
           <div className="space-y-5">
             <div>
@@ -256,7 +254,6 @@ export default function OnboardingOverlay({ onDismiss }) {
           </div>
         )}
 
-        {/* Step 3: Waiting for first run */}
         {step === 2 && (
           <div className="space-y-5">
             <div>

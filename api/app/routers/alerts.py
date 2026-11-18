@@ -1,7 +1,5 @@
-"""
-Alert rules CRUD + manual fire endpoint.
-Alert evaluation runs in the background via the aggregation job.
-"""
+# Alert rules CRUD + manual fire endpoint.
+# Alert evaluation runs in the background via the aggregation job.
 
 import uuid
 from collections.abc import Mapping
@@ -21,8 +19,8 @@ from app.services import audit_log
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
+# PostgreSQL returns uuid columns as UUID objects, SQLite as text; the schema wants a str id.
 def _to_rule(row: Mapping[Any, Any] | None) -> AlertRule:
-    """PostgreSQL returns uuid columns as UUID objects, SQLite as text; the schema wants a str id."""
     if row is None:
         raise HTTPException(status_code=404, detail="Alert rule not found")
     data = dict(row)

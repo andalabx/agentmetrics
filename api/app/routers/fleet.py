@@ -1,6 +1,4 @@
-"""
-Health score and daily briefing endpoints.
-"""
+# Health score and daily briefing endpoints.
 
 import logging
 from datetime import UTC, datetime
@@ -19,19 +17,17 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 
 
+# Composite Health Score 0-100:
+#   success_rate_component   (40%) - avg success rate across all agents
+#   cost_efficiency_component(30%) - penalised by cost growth vs last week
+#   alert_frequency_component(20%) - penalised by alert firings in last 24h
+#   latency_stability_component(10%) -  penalised by high latency variance (CV)
 def _compute_fleet_score(
     agents: list[Any],
     cost_delta_pct: float | None,
     alert_count_24h: int,
     latency_cv: float | None,
 ) -> dict[str, Any]:
-    """
-    Composite Health Score 0-100:
-      success_rate_component   (40%) - avg success rate across all agents
-      cost_efficiency_component(30%) - penalised by cost growth vs last week
-      alert_frequency_component(20%) - penalised by alert firings in last 24h
-      latency_stability_component(10%) -  penalised by high latency variance (CV)
-    """
     if not agents:
         return {"score": 100, "breakdown": {"success": 40, "cost": 30, "alerts": 20, "latency": 10}}
 
@@ -228,12 +224,11 @@ def get_fleet_health(
         }
 
 
+# COUNT query that returns 0 when the table does not exist.
+#
+# On SQLite the alert and recommendation tables are never created (they only exist via the
+# PostgreSQL migrations), so the briefing must not fail because of them.
 def _count_or_zero(db: Session, sql: str, params: dict[str, Any]) -> int:
-    """COUNT query that returns 0 when the table does not exist.
-
-    On SQLite the alert and recommendation tables are never created (they only exist via the
-    PostgreSQL migrations), so the briefing must not fail because of them.
-    """
     from sqlalchemy.exc import OperationalError, ProgrammingError
 
     try:

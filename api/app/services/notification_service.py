@@ -1,4 +1,4 @@
-"""Which channels get an alert, and what happened when we tried to reach them."""
+# Which channels get an alert, and what happened when we tried to reach them.
 
 import logging
 import uuid
@@ -19,16 +19,16 @@ logger = logging.getLogger(__name__)
 MAX_CHANNELS_PER_ORG = 20
 
 
+# ISO time marked as UTC. SQLite hands timestamps back without a zone, and a browser would
+# read an unmarked time as local.
 def _utc_iso(value: datetime | None) -> str | None:
-    """ISO time marked as UTC. SQLite hands timestamps back without a zone, and a browser would
-    read an unmarked time as local."""
     if value is None:
         return None
     return (value if value.tzinfo else value.replace(tzinfo=UTC)).isoformat()
 
 
+# The channel as the API returns it: secrets masked, delivery status included.
 def to_public(channel: NotificationChannel) -> dict[str, Any]:
-    """The channel as the API returns it: secrets masked, delivery status included."""
     return {
         "id": str(channel.id),
         "type": channel.type,
@@ -41,8 +41,8 @@ def to_public(channel: NotificationChannel) -> dict[str, Any]:
     }
 
 
+# One delivery attempt. Returns the error text, or None on success. Touches no database.
 def _attempt(channel_type: str, config: dict[str, Any], message: AlertMessage) -> str | None:
-    """One delivery attempt. Returns the error text, or None on success. Touches no database."""
     try:
         notifiers.send(channel_type, config, message)
     except NotifyError as exc:
@@ -62,24 +62,22 @@ def _record(channel: NotificationChannel, error: str | None) -> None:
         logger.warning("[notify] %s channel %s failed: %s", channel.type, channel.id, error)
 
 
+# Send to one channel and record the outcome. Returns the error text, or None on success.
+#
+# The caller commits.
 def deliver(db: Session, channel: NotificationChannel, message: AlertMessage) -> str | None:
-    """Send to one channel and record the outcome. Returns the error text, or None on success.
-
-    The caller commits.
-    """
     error = _attempt(channel.type, dict(channel.config), message)
     _record(channel, error)
     return error
 
 
+# Send a fired alert to every enabled channel of the org. Returns how many accepted it.
+#
+# Channels are contacted in parallel so one slow service cannot hold up the rest. The caller
+# commits.
 def dispatch_alert(
     db: Session, org_id: uuid.UUID | str, rule: dict[str, Any], actual: float, threshold: float
 ) -> int:
-    """Send a fired alert to every enabled channel of the org. Returns how many accepted it.
-
-    Channels are contacted in parallel so one slow service cannot hold up the rest. The caller
-    commits.
-    """
     channels = db.scalars(
         select(NotificationChannel).where(
             NotificationChannel.org_id == uuid.UUID(str(org_id)),
@@ -99,9 +97,9 @@ def dispatch_alert(
     return sum(1 for e in errors if e is None)
 
 
+# Move a Slack webhook saved in organization settings (the old single-webhook setup) into a
+# channel, once. Returns how many orgs were migrated.
 def migrate_legacy_slack(db: Session) -> int:
-    """Move a Slack webhook saved in organization settings (the old single-webhook setup) into a
-    channel, once. Returns how many orgs were migrated."""
     moved = 0
     for org in db.scalars(select(Organization)).all():
         settings = dict(org.settings or {})

@@ -1,13 +1,11 @@
-"""
-Background worker — APScheduler jobs that run inside the FastAPI process.
-
-Jobs:
-  hourly_aggregate   every hour at :05  — aggregate metrics_hourly
-  evaluate_alerts    every hour at :10  — evaluate alert rules
-  monthly_aggregate  daily   at 03:00   — upsert monthly_usage (full-month scan,
-                                          no need to run every hour)
-  data_retention     daily   at 03:30   — delete events older than AGENTMETRICS_RETENTION_DAYS (off by default)
-"""
+# Background worker — APScheduler jobs that run inside the FastAPI process.
+#
+# Jobs:
+#   hourly_aggregate   every hour at :05  — aggregate metrics_hourly
+#   evaluate_alerts    every hour at :10  — evaluate alert rules
+#   monthly_aggregate  daily   at 03:00   — upsert monthly_usage (full-month scan,
+#                                           no need to run every hour)
+#   data_retention     daily   at 03:30   — delete events older than AGENTMETRICS_RETENTION_DAYS (off by default)
 
 import logging
 
@@ -46,8 +44,8 @@ def _job_alerts() -> None:
         db.close()
 
 
+# Delete events older than AGENTMETRICS_RETENTION_DAYS. Does nothing when it is 0 (default).
 def _job_retention() -> None:
-    """Delete events older than AGENTMETRICS_RETENTION_DAYS. Does nothing when it is 0 (default)."""
     from sqlalchemy import text
 
     from app.config import settings
@@ -85,7 +83,6 @@ def start_worker() -> None:
 
     _scheduler = BackgroundScheduler(timezone="UTC")
 
-    # Hourly metrics aggregation at :05 past each hour
     _scheduler.add_job(
         _job_aggregate,
         CronTrigger(minute=5),
@@ -115,13 +112,12 @@ def start_worker() -> None:
         coalesce=True,
     )
 
-    # Data retention — daily at 03:30 UTC
     _scheduler.add_job(
         _job_retention,
         CronTrigger(hour=3, minute=30),
         id="data_retention",
         replace_existing=True,
-        misfire_grace_time=3600,  # run within 1 hour of missed fire
+        misfire_grace_time=3600,
         coalesce=True,
     )
 

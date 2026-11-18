@@ -50,7 +50,6 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   "gpt-5-nano": [0.05, 0.40, 0.005],
   "gpt-5": [1.25, 10.00, 0.125],
   "o3-pro": [20.00, 80.00],
-  // ── Anthropic ──────────────────────────────────────────────────────────────
   "claude-opus-4":               [15.00, 75.00,  1.50, 18.75],
   "claude-sonnet-4":             [ 3.00, 15.00,  0.30,  3.75],
   "claude-haiku-4": [1.00, 5.00, 0.1, 1.25],
@@ -60,7 +59,6 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   "claude-3-opus":               [15.00, 75.00,  1.50, 18.75],
   "claude-3-haiku":              [ 0.25,  1.25,  0.03,  0.30],
   "claude-3-sonnet":             [ 3.00, 15.00],
-  // ── OpenAI ─────────────────────────────────────────────────────────────────
   "gpt-5.4-pro":                 [30.00, 180.00],
   "gpt-5.4": [2.50, 15.00, 0.25],
   "gpt-4.1-nano":                [ 0.10,  0.40,  0.025],
@@ -75,34 +73,27 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   "o3": [2.00, 8.00, 0.5],
   "o1-mini":                     [ 1.10,  4.40,  0.55],
   "o1":                          [15.00, 60.00,  7.50],
-  // ── Google Gemini ──────────────────────────────────────────────────────────
   "gemini-2.5-pro":              [ 1.25, 10.00],
   "gemini-2.5-flash":            [ 0.15,  0.60],
   "gemini-2.0-flash":            [ 0.10,  0.40],
   "gemini-1.5-pro":              [ 1.25,  5.00],
   "gemini-1.5-flash":            [ 0.075, 0.30],
-  // ── DeepSeek ───────────────────────────────────────────────────────────────
   "deepseek-reasoner":           [ 0.55,  2.19],
   "deepseek-chat":               [ 0.14,  0.28],
   "deepseek-coder":              [ 0.14,  0.28],
-  // ── Meta / Llama (namespace-stripped prefix keys) ──────────────────────────
   "llama-4-maverick":            [ 0.27,  0.85],
   "llama-4-scout":               [ 0.18,  0.59],
   "llama-3.3-70b":               [ 0.88,  0.88],
   "llama-3-70b":                 [ 0.65,  2.75],
   "llama-3-8b":                  [ 0.05,  0.20],
-  // ── Alibaba / Qwen ─────────────────────────────────────────────────────────
   "qwen3-235b":                  [ 4.00, 16.00],
   "qwen3-32b":                   [ 0.30,  1.20],
   "qwen3-4b":                    [ 0.02,  0.08],
-  // ── Arcee ──────────────────────────────────────────────────────────────────
   "trinity-large":               [ 0.25,  1.00,  0.25,  0.25],
   "trinity-mini":                [ 0.045, 0.15,  0.045, 0.045],
-  // ── Together AI / HuggingFace (namespace-stripped prefix keys) ─────────────
   "kimi-k2":                     [ 0.50,  2.80],
   "deepseek-v3":                 [ 0.60,  1.25],
   "deepseek-r1":                 [ 3.00,  7.00],
-  // ── AWS Bedrock ────────────────────────────────────────────────────────────
   "anthropic.claude-opus-5-5": [4.00, 20.00],
   "anthropic.claude-opus-5": [5.00, 25.00],
   "anthropic.claude-opus-4-8": [5.00, 25.00],
@@ -141,7 +132,6 @@ function prefixMatches(model: string, key: string): boolean {
   return !_TIER_WORDS.has(first);
 }
 
-// ── Runtime registry — platforms register their own catalog ──────────────────
 
 type _PriceEntry = [number, number, number?, number?];
 
@@ -167,7 +157,6 @@ export function registerModelPrices(
   _sortedRuntime = Object.keys(_runtimeRegistry).sort((a, b) => b.length - a.length);
 }
 
-// ── OpenRouter — explicit opt-in, covers all models OR routes ─────────────────
 
 let _openRouterCache: Record<string, _PriceEntry> = {};
 let _sortedOpenRouter: string[] = [];
@@ -208,7 +197,6 @@ export async function populateFromOpenRouter(
     const cwRaw = pricing?.cache_write ?? pricing?.cache_creation ?? pricing?.input_cache_write;
     const crPerM = crRaw != null ? parseFloat(String(crRaw)) * 1_000_000 : undefined;
     const cwPerM = cwRaw != null ? parseFloat(String(cwRaw)) * 1_000_000 : undefined;
-    // Strip namespace so lookups match (estimateCost strips before querying)
     const key = rawId.includes("/") ? rawId.split("/").slice(1).join("/") : rawId;
     _openRouterCache[key] = [inPerM, outPerM, crPerM, cwPerM];
     loaded += 1;
@@ -217,7 +205,6 @@ export async function populateFromOpenRouter(
   return loaded;
 }
 
-// ── Core estimation ───────────────────────────────────────────────────────────
 
 export function estimateCost(
   model: string | undefined,
@@ -230,7 +217,6 @@ export function estimateCost(
 
   let key = model.toLowerCase().trim();
 
-  // Strip provider namespace: "openai/gpt-4o" → "gpt-4o"
   if (key.includes("/")) key = key.split("/").slice(1).join("/");
 
   function compute(rates: _PriceEntry): number {
@@ -243,17 +229,14 @@ export function estimateCost(
     );
   }
 
-  // 1. Runtime registry (registered via registerModelPrices())
   for (const prefix of _sortedRuntime) {
     if (prefixMatches(key, prefix)) return compute(_runtimeRegistry[prefix]);
   }
 
-  // 2. Static table (official docs, pre-sorted by length)
   for (const prefix of _SORTED_KEYS) {
     if (prefixMatches(key, prefix)) return compute(MODEL_PRICING[prefix]);
   }
 
-  // 3. OpenRouter cache (if populated via populateFromOpenRouter())
   for (const prefix of _sortedOpenRouter) {
     if (key.startsWith(prefix)) return compute(_openRouterCache[prefix]);
   }

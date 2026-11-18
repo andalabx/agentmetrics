@@ -1,10 +1,8 @@
-"""
-Hourly metrics aggregation service.
-
-PostgreSQL: single bulk-upsert SQL using native percentile/date_trunc functions.
-SQLite:     Python-side computation — fetches raw rows, computes stats, upserts one
-            row at a time.  Slower but correct on both engines.
-"""
+# Hourly metrics aggregation service.
+#
+# PostgreSQL: single bulk-upsert SQL using native percentile/date_trunc functions.
+# SQLite:     Python-side computation — fetches raw rows, computes stats, upserts one
+#             row at a time.  Slower but correct on both engines.
 
 import json
 import logging
@@ -21,11 +19,8 @@ from app.database import IS_SQLITE
 logger = logging.getLogger(__name__)
 
 
-# ── Percentile helper (SQLite path) ──────────────────────────────────────────
-
-
+# Linear interpolation percentile — matches PostgreSQL PERCENTILE_CONT.
 def _percentile(sorted_vals: list[float], p: float) -> float | None:
-    """Linear interpolation percentile — matches PostgreSQL PERCENTILE_CONT."""
     if not sorted_vals:
         return None
     n = len(sorted_vals)
@@ -38,15 +33,10 @@ def _percentile(sorted_vals: list[float], p: float) -> float | None:
     return sorted_vals[lo] * (1 - frac) + sorted_vals[hi] * frac
 
 
-# ── Public API ────────────────────────────────────────────────────────────────
-
-
+# Aggregate the previous full hour of events into metrics_hourly.
+# Safe to call multiple times (upsert logic on both engines).
+# Monthly usage is handled separately by run_monthly_aggregation().
 def run_hourly_aggregation(db: Session) -> None:
-    """
-    Aggregate the previous full hour of events into metrics_hourly.
-    Safe to call multiple times (upsert logic on both engines).
-    Monthly usage is handled separately by run_monthly_aggregation().
-    """
     now = datetime.now(UTC)
     try:
         if IS_SQLITE:
@@ -66,11 +56,9 @@ def run_hourly_aggregation(db: Session) -> None:
         logger.error("[aggregation] Hourly aggregation failed: %s", exc, exc_info=True)
 
 
+# Upsert current calendar-month totals into monthly_usage.
+# Runs once daily — no need to run every hour.
 def run_monthly_aggregation(db: Session) -> None:
-    """
-    Upsert current calendar-month totals into monthly_usage.
-    Runs once daily — no need to run every hour.
-    """
     try:
         if IS_SQLITE:
             _aggregate_monthly_usage_sqlite(db)
@@ -83,11 +71,9 @@ def run_monthly_aggregation(db: Session) -> None:
         logger.error("[aggregation] Monthly aggregation failed: %s", exc, exc_info=True)
 
 
+# On startup, fill any hours in the last N hours that have events but no
+# metrics_hourly row.  Ensures dashboards show correct data after downtime.
 def backfill_missing_hours(db: Session, lookback_hours: int = 48) -> None:
-    """
-    On startup, fill any hours in the last N hours that have events but no
-    metrics_hourly row.  Ensures dashboards show correct data after downtime.
-    """
     try:
         now = datetime.now(UTC)
         filled = 0
@@ -129,9 +115,6 @@ def backfill_missing_hours(db: Session, lookback_hours: int = 48) -> None:
         logger.warning("[aggregation] Backfill failed (non-fatal): %s", exc)
 
 
-# ── SQLite implementation ─────────────────────────────────────────────────────
-
-
 def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime) -> None:
     rows = db.execute(
         text("""
@@ -148,7 +131,6 @@ def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime
     if not rows:
         return
 
-    # Group by (org_id, agent_id)
     groups: dict[tuple[Any, ...], dict[str, Any]] = defaultdict(
         lambda: {
             "durations": [],
@@ -262,9 +244,6 @@ def _aggregate_monthly_usage_sqlite(db: Session) -> None:
                 "total_cost": float(total_cost or 0.0),
             },
         )
-
-
-# ── PostgreSQL implementation ─────────────────────────────────────────────────
 
 
 def _aggregate_metrics_hourly_postgres(db: Session, hour_start_sql: str, hour_end_sql: str) -> None:

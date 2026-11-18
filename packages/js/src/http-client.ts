@@ -45,13 +45,11 @@ function isPrivateHost(rawHost: string): boolean {
   return !host.includes(".");
 }
 
-/**
- * Returns baseUrl if it is safe to send telemetry and the API key to, otherwise throws.
- *
- * Event payloads and the API key would travel in clear text over HTTP to a public host, and a
- * mistyped or injected URL would send them anywhere, so only https is accepted outside the
- * local network. allowInsecure or AGENTMETRICS_ALLOW_INSECURE=1 opts out.
- */
+// Returns baseUrl if it is safe to send telemetry and the API key to, otherwise throws.
+//
+// Event payloads and the API key would travel in clear text over HTTP to a public host, and a
+// mistyped or injected URL would send them anywhere, so only https is accepted outside the
+// local network. allowInsecure or AGENTMETRICS_ALLOW_INSECURE=1 opts out.
 export function validateBaseUrl(baseUrl: string, allowInsecure = false): string {
   let parsed: URL;
   try {

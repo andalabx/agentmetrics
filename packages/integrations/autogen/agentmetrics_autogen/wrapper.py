@@ -9,21 +9,9 @@ from agentmetrics.http_client import HttpClient
 from agentmetrics_shared import AgentEndEvent, estimate_cost
 
 
+# Async context manager that wraps AutoGen's `run_stream()`, tracks run
+# metrics, and sends a summary to AgentMetrics on completion.
 class AgentMetricsRunStream:
-    """
-    Async context manager that wraps AutoGen's `run_stream()`, tracks run
-    metrics, and sends a summary to AgentMetrics on completion.
-
-    Usage::
-
-        from agentmetrics_autogen import AgentMetricsRunStream
-
-        tracker = AgentMetricsRunStream(api_key="am_...", agent_id="my-crew")
-
-        async with tracker.run(team, task="...") as stream:
-            async for event in stream:
-                ...  # handle events as normal
-    """
 
     def __init__(
         self,
@@ -65,7 +53,6 @@ class _RunContext:
         self._cache_write_tokens = 0
         self._status = "success"
         self._error: str | None = None
-        # INT-11: track whether a TaskResult was received
         self._saw_result = False
 
     async def __aenter__(self) -> _TrackingStream:
@@ -74,7 +61,6 @@ class _RunContext:
         return _TrackingStream(raw_stream, self)
 
     async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        # INT-12: handle CancelledError — set status to "cancelled" and re-raise
         if exc_type is asyncio.CancelledError:
             self._status = "cancelled"
             duration_ms = (time.monotonic() - self._start_ms) * 1000
@@ -106,7 +92,6 @@ class _RunContext:
         if exc_type is not None:
             self._status = "failed"
             self._error = str(exc_val)
-        # INT-11: if stream ended normally but no TaskResult was seen, mark as failed
         if exc_type is None and not self._saw_result:
             self._status = "failed"
             self._error = "Stream ended without TaskResult (possible cancellation)"
@@ -138,7 +123,6 @@ class _RunContext:
 
 
 class _TrackingStream:
-    """Async iterator that wraps the AutoGen run_stream() and intercepts events."""
 
     def __init__(self, raw_stream: Any, ctx: _RunContext) -> None:
         self._raw = raw_stream
@@ -189,7 +173,6 @@ class _TrackingStream:
 
         elif cls_name == "ToolCallRequestEvent":
             self._ctx._tool_calls += 1
-            # tool_call.name may be on event.content or similar
             content = getattr(event, "content", None)
             if content:
                 calls = (
@@ -203,7 +186,6 @@ class _TrackingStream:
                         self._ctx._tool_names.add(str(name))
 
         elif cls_name == "ToolCallExecutionEvent":
-            # INT-09: use structured is_error field, with import guard for resilience
             try:
                 from autogen_agentchat.messages import ToolCallExecutionEvent as _TCE
 
@@ -214,7 +196,6 @@ class _TrackingStream:
                         elif isinstance(result, dict) and result.get("is_error"):
                             self._ctx._tool_errors += 1
             except (ImportError, TypeError, AttributeError):
-                # Fallback: check is_error directly on content items
                 content = getattr(event, "content", None)
                 if content:
                     results = content if isinstance(content, list) else [content]
@@ -223,7 +204,6 @@ class _TrackingStream:
                             self._ctx._tool_errors += 1
 
         elif cls_name == "TaskResult" or hasattr(event, "stop_reason"):
-            # INT-11: mark that a TaskResult was received
             self._ctx._saw_result = True
             stop = getattr(event, "stop_reason", None)
             if stop and "error" in str(stop).lower():

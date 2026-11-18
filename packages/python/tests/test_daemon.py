@@ -65,8 +65,8 @@ def test_windows_private_file_is_restricted_to_the_current_user(tmp_path):
     assert "Everyone" not in acl and "BUILTIN\\Users" not in acl
 
 
+# api/daemon.py is a copy so the server wheel is self-contained; the two must not drift.
 def test_the_server_package_ships_an_identical_copy_of_this_module():
-    """api/daemon.py is a copy so the server wheel is self-contained; the two must not drift."""
     repo = Path(__file__).resolve().parents[3]
     ours = (
         (repo / "packages" / "python" / "agentmetrics" / "daemon.py")

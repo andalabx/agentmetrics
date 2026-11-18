@@ -1,6 +1,4 @@
-"""
-Stats endpoint - monthly cost, event counts, historical spend.
-"""
+# Stats endpoint - monthly cost, event counts, historical spend.
 
 from __future__ import annotations
 
@@ -69,7 +67,6 @@ def get_monthly_stats(
             return {"this_month": {}, "last_month": {}, "history": [], "alltime": {}}
 
     try:
-        # Current month
         current = db.execute(
             text("""
             SELECT event_count, COALESCE(total_cost_usd, 0) AS total_cost_usd
@@ -80,7 +77,6 @@ def get_monthly_stats(
             {"org_id": org_id},
         ).fetchone()
 
-        # Previous month
         prev = db.execute(
             text("""
             SELECT event_count, COALESCE(total_cost_usd, 0) AS total_cost_usd
@@ -91,7 +87,6 @@ def get_monthly_stats(
             {"org_id": org_id},
         ).fetchone()
 
-        # Last 6 months history
         history_rows = db.execute(
             text("""
             SELECT year_month, event_count, COALESCE(total_cost_usd, 0) AS total_cost_usd
@@ -103,7 +98,6 @@ def get_monthly_stats(
             {"org_id": org_id},
         ).fetchall()
 
-        # All-time total (from events table, always accurate)
         alltime = db.execute(
             text("""
             SELECT COUNT(*) AS event_count, COALESCE(SUM(cost_usd), 0) AS total_cost
@@ -160,7 +154,7 @@ def get_daily_cost(
 ) -> list[dict[str, Any]]:
     """Return daily cost totals for the last N days."""
     org_id = str(org.id)
-    days = max(7, min(days, 90))  # clamp 7-90
+    days = max(7, min(days, 90))
 
     if IS_SQLITE:
         from datetime import timedelta
@@ -360,7 +354,6 @@ def _stats_by_dimension(
     org: Organization,
     db: Session,
 ) -> dict[str, Any]:
-    """Shared implementation for all by-dimension stat endpoints."""
     if field not in _DIMENSION_FIELDS:
         raise ValueError(f"unsupported stats dimension: {field!r}")
     org_id = str(org.id)

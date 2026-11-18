@@ -37,8 +37,8 @@ _PRIVATE_SUFFIXES = (
 )
 
 
+# Loopback, private-range and in-network names, where plain HTTP is a normal setup.
 def _is_private_host(host: str) -> bool:
-    """Loopback, private-range and in-network names, where plain HTTP is a normal setup."""
     host = host.lower().strip("[]")
     if host == "localhost" or host.endswith(_PRIVATE_SUFFIXES):
         return True
@@ -51,13 +51,12 @@ def _is_private_host(host: str) -> bool:
     return ip.is_loopback or ip.is_private or ip.is_link_local or ip in _CGNAT
 
 
+# Return base_url if it is safe to send telemetry and the API key to, else raise ValueError.
+#
+# Event payloads and the API key would travel in clear text over HTTP to a public host, and
+# a mistyped or injected URL would send them anywhere, so only https is accepted for hosts
+# outside the local network. AGENTMETRICS_ALLOW_INSECURE=1 or allow_insecure=True opts out.
 def validate_base_url(base_url: str, allow_insecure: bool = False) -> str:
-    """Return base_url if it is safe to send telemetry and the API key to, else raise ValueError.
-
-    Event payloads and the API key would travel in clear text over HTTP to a public host, and
-    a mistyped or injected URL would send them anywhere, so only https is accepted for hosts
-    outside the local network. AGENTMETRICS_ALLOW_INSECURE=1 or allow_insecure=True opts out.
-    """
     parsed = urlparse(base_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(
@@ -77,7 +76,6 @@ def validate_base_url(base_url: str, allow_insecure: bool = False) -> str:
 
 
 class HttpClient:
-    # SDK-14: Circuit breaker constants
     _CB_THRESHOLD = 10
     _CB_RESET_SECONDS = 300
 
@@ -92,11 +90,9 @@ class HttpClient:
         self._compress = compress
         self._pending_threads: list[threading.Thread] = []
         self._lock = threading.Lock()
-        # SDK-14: Circuit breaker state
         self._consecutive_failures = 0
         self._circuit_open_until: float = 0.0
 
-    # SDK-14: Circuit breaker helpers
     def _record_failure(self) -> None:
         self._consecutive_failures += 1
         if self._consecutive_failures >= self._CB_THRESHOLD:
@@ -111,9 +107,8 @@ class HttpClient:
         self._consecutive_failures = 0
         self._circuit_open_until = 0.0
 
+    # Post event in a background thread. Never blocks. Never raises.
     def fire_and_forget(self, payload: dict) -> None:
-        """Post event in a background thread. Never blocks. Never raises."""
-        # SDK-14: Check circuit breaker
         if time.monotonic() < self._circuit_open_until:
             logger.debug("agentmetrics: circuit open, dropping event")
             return
@@ -126,8 +121,6 @@ class HttpClient:
         t.start()
 
     def fire_and_forget_batch(self, payloads: list) -> None:
-        """Post a batch of events via /events/batch."""
-        # SDK-14: Check circuit breaker
         if time.monotonic() < self._circuit_open_until:
             logger.debug("agentmetrics: circuit open, dropping event")
             return
@@ -159,9 +152,8 @@ class HttpClient:
             try:
                 resp = requests.post(url, data=data, headers=headers, timeout=10)
                 if resp.status_code in (200, 201):
-                    self._record_success()  # SDK-14
+                    self._record_success()
                     return
-                # SDK-12: Honour Retry-After on 429
                 if resp.status_code == 429:
                     retry_after = resp.headers.get("Retry-After")
                     wait = float(retry_after) if retry_after else _backoff(attempt)
@@ -169,7 +161,6 @@ class HttpClient:
                     time.sleep(wait)
                     continue
                 if resp.status_code == 404:
-                    # SDK-13: Elevate 404 fallback to info with explanation
                     logger.info(
                         "AgentMetrics: /events/batch not found — falling back to single-event endpoint. "
                         "Upgrade the AgentMetrics server to enable batching."
@@ -182,7 +173,6 @@ class HttpClient:
                 if attempt < retries - 1:
                     time.sleep(_backoff(attempt))
         else:
-            # SDK-14: All retries exhausted without success
             self._record_failure()
         if got_404:
             for payload in payloads:
@@ -195,9 +185,8 @@ class HttpClient:
             try:
                 resp = requests.post(url, data=data, headers=headers, timeout=5)
                 if resp.status_code in (200, 201):
-                    self._record_success()  # SDK-14
+                    self._record_success()
                     return
-                # SDK-12: Honour Retry-After on 429
                 if resp.status_code == 429:
                     retry_after = resp.headers.get("Retry-After")
                     wait = float(retry_after) if retry_after else _backoff(attempt)
@@ -209,16 +198,13 @@ class HttpClient:
                 logger.debug("AgentMetrics: send failed (attempt %d): %s", attempt + 1, exc)
                 if attempt < retries - 1:
                     time.sleep(_backoff(attempt))
-        # SDK-14: All retries exhausted without success
         self._record_failure()
 
     def flush(self, timeout: float = 10.0) -> None:
-        """Wait for all in-flight events to complete."""
         with self._lock:
             threads = list(self._pending_threads)
         for t in threads:
             t.join(timeout=timeout)
-        # SDK-10: Log a warning if threads are still alive after timeout
         with self._lock:
             still_alive = [t for t in self._pending_threads if t.is_alive()]
             if still_alive:
@@ -232,5 +218,4 @@ class HttpClient:
 
 
 def _backoff(attempt: int, base: float = 1.0, cap: float = 16.0) -> float:
-    """Exponential backoff with full jitter."""
     return random.uniform(0, min(cap, base * (2**attempt)))

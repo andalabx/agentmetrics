@@ -30,7 +30,6 @@ def upgrade() -> None:
         WHERE event_id IS NULL AND run_metadata->>'event_id' IS NOT NULL
     """)
 
-    # Remove true duplicates, keeping the earliest row of each group.
     for partition, condition in (
         ("org_id, event_id", "event_id IS NOT NULL"),
         ("org_id, trace_id, agent_id", "event_id IS NULL"),

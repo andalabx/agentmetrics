@@ -1,10 +1,8 @@
-"""
-SLO (Service Level Objective) endpoint - ingest pipeline health and run quality metrics.
-Returns aggregate statistics for a configurable look-back window (default 24 h).
-
-Works on PostgreSQL and SQLite. SQLite has no PERCENTILE_CONT, so there the percentiles are
-computed in Python with the same linear interpolation.
-"""
+# SLO (Service Level Objective) endpoint - ingest pipeline health and run quality metrics.
+# Returns aggregate statistics for a configurable look-back window (default 24 h).
+#
+# Works on PostgreSQL and SQLite. SQLite has no PERCENTILE_CONT, so there the percentiles are
+# computed in Python with the same linear interpolation.
 
 import logging
 from datetime import UTC, datetime
@@ -24,8 +22,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/slo", tags=["slo"])
 
 
+# Linear-interpolated percentile (same as PostgreSQL PERCENTILE_CONT).
 def _percentile(values: list[float], q: float) -> float | None:
-    """Linear-interpolated percentile (same as PostgreSQL PERCENTILE_CONT)."""
     if not values:
         return None
     ordered = sorted(values)
@@ -35,8 +33,8 @@ def _percentile(values: list[float], q: float) -> float | None:
     return ordered[lo] + (ordered[hi] - ordered[lo]) * (pos - lo)
 
 
+# MAX(timestamp) is a datetime on PostgreSQL and text on SQLite.
 def _as_datetime(value: object) -> datetime | None:
-    """MAX(timestamp) is a datetime on PostgreSQL and text on SQLite."""
     if value is None or isinstance(value, datetime):
         return value
     return datetime.fromisoformat(str(value).replace(" ", "T"))
@@ -179,7 +177,6 @@ def get_slo(
                 latest_at = latest_at.replace(tzinfo=UTC)
             freshness_seconds = int((now_utc - latest_at).total_seconds())
 
-        # --- pipeline: freshness (event timestamp minus the client's own ts) ---
         fresh = None
         try:
             if IS_SQLITE:
@@ -229,7 +226,6 @@ def get_slo(
             db.rollback()
             fresh = None
 
-        # --- pipeline: audit counts ---
         audit = None
         try:
             recovered = (
@@ -254,7 +250,6 @@ def get_slo(
             db.rollback()
             audit = None
 
-        # --- pipeline: duplicate count ---
         dup_count = 0
         try:
             dup_row = db.execute(

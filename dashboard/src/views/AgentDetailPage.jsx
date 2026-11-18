@@ -164,7 +164,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
   const [loadingMore, setLoadingMore]   = useState(false);
   const [agentSavings, setAgentSavings] = useState(null);
 
-  // Page-specific extras: recommendations and last-updated timestamp
   useEffect(() => {
     if (!agentId) return;
     getRecommendations()
@@ -288,7 +287,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
             </div>
           </div>
 
-          {/* 5-dimension overview strip */}
           {agent && (
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
               <DimBadge
@@ -325,7 +323,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
           )}
         </section>
 
-        {/* Per-agent savings banner */}
         {agentSavings && (
           <div className="rounded-xl border border-savings/25 bg-savings/[0.04] px-6 py-5 flex items-center justify-between gap-4">
             <div>
@@ -361,7 +358,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
             >
               {hasLatency ? (
                 <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-                  {/* Metric cards */}
                   <div className="grid grid-cols-2 gap-3">
                     {[
                       { label: "p50 (median)", ms: lat.p50 },
@@ -377,7 +373,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                       </div>
                     ))}
                   </div>
-                  {/* Bars */}
                   <div className="flex flex-col justify-center gap-4">
                     {[
                       { label: "p50", ms: lat.p50 },
@@ -393,7 +388,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                 <p className="py-4 text-sm text-t2">Latency data will appear after more runs are recorded.</p>
               )}
 
-              {/* MTTR */}
               {agent.mttr_ms != null && (
                 <div className="mt-6 border-t border-[var(--border)] pt-6">
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-5 py-4 sm:w-1/2">
@@ -420,7 +414,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
               </div>
               <CostChart data={agent.cost_by_day} />
 
-              {/* Hourly run volume – last 24h */}
               {hourlyData.length > 0 && (
                 <div className="mt-6 border-t border-[var(--border)] pt-6">
                   <p className="text-xs uppercase tracking-wide text-t2 mb-4">Run volume, last 24 hours</p>
@@ -454,7 +447,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                 </div>
               )}
 
-              {/* Model breakdown */}
               {hasModels && (
                 <div className="mt-6 border-t border-[var(--border)] pt-6">
                   <p className="text-xs uppercase tracking-wide text-t2 mb-4">Spend by model</p>
@@ -525,7 +517,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                   ))}
                 </div>
 
-                {/* Context health */}
                 {(agent.total_compactions > 0 || agent.total_resets > 0) && (
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className={`rounded-2xl border px-4 py-4 ${agent.total_compactions > 0 ? "border-cost/25 bg-cost/[0.04]" : "border-[var(--border)] bg-[var(--surface-2)]"}`}>
@@ -545,7 +536,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                   </div>
                 )}
 
-                {/* Top tools */}
                 {agent.top_tools?.length > 0 && (
                   <div className="mt-4 border-t border-[var(--border)] pt-4">
                     <p className="text-[10px] uppercase tracking-wide text-t2 mb-3">Most used tools</p>
@@ -563,7 +553,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
 
             <section className="grid gap-6 xl:grid-cols-2">
 
-              {/* Quality */}
               <div className="rounded-xl border border-[var(--border)] bg-surface  overflow-hidden">
                 <div className="px-6 pt-6 sm:px-7 sm:pt-7">
                   <p className="text-xs uppercase tracking-wide text-savings">Quality</p>
@@ -589,7 +578,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                     </div>
                   </div>
 
-                  {/* Success rate bar */}
                   <div className="h-3 overflow-hidden rounded-full bg-[var(--surface-2)]">
                     <div
                       className={`h-full rounded-full transition-all ${
@@ -599,7 +587,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                     />
                   </div>
 
-                  {/* Top errors */}
                   {agent.top_errors?.length > 0 && (
                     <div className="mt-5 space-y-2">
                       <p className="text-[10px] uppercase tracking-wide text-danger">Recurring errors</p>
@@ -616,7 +603,6 @@ export default function AgentDetailPage({ agentId: agentIdProp }) {
                 </div>
               </div>
 
-              {/* Reliability */}
               <div className="rounded-xl border border-[var(--border)] bg-surface  overflow-hidden">
                 <div className="px-6 pt-6 sm:px-7 sm:pt-7">
                   <p className="text-xs uppercase tracking-wide text-cost">Reliability</p>

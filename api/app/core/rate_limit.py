@@ -1,13 +1,11 @@
-"""
-Per-organization sliding window rate limiter (in-memory, per-process).
-
-AgentMetrics is single-tenant: one organization, one API key, so limiting per org is
-limiting per key. State lives in this process only: it resets on restart and is not shared
-between workers, so with N workers the effective limit is N x the default.
-
-Default: 600 events/minute per org (10/s burst headroom).
-Batch endpoint counts each event in the batch separately.
-"""
+# Per-organization sliding window rate limiter (in-memory, per-process).
+#
+# AgentMetrics is single-tenant: one organization, one API key, so limiting per org is
+# limiting per key. State lives in this process only: it resets on restart and is not shared
+# between workers, so with N workers the effective limit is N x the default.
+#
+# Default: 600 events/minute per org (10/s burst headroom).
+# Batch endpoint counts each event in the batch separately.
 
 import collections
 import threading
@@ -21,11 +19,9 @@ _local_windows: dict[str, collections.deque[float]] = {}
 _local_lock = threading.Lock()
 
 
+# Sliding window counter. Raises HTTP 429 if limit exceeded.
+# Returns remaining budget.
 def check_rate_limit(org_key: str, cost: int = 1, limit: int = _DEFAULT_RPM) -> int:
-    """
-    Sliding window counter. Raises HTTP 429 if limit exceeded.
-    Returns remaining budget.
-    """
     now_ms = int(time.time() * 1000)
     cutoff = now_ms - 60_000
 

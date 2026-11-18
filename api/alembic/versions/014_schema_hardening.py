@@ -16,14 +16,11 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Add sdk_version column to events
     op.add_column("events", sa.Column("sdk_version", sa.String(32), nullable=True))
 
-    # Drop the dead password_hash column from organizations
     with op.batch_alter_table("organizations") as batch_op:
         batch_op.drop_column("password_hash")
 
-    # Add CHECK constraint on events.status (PostgreSQL only; SQLite ignores CHECK)
     # Use try/except since SQLite won't support this
     try:
         op.execute("""

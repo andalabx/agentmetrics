@@ -1,21 +1,20 @@
-"""AgentMetrics for Hermes Agent.
-
-A Hermes plugin that turns each turn of an agent into a trace: one `agent_end` run with the
-totals, and `chat` / `execute_tool` / `invoke_agent` steps inside it. It uses only the standard
-library, so it works from a plain plugin directory with nothing extra installed:
-
-    mkdir -p ~/.hermes/plugins && cp -r agentmetrics_hermes ~/.hermes/plugins/agentmetrics
-    # config.yaml
-    plugins:
-      enabled: [agentmetrics]
-      agentmetrics:
-        endpoint: http://localhost:8099
-        api_key: am_...
-        agent_id: my-agent        # optional
-        capture_content: false    # true also sends prompts, answers and tool arguments (scrubbed)
-
-It also installs as a pip package that declares the `hermes_agent.plugins` entry point.
-"""
+# AgentMetrics for Hermes Agent.
+#
+# A Hermes plugin that turns each turn of an agent into a trace: one `agent_end` run with the
+# totals, and `chat` / `execute_tool` / `invoke_agent` steps inside it. It uses only the standard
+# library, so it works from a plain plugin directory with nothing extra installed:
+#
+# mkdir -p ~/.hermes/plugins && cp -r agentmetrics_hermes ~/.hermes/plugins/agentmetrics
+# # config.yaml
+# plugins:
+# enabled: [agentmetrics]
+# agentmetrics:
+#         endpoint: http://localhost:8099
+#         api_key: am_...
+#         agent_id: my-agent        # optional
+#         capture_content: false    # true also sends prompts, answers and tool arguments (scrubbed)
+#
+# It also installs as a pip package that declares the `hermes_agent.plugins` entry point.
 
 from __future__ import annotations
 
@@ -35,7 +34,6 @@ _transport: Transport | None = None
 
 
 def _valid_hooks() -> set[str] | None:
-    """The hook names this Hermes defines, or None outside Hermes."""
     try:
         from hermes_cli.plugins import VALID_HOOKS  # type: ignore[import-not-found]  # only exists inside a running Hermes
 
@@ -44,8 +42,8 @@ def _valid_hooks() -> set[str] | None:
         return None
 
 
+# Hermes plugin entry point, called once at startup.
 def register(ctx: Any) -> None:
-    """Hermes plugin entry point, called once at startup."""
     global _transport
     cfg = Config.load()
     if not cfg.enabled:

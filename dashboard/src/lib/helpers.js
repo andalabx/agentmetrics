@@ -1,7 +1,5 @@
-/**
- * The API sends UTC times, and SQLite-backed servers send them without a zone marker, which
- * `new Date()` would read as local time. Treat an unmarked time as UTC.
- */
+// The API sends UTC times, and SQLite-backed servers send them without a zone marker, which
+// `new Date()` would read as local time. Treat an unmarked time as UTC.
 export function parseTime(value) {
   if (value == null) return null;
   const text = String(value);
@@ -50,17 +48,14 @@ export function latencyColor(ms) {
 
 export function fmtModel(model) {
   if (!model) return "-";
-  // Strip provider prefix (e.g. "claude-", "gpt-") and date suffixes (e.g. "-20241022")
   return model
     .replace(/^claude-/, "")
     .replace(/-\d{8}$/, "")
     .replace(/^(anthropic|openai|google|meta|mistral|cohere|deepseek)\./, "");
 }
 
-/**
- * Cost cell text for a single run. A bare $0 is ambiguous, so say whether the model is
- * free or just missing from the price table.
- */
+// Cost cell text for a single run. A bare $0 is ambiguous, so say whether the model is
+// free or just missing from the price table.
 export function fmtRunCost(run, digits = 5) {
   const cost = run?.cost_usd || 0;
   if (cost === 0) {
@@ -77,10 +72,8 @@ export function fmtTokens(n) {
   return String(Math.round(n));
 }
 
-/**
- * A short label for a trace id. Hermes ids look like `<session>:<task>:<turn>`, where only the
- * last part tells runs apart, so show that; other ids show their first eight characters.
- */
+// A short label for a trace id. Hermes ids look like `<session>:<task>:<turn>`, where only the
+// last part tells runs apart, so show that; other ids show their first eight characters.
 export function shortId(traceId) {
   const id = String(traceId ?? "");
   const last = id.includes(":") ? id.split(":").pop() : "";

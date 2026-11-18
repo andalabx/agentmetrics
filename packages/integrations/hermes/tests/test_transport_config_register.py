@@ -14,9 +14,8 @@ from agentmetrics_hermes.redact import clean, scrub
 from agentmetrics_hermes.transport import Transport
 
 
+# A throwaway AgentMetrics stand-in that records batches and answers with a scripted status.
 class Server:
-    """A throwaway AgentMetrics stand-in that records batches and answers with a scripted status."""
-
     def __init__(self, statuses: list[int]) -> None:
         self.statuses = list(statuses)
         self.requests: list[dict[str, Any]] = []

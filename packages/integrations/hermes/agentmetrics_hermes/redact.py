@@ -1,5 +1,5 @@
-"""Scrubbing for anything free-form that leaves the machine (error text, and content when it is
-turned on). The server scrubs again; this is the first line of defence."""
+# Scrubbing for anything free-form that leaves the machine (error text, and content when it is
+# turned on). The server scrubs again; this is the first line of defence.
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ _PATTERNS = (
 
 
 def scrub(text: str) -> str:
-    """Replace anything that looks like a credential."""
     for pattern in _PATTERNS:
         if pattern.groups:
             text = pattern.sub(lambda m: f"{m.group(1)}[REDACTED]", text)
@@ -29,7 +28,6 @@ def scrub(text: str) -> str:
 
 
 def clean(value: Any, limit: int) -> str:
-    """Scrubbed text cut to `limit` characters, with a marker when something was cut."""
     text = value if isinstance(value, str) else str(value)
     text = scrub(text)
     if len(text) > limit:

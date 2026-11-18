@@ -31,8 +31,8 @@ def test_default_database_lives_in_the_per_user_data_directory(
     assert path.parent.is_dir()
 
 
+# api/app/config.py and the installed-service module must open the same database.
 def test_server_and_service_agree_on_the_data_directory():
-    """api/app/config.py and the installed-service module must open the same database."""
     daemon_src = (
         Path(__file__).parents[2] / "packages" / "python" / "agentmetrics" / "daemon.py"
     ).read_text()

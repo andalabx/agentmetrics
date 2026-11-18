@@ -16,14 +16,12 @@ from agents.tracing.spans import (
 
 logger = logging.getLogger(__name__)
 
-# INT-22: singleton guard — register the processor only once per process
+# Singleton guard — register the processor only once per process
 _PROCESSOR_REGISTERED = False
 _PROCESSOR_LOCK = __import__("threading").Lock()
 
 
-# INT-20: helper to try both known cache token attribute names
 def _get_cached_tokens(details: Any) -> int:
-    """Return cached token count, trying both known attribute/key names."""
     if details is None:
         return 0
     if isinstance(details, dict):
@@ -68,19 +66,10 @@ class _TraceState:
         self.error: str | None = None
 
 
+# OpenAI Agents SDK tracing processor that sends run summaries to AgentMetrics.
+#
+# Add once globally - covers all agents in the process.
 class AgentMetricsProcessor(TracingProcessor):
-    """
-    OpenAI Agents SDK tracing processor that sends run summaries to AgentMetrics.
-
-    Add once globally - covers all agents in the process.
-
-    Usage::
-
-        from agents.tracing import add_trace_processor
-        from agentmetrics_openai_agents import AgentMetricsProcessor
-
-        add_trace_processor(AgentMetricsProcessor(api_key="am_..."))
-    """
 
     def __init__(
         self,
@@ -122,7 +111,6 @@ class AgentMetricsProcessor(TracingProcessor):
             if hasattr(usage, "input_tokens"):
                 state.input_tokens += getattr(usage, "input_tokens", 0) or 0
                 state.output_tokens += getattr(usage, "output_tokens", 0) or 0
-                # INT-20: use helper to try both cached_tokens and cached_input_tokens
                 details = getattr(usage, "input_tokens_details", None) or {}
                 state.cache_read_tokens += _get_cached_tokens(details)
             elif isinstance(usage, dict):
@@ -132,7 +120,6 @@ class AgentMetricsProcessor(TracingProcessor):
                 state.output_tokens += (
                     usage.get("output_tokens", 0) or usage.get("completion_tokens", 0) or 0
                 )
-                # INT-20: also check dict path for cached tokens
                 details = usage.get("input_tokens_details") or {}
                 state.cache_read_tokens += _get_cached_tokens(details)
             if not state.model:
@@ -190,15 +177,13 @@ class AgentMetricsProcessor(TracingProcessor):
         self._client.fire_and_forget(ev.to_payload())
 
 
+# Register the AgentMetrics processor with a singleton guard so it is
+# added at most once per process, even if called multiple times.
 def register(
     api_key: str,
     agent_id: str = "openai-agent",
     base_url: str = "http://localhost:8099",
 ) -> None:
-    """
-    INT-22: Register the AgentMetrics processor with a singleton guard so it is
-    added at most once per process, even if called multiple times.
-    """
     global _PROCESSOR_REGISTERED
     with _PROCESSOR_LOCK:
         if _PROCESSOR_REGISTERED:

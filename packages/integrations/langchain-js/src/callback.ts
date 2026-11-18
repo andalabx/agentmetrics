@@ -262,7 +262,6 @@ export class AgentMetricsCallback extends BaseCallbackHandler {
     if (!run) return;
     this._runs.delete(runId);
 
-    // clean up orphan parent-map entries
     for (const [k, v] of this._parentMap) {
       if (v === runId) this._parentMap.delete(k);
     }
@@ -299,7 +298,6 @@ export class AgentMetricsCallback extends BaseCallbackHandler {
       ...(est != null          ? { estimated_cost_usd: est                  } : {}),
     };
 
-    // fire-and-forget: don't block the caller
     sendWithRetry(this._baseUrl, this._apiKey, payload).catch(() => {});
   }
 }

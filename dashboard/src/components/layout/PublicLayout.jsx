@@ -80,7 +80,6 @@ function PublicHeader() {
               Start free
             </a>
             <ThemeToggle />
-            {/* Hamburger - mobile only */}
             <button
               onClick={() => setMobileOpen((o) => !o)}
               aria-label="Toggle menu"
@@ -100,7 +99,6 @@ function PublicHeader() {
         </div>
       </div>
 
-      {/* Mobile nav drawer */}
       {mobileOpen && (
         <div className="md:hidden border-t border-[var(--border)] bg-bg/95 backdrop-blur-md px-5 py-4">
           <nav className="flex flex-col gap-1">
