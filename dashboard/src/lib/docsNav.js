@@ -18,8 +18,7 @@ export const docsNav = [
     items: [
       { title: "OpenClaw plugin", href: "/docs/integrations/openclaw" },
       { title: "Hermes",          href: "/docs/integrations/hermes" },
-      { title: "LangChain",       href: "/docs/integrations/langchain",  badge: "Coming soon" },
-      { title: "LlamaIndex",      href: "/docs/integrations/llamaindex", badge: "Coming soon" },
+      { title: "OpenTelemetry",   href: "/docs/integrations/opentelemetry" },
     ],
   },
   {

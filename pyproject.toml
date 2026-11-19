@@ -5,12 +5,6 @@ exclude-newer = "7 days"
 members = [
     "packages/shared/python",
     "packages/python",
-    "packages/integrations/langchain",
-    "packages/integrations/crewai",
-    "packages/integrations/llamaindex",
-    "packages/integrations/openai-agents",
-    "packages/integrations/autogen",
-    "packages/integrations/anthropic",
     "api",
 ]
 

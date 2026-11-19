@@ -38,9 +38,7 @@ function CodeBlock({ code, language }) {
 const FRAMEWORKS = [
   { id: "python",    label: "Python",     desc: "Custom agent or script",         icon: "🐍" },
   { id: "node",      label: "Node.js",    desc: "JavaScript / TypeScript agent",   icon: "⬡" },
-  { id: "langchain", label: "LangChain",  desc: "LangChain chains or agents",      icon: "🔗" },
-  { id: "crewai",    label: "CrewAI",     desc: "CrewAI multi-agent crews",        icon: "🤝" },
-  { id: "llamaindex",label: "LlamaIndex", desc: "LlamaIndex query engines",        icon: "🦙" },
+  { id: "otel",      label: "OpenTelemetry", desc: "LangChain, CrewAI, LlamaIndex and more", icon: "📡" },
   { id: "openclaw",  label: "OpenClaw",   desc: "No code changes needed",          icon: "🔌" },
   { id: "hermes",    label: "Hermes",     desc: "Hermes agent runtime",            icon: "⚡" },
 ];
@@ -49,7 +47,7 @@ function getInstructions(framework) {
   switch (framework) {
     case "python":
       return [
-        { label: "1. Install", code: "pip install agentmetrics" },
+        { label: "1. Install", code: "pip install ./packages/python" },
         { label: "2. Configure & track", code: `import agentmetrics
 agentmetrics.configure(base_url="http://localhost:8099")
 
@@ -60,7 +58,7 @@ def my_agent(task):
       ];
     case "node":
       return [
-        { label: "1. Install", code: "npm install agentmetrics" },
+        { label: "1. Install", code: "npm install ./packages/js" },
         { label: "2. Configure & track", code: `import agentmetrics from "agentmetrics";
 agentmetrics.configure({ baseUrl: "http://localhost:8099" });
 
@@ -68,35 +66,14 @@ const result = await agentmetrics.track("my_agent", async () => {
   // your agent logic
 });` },
       ];
-    case "langchain":
+    case "otel":
       return [
-        { label: "1. Install", code: "pip install agentmetrics" },
-        { label: "2. Configure & track", code: `import agentmetrics
-agentmetrics.configure(base_url="http://localhost:8099")
+        { label: "1. Install the exporter", code: "pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http" },
+        { label: "2. Point it at this server", code: `export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:8099
+export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
 
-@agentmetrics.track(agent_id="my_agent")
-def run_chain(input):
-    return my_chain.invoke(input)` },
-      ];
-    case "crewai":
-      return [
-        { label: "1. Install", code: "pip install agentmetrics" },
-        { label: "2. Configure & track", code: `import agentmetrics
-agentmetrics.configure(base_url="http://localhost:8099")
-
-@agentmetrics.track(agent_id="my_crew")
-def run_crew(input):
-    return crew.kickoff(inputs=input)` },
-      ];
-    case "llamaindex":
-      return [
-        { label: "1. Install", code: "pip install agentmetrics" },
-        { label: "2. Configure & track", code: `import agentmetrics
-agentmetrics.configure(base_url="http://localhost:8099")
-
-@agentmetrics.track(agent_id="my_agent")
-def query(input):
-    return query_engine.query(input)` },
+# Then turn tracing on and add your framework's instrumentor:
+# the Integrations page has the code for each one.` },
       ];
     case "openclaw":
       return [
@@ -123,7 +100,7 @@ plugins:
 # Then restart the gateway.` },
       ];
     default:
-      return [{ label: "Install", code: "pip install agentmetrics" }];
+      return [{ label: "Install", code: "pip install ./packages/python" }];
   }
 }
 

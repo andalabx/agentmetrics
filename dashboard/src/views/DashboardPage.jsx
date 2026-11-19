@@ -60,7 +60,7 @@ function EmptyState() {
           <path d="M12.086 24c6.094 0 5.714-2.656 5.714-2.656l-.007-2.752h-5.814v-.826h8.134S24 18.211 24 12.031c0-6.18-3.403-5.96-3.403-5.96h-2.034v2.867s.109 3.402-3.35 3.402H9.447s-3.24-.052-3.24 3.13v5.37S5.72 24 12.086 24zm3.206-1.81a1.05 1.05 0 110-2.1 1.05 1.05 0 010 2.1z"/>
         </svg>
       ),
-      snippet: `pip install agentmetrics\n\nimport agentmetrics\nagentmetrics.configure(base_url="http://localhost:8099")\n\n@agentmetrics.track(agent_id="my-agent")\ndef my_agent(task):\n    return result`,
+      snippet: `pip install ./packages/python\n\nimport agentmetrics\nagentmetrics.configure(base_url="http://localhost:8099")\n\n@agentmetrics.track(agent_id="my-agent")\ndef my_agent(task):\n    return result`,
     },
     {
       id: "javascript", label: "JavaScript",
@@ -69,7 +69,7 @@ function EmptyState() {
           <path d="M0 0h24v24H0V0zm22.034 18.276c-.175-1.095-.888-2.015-3.003-2.873-.736-.345-1.554-.585-1.797-1.14-.091-.33-.105-.51-.046-.705.15-.646.915-.84 1.515-.66.39.12.75.42.976.9 1.034-.676 1.034-.676 1.755-1.125-.27-.42-.404-.601-.586-.78-.63-.705-1.469-1.065-2.834-1.034l-.705.089c-.676.165-1.32.525-1.71 1.005-1.14 1.291-.811 3.541.569 4.471 1.365 1.02 3.361 1.244 3.616 2.205.24 1.17-.87 1.545-1.966 1.41-.811-.18-1.26-.586-1.755-1.336l-1.83 1.051c.21.48.45.689.81 1.109 1.74 1.756 6.09 1.666 6.871-1.004.029-.09.24-.705.074-1.65l.046.067zm-8.983-7.245h-2.248c0 1.938-.009 3.864-.009 5.805 0 1.232.063 2.363-.138 2.711-.33.689-1.18.601-1.566.48-.396-.196-.597-.466-.83-.855-.063-.105-.11-.196-.127-.196l-1.825 1.125c.305.63.75 1.172 1.324 1.517.855.51 2.004.675 3.207.405.783-.226 1.458-.691 1.811-1.411.51-.93.402-2.07.397-3.346.012-2.054 0-4.109 0-6.179l.004-.056z"/>
         </svg>
       ),
-      snippet: `npm install agentmetrics\n\nimport agentmetrics from "agentmetrics";\nagentmetrics.configure({ baseUrl: "http://localhost:8099" });\n\nconst myAgent = agentmetrics.track("my-agent",\n  async (task) => await callLLM(task)\n);`,
+      snippet: `npm install ./packages/js\n\nimport agentmetrics from "agentmetrics";\nagentmetrics.configure({ baseUrl: "http://localhost:8099" });\n\nconst myAgent = agentmetrics.track("my-agent",\n  async (task) => await callLLM(task)\n);`,
     },
     {
       id: "openclaw", label: "OpenClaw",
@@ -77,19 +77,9 @@ function EmptyState() {
       snippet: `openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities\n\n# ~/.openclaw/openclaw.json: plugins.entries.agentmetrics =\n#   { enabled: true, hooks: { allowConversationAccess: true },\n#     config: { endpoint: "http://localhost:8099", apiKey: "am_your_key" } }\n\nopenclaw gateway restart`,
     },
     {
-      id: "langchain", label: "LangChain",
-      icon: <img src="/logos/langchain-color.svg" className="h-3.5 w-3.5 shrink-0" alt="" />,
-      snippet: `pip install agentmetrics langchain\n\nimport agentmetrics\nagentmetrics.configure(base_url="http://localhost:8099")\n\n@agentmetrics.track(agent_id="my-langchain-agent")\ndef run_agent(task: str) -> str:\n    return agent_executor.invoke({"input": task})["output"]`,
-    },
-    {
-      id: "crewai", label: "CrewAI",
-      icon: <img src="/logos/crewai.svg" className="h-3.5 w-3.5 shrink-0" alt="" />,
-      snippet: `pip install agentmetrics crewai\n\nimport agentmetrics\nagentmetrics.configure(base_url="http://localhost:8099")\n\n@agentmetrics.track(agent_id="my-crew")\ndef run_crew(task_input: str) -> str:\n    return crew.kickoff()`,
-    },
-    {
-      id: "llamaindex", label: "LlamaIndex",
-      icon: <img src="/logos/llamaindex.svg" className="h-3.5 w-3.5 shrink-0" alt="" />,
-      snippet: `pip install agentmetrics llama-index\n\nimport agentmetrics\nagentmetrics.configure(base_url="http://localhost:8099")\n\n@agentmetrics.track(agent_id="my-llama-agent")\ndef run_query(question: str) -> str:\n    return str(query_engine.query(question))`,
+      id: "otel", label: "OpenTelemetry",
+      icon: null,
+      snippet: `# LangChain, OpenAI Agents, Anthropic, LlamaIndex, AutoGen, CrewAI and more\npip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http\n\nexport OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:8099\nexport OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"\n\n# then add your framework's OpenTelemetry instrumentor (see Setup guide)`,
     },
   ];
 
@@ -113,7 +103,7 @@ function EmptyState() {
         <pre className="overflow-x-auto p-4 font-mono text-xs leading-6 text-t2">{fullSnippet}</pre>
       </Card>
       <p className="mt-3 flex items-center gap-2 text-xs text-t3">
-        <Dot tone="live" pulse />Waiting for the first event
+        <Dot tone="idle" />Waiting for the first event
         <Link to="/connect" className="ml-auto text-t2 hover:text-t1">Setup guide</Link>
       </p>
     </div>

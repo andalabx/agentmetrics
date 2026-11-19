@@ -25,12 +25,6 @@ jobs:
           python -m build packages/shared/python
           python -m build packages/python
           python -m build api
-          python -m build packages/integrations/anthropic
-          python -m build packages/integrations/autogen
-          python -m build packages/integrations/crewai
-          python -m build packages/integrations/langchain
-          python -m build packages/integrations/llamaindex
-          python -m build packages/integrations/openai-agents
           python -m build packages/integrations/hermes
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
@@ -69,96 +63,6 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/api/dist/
-          skip-existing: true
-
-  publish-anthropic:
-    needs: build
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dists/packages/integrations/anthropic/dist/
-          skip-existing: true
-
-  publish-autogen:
-    needs: build
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dists/packages/integrations/autogen/dist/
-          skip-existing: true
-
-  publish-crewai:
-    needs: build
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dists/packages/integrations/crewai/dist/
-          skip-existing: true
-
-  publish-langchain:
-    needs: build
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dists/packages/integrations/langchain/dist/
-          skip-existing: true
-
-  publish-llamaindex:
-    needs: build
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dists/packages/integrations/llamaindex/dist/
-          skip-existing: true
-
-  publish-openai-agents:
-    needs: build
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dists/packages/integrations/openai-agents/dist/
           skip-existing: true
 
   publish-shared:
@@ -206,15 +110,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @agentmetrics/core build
       - run: pnpm --filter agentmetrics build
-      - run: pnpm --filter agentmetrics-anthropic build
-      - run: pnpm --filter agentmetrics-langchain build
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: npm-dists
           path: |
             packages/js/dist/
-            packages/integrations/anthropic-js/dist/
-            packages/integrations/langchain-js/dist/
             packages/integrations/openclaw/dist/
 
   publish-npm-agentmetrics:
@@ -243,62 +143,6 @@ jobs:
             echo "agentmetrics@$VERSION already published, skipping"
           else
             npm publish ./packages/js --provenance --access public --ignore-scripts
-          fi
-
-  publish-npm-anthropic:
-    needs: build-npm
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: npm
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: "24"
-          registry-url: "https://registry.npmjs.org"
-          package-manager-cache: false
-      - run: npm install -g npm@11.21.2
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: npm-dists, path: . }
-      - name: Publish agentmetrics-anthropic
-        run: |
-          VERSION=$(node -p "require('./packages/integrations/anthropic-js/package.json').version")
-          if npm view agentmetrics-anthropic@$VERSION --json > /dev/null 2>&1; then
-            echo "agentmetrics-anthropic@$VERSION already published, skipping"
-          else
-            npm publish ./packages/integrations/anthropic-js --provenance --access public --ignore-scripts
-          fi
-
-  publish-npm-langchain:
-    needs: build-npm
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: npm
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: "24"
-          registry-url: "https://registry.npmjs.org"
-          package-manager-cache: false
-      - run: npm install -g npm@11.21.2
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: npm-dists, path: . }
-      - name: Publish agentmetrics-langchain
-        run: |
-          VERSION=$(node -p "require('./packages/integrations/langchain-js/package.json').version")
-          if npm view agentmetrics-langchain@$VERSION --json > /dev/null 2>&1; then
-            echo "agentmetrics-langchain@$VERSION already published, skipping"
-          else
-            npm publish ./packages/integrations/langchain-js --provenance --access public --ignore-scripts
           fi
 
   publish-npm-openclaw:
