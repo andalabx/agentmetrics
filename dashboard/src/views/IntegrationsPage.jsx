@@ -147,15 +147,15 @@ const GROUPS = [
   {
     title: "SDKs",
     items: [
-      { id: "python", label: "Python", status: "untested", logo: <img src="/logos/python.svg" className="h-4 w-4" alt="" /> },
-      { id: "javascript", label: "JavaScript", status: "untested", logo: <img src="/logos/javascript.svg" className="h-4 w-4" alt="" /> },
+      { id: "python", label: "Python", status: "verified", logo: <img src="/logos/python.svg" className="h-4 w-4" alt="" /> },
+      { id: "javascript", label: "JavaScript", status: "verified", logo: <img src="/logos/javascript.svg" className="h-4 w-4" alt="" /> },
     ],
   },
 ];
 
 function PythonContent() {
   const install = `# from a checkout of the AgentMetrics repo
-pip install ./packages/python`;
+pip install ./packages/shared/python ./packages/python`;
   const configure = `import agentmetrics
 
 agentmetrics.configure(base_url="http://localhost:8099")`;
@@ -163,14 +163,17 @@ agentmetrics.configure(base_url="http://localhost:8099")`;
 def my_agent(task: str) -> str:
     # your agent logic here
     return result`;
-  const advanced = `# Auto-capture tokens from OpenAI / Anthropic
+  const advanced = `# Auto-capture tokens and cost from OpenAI, Anthropic and other client libraries
 agentmetrics.instrument()
 
-# Name individual steps for granular tracing
-async def my_agent(task):
-    result = await agentmetrics.step("plan", plan_task, task)
-    answer = await agentmetrics.step("execute", execute_plan, result)
-    return answer`;
+# Show steps and tool calls inside the run
+@agentmetrics.track(agent_id="my-agent")
+def my_agent(task):
+    with agentmetrics.step("plan"):
+        plan = make_plan(task)
+    with agentmetrics.tool("search"):
+        found = search(plan)
+    return answer(found)`;
 
   return (
     <div className="space-y-0">
@@ -194,15 +197,20 @@ async def my_agent(task):
 
 function JavaScriptContent() {
   const install = `# from a checkout of the AgentMetrics repo
-npm install ./packages/js`;
+pnpm install && pnpm --filter agentmetrics build
+
+# then, in your project
+npm install /path/to/agentmetrics/packages/js`;
   const configure = `import agentmetrics from "agentmetrics";
 
 // Call once at startup
 agentmetrics.configure({ baseUrl: "http://localhost:8099" });
 agentmetrics.instrument(); // auto-captures OpenAI + Anthropic tokens`;
   const track = `const myAgent = agentmetrics.track("my-agent", async (task) => {
-  // your agent logic here
-  return result;
+  // Show steps and tool calls inside the run
+  const plan = await agentmetrics.step("plan", () => makePlan(task));
+  const found = await agentmetrics.tool("search", () => search(plan));
+  return answer(found);
 });
 
 // Then call normally. All runs are tracked
@@ -216,7 +224,7 @@ await myAgent(task);`;
       </Step>
       <Step number={2} title="Configure and instrument">
         <CodeBlock code={configure} />
-        <p className="text-xs text-t2"><Code>instrument()</Code> patches the OpenAI and Anthropic SDKs to capture token usage, so your LLM calls need no changes.</p>
+        <p className="text-xs text-t2"><Code>instrument()</Code> patches the OpenAI and Anthropic SDKs to capture token usage, so your LLM calls need no changes. Streamed responses are not counted.</p>
       </Step>
       <Step number={3} title="Wrap your agent function">
         <CodeBlock code={track} />

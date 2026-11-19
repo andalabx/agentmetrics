@@ -47,7 +47,7 @@ function getInstructions(framework) {
   switch (framework) {
     case "python":
       return [
-        { label: "1. Install", code: "pip install ./packages/python" },
+        { label: "1. Install", code: "pip install ./packages/shared/python ./packages/python" },
         { label: "2. Configure & track", code: `import agentmetrics
 agentmetrics.configure(base_url="http://localhost:8099")
 
@@ -58,7 +58,7 @@ def my_agent(task):
       ];
     case "node":
       return [
-        { label: "1. Install", code: "npm install ./packages/js" },
+        { label: "1. Install", code: "npm install /path/to/agentmetrics/packages/js" },
         { label: "2. Configure & track", code: `import agentmetrics from "agentmetrics";
 agentmetrics.configure({ baseUrl: "http://localhost:8099" });
 
@@ -100,7 +100,7 @@ plugins:
 # Then restart the gateway.` },
       ];
     default:
-      return [{ label: "Install", code: "pip install ./packages/python" }];
+      return [{ label: "Install", code: "pip install ./packages/shared/python ./packages/python" }];
   }
 }
 
