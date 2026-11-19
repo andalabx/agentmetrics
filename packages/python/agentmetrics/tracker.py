@@ -38,9 +38,7 @@ def _apply_scrub(payload: dict) -> dict:
     return payload
 
 
-def _wrap_sync_stream(
-    gen: Any, on_done: Callable[[Any], None]
-) -> Generator[Any, None, None]:  # type annotation — wraps arbitrary callable
+def _wrap_sync_stream(gen: Any, on_done: Callable[[Any], None]) -> Generator[Any, None, None]:
     last = None
     try:
         for chunk in gen:
@@ -52,7 +50,7 @@ def _wrap_sync_stream(
 
 async def _wrap_async_stream(
     agen: Any, on_done: Callable[[Any], None]
-) -> AsyncGenerator[Any, None]:  # type annotation — wraps arbitrary callable
+) -> AsyncGenerator[Any, None]:
     last = None
     try:
         async for chunk in agen:
@@ -62,7 +60,7 @@ async def _wrap_async_stream(
         on_done(last)
 
 
-def _extract_stream_usage(chunk: Any) -> dict:  # type annotation — wraps arbitrary callable
+def _extract_stream_usage(chunk: Any) -> dict:
     if chunk is None:
         return {}
     usage = getattr(chunk, "usage", None)
@@ -165,6 +163,7 @@ class _StepContext:
                 "type": self.step_type,
                 "status": self.status,
                 "duration_ms": round(duration_ms, 2),
+                "started_at_ms": int(time.time() * 1000 - duration_ms),
             }
             if self.error:
                 entry["error"] = self.error
@@ -207,6 +206,7 @@ class _ToolContext:
                 "name": self.name,
                 "status": self.status,
                 "duration_ms": round(duration_ms, 2),
+                "started_at_ms": int(time.time() * 1000 - duration_ms),
             }
             if self.error:
                 entry["error"] = self.error
@@ -226,7 +226,7 @@ class _ToolContext:
 
 def _patch_litellm(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
@@ -241,8 +241,7 @@ def _patch_litellm(
             _orig_c = litellm.completion
             _orig_a = litellm.acompletion
 
-            def _pc(*a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # Streaming support
+            def _pc(*a: Any, **kw: Any) -> Any:
                 if kw.get("stream"):
                     resp = _orig_c(*a, **kw)
                     m = kw.get("model")
@@ -271,8 +270,7 @@ def _patch_litellm(
                     )
                 return resp
 
-            async def _pa(*a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # Streaming support
+            async def _pa(*a: Any, **kw: Any) -> Any:
                 if kw.get("stream"):
                     resp = await _orig_a(*a, **kw)
                     m = kw.get("model")
@@ -315,7 +313,7 @@ def _patch_litellm(
 
 def _patch_anthropic(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
@@ -329,9 +327,7 @@ def _patch_anthropic(
             if _orig_async is None or getattr(_orig_async, _PATCHED_ATTR, False):
                 return True
 
-            def _capture_anthropic(
-                resp: Any, kw: Any
-            ) -> None:  # type annotation — wraps arbitrary callable
+            def _capture_anthropic(resp: Any, kw: Any) -> None:
                 u = getattr(resp, "usage", None)
                 m = getattr(resp, "model", kw.get("model"))
                 if u:
@@ -343,8 +339,7 @@ def _patch_anthropic(
                         cache_write=getattr(u, "cache_creation_input_tokens", 0) or 0,
                     )
 
-            def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # Wrap streaming response
+            def _p(s: Any, *a: Any, **kw: Any) -> Any:
                 if kw.get("stream"):
                     resp = _orig_sync(s, *a, **kw)
                     m = kw.get("model")
@@ -369,10 +364,7 @@ def _patch_anthropic(
                     return _orig_sync(s, *a, **kw)
                 return resp
 
-            async def _pa(
-                s: Any, *a: Any, **kw: Any
-            ) -> Any:  # type annotation — wraps arbitrary callable
-                # Wrap async streaming response
+            async def _pa(s: Any, *a: Any, **kw: Any) -> Any:
                 if kw.get("stream"):
                     resp = await _orig_async(s, *a, **kw)
                     m = kw.get("model")
@@ -411,7 +403,7 @@ def _patch_anthropic(
 
 def _patch_openai(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # Covers OpenAI, Azure OpenAI, Groq, Together AI (all use openai SDK).
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
@@ -426,9 +418,7 @@ def _patch_openai(
             if _orig_async is None or getattr(_orig_async, _PATCHED_ATTR, False):
                 return True
 
-            def _capture_openai(
-                resp: Any, kw: Any
-            ) -> None:  # type annotation — wraps arbitrary callable
+            def _capture_openai(resp: Any, kw: Any) -> None:
                 u = getattr(resp, "usage", None)
                 m = getattr(resp, "model", kw.get("model"))
                 if u:
@@ -436,8 +426,7 @@ def _patch_openai(
                         m, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0)
                     )
 
-            def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
-                # Wrap streaming response
+            def _p(s: Any, *a: Any, **kw: Any) -> Any:
                 if kw.get("stream"):
                     resp = _orig_sync(s, *a, **kw)
                     m = kw.get("model")
@@ -462,10 +451,7 @@ def _patch_openai(
                     return _orig_sync(s, *a, **kw)
                 return resp
 
-            async def _pa(
-                s: Any, *a: Any, **kw: Any
-            ) -> Any:  # type annotation — wraps arbitrary callable
-                # Wrap async streaming response
+            async def _pa(s: Any, *a: Any, **kw: Any) -> Any:
                 if kw.get("stream"):
                     resp = await _orig_async(s, *a, **kw)
                     m = kw.get("model")
@@ -504,7 +490,7 @@ def _patch_openai(
 
 def _patch_google(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
@@ -515,7 +501,7 @@ def _patch_google(
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
                 return True
 
-            def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
+            def _p(s: Any, *a: Any, **kw: Any) -> Any:
                 resp = _orig(s, *a, **kw)
                 try:
                     u = getattr(resp, "usage_metadata", None)
@@ -546,7 +532,7 @@ def _patch_google(
 
 def _patch_cohere(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
@@ -557,7 +543,7 @@ def _patch_cohere(
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
                 return True
 
-            def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
+            def _p(s: Any, *a: Any, **kw: Any) -> Any:
                 resp = _orig(s, *a, **kw)
                 try:
                     meta = getattr(resp, "meta", None)
@@ -589,7 +575,7 @@ def _patch_cohere(
 
 def _patch_mistral(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
@@ -600,7 +586,7 @@ def _patch_mistral(
             if _orig is None or getattr(_orig, _PATCHED_ATTR, False):
                 return True
 
-            def _p(s: Any, *a: Any, **kw: Any) -> Any:  # type annotation — wraps arbitrary callable
+            def _p(s: Any, *a: Any, **kw: Any) -> Any:
                 resp = _orig(s, *a, **kw)
                 try:
                     u = getattr(resp, "usage", None)
@@ -629,7 +615,7 @@ def _patch_mistral(
 
 def _patch_langchain(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # LangChain BaseCallbackHandler covers LangGraph + CrewAI + any chain.
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
@@ -637,9 +623,7 @@ def _patch_langchain(
             from langchain_core.callbacks.base import BaseCallbackHandler
 
             class _CB(BaseCallbackHandler):
-                def on_llm_end(
-                    self, response: Any, **kwargs: Any
-                ) -> None:  # type annotation — wraps arbitrary callable
+                def on_llm_end(self, response: Any, **kwargs: Any) -> None:
                     try:
                         for gl in response.generations:
                             for g in gl:
@@ -671,7 +655,7 @@ def _patch_langchain(
 
 def _patch_llamaindex(
     on_response: Callable[..., None],
-) -> bool:  # type annotation — wraps arbitrary callable
+) -> bool:
     # Acquire patch lock to prevent race conditions
     with _PATCH_LOCK:
         try:
@@ -685,7 +669,7 @@ def _patch_llamaindex(
 
                 def on_event_end(
                     self, event_type: Any, payload: Any = None, event_id: str = "", **kwargs: Any
-                ) -> None:  # type annotation — wraps arbitrary callable
+                ) -> None:
                     if event_type != CBEventType.LLM:
                         return
                     try:
@@ -715,7 +699,7 @@ def _patch_llamaindex(
                     event_id: str = "",
                     parent_id: str = "",
                     **kwargs: Any,
-                ) -> None:  # type annotation — wraps arbitrary callable
+                ) -> None:
                     pass
 
             from llama_index.core import Settings
@@ -742,6 +726,31 @@ def _count_loops(tool_calls: list, threshold: int = _TOOL_LOOP_THRESHOLD) -> int
         else:
             i += 1
     return count
+
+
+def _step_payload(trace_id: str, agent_id: str, index: int, entry: dict, name: str) -> dict:
+    started = entry.get("started_at_ms")
+    duration = entry.get("duration_ms") or 0
+    payload: dict[str, Any] = {
+        # Stable, so a retried delivery is recognized as the same step.
+        "event_id": f"{trace_id}-{name}-{index}",
+        "trace_id": trace_id,
+        "agent_id": agent_id,
+        "platform": "python",
+        "kind": "span",
+        "event_name": name,
+        "status": entry.get("status", "success"),
+        "duration_ms": duration,
+        "metadata": {"started_at_ms": started, "span_name": entry["name"]},
+    }
+    if started is not None:
+        payload["ts"] = int(started + duration)
+    if entry.get("error"):
+        payload["error"] = str(entry["error"])[:2000]
+    if name == "execute_tool":
+        payload["tool_names"] = [entry["name"]]
+        payload["tool_calls"] = 1
+    return payload
 
 
 class Tracker:
@@ -825,16 +834,12 @@ class Tracker:
             if cache_write:
                 tokens["cache_write_tokens"] = tokens.get("cache_write_tokens", 0) + cache_write
 
-    def track(
-        self, agent_id: str, metadata: dict | None = None
-    ) -> Callable[[Any], Any]:  # type annotation — wraps arbitrary callable
-        def decorator(func: Any) -> Any:  # type annotation — wraps arbitrary callable
+    def track(self, agent_id: str, metadata: dict | None = None) -> Callable[[Any], Any]:
+        def decorator(func: Any) -> Any:
             if asyncio.iscoroutinefunction(func):
 
                 @functools.wraps(func)
-                async def async_wrapper(
-                    *args: Any, **kwargs: Any
-                ) -> Any:  # type annotation — wraps arbitrary callable
+                async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
                     if not self.is_configured:
                         logger.warning(
                             "agentmetrics: configure() was not called before tracking agent '%s'",
@@ -847,9 +852,7 @@ class Tracker:
             else:
 
                 @functools.wraps(func)
-                def sync_wrapper(
-                    *args: Any, **kwargs: Any
-                ) -> Any:  # type annotation — wraps arbitrary callable
+                def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
                     if not self.is_configured:
                         logger.warning(
                             "agentmetrics: configure() was not called before tracking agent '%s'",
@@ -881,7 +884,7 @@ class Tracker:
 
     def _run_sync(
         self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
-    ) -> Any:  # type annotation — wraps arbitrary callable
+    ) -> Any:
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
@@ -934,7 +937,7 @@ class Tracker:
 
     async def _run_async(
         self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
-    ) -> Any:  # type annotation — wraps arbitrary callable
+    ) -> Any:
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
@@ -1062,6 +1065,14 @@ class Tracker:
         ev.sdk_version = _SDK_VERSION
 
         self._batch.enqueue(_apply_scrub(ev.to_payload()))
+        # Each step and tool call is also a step of the run in the trace view. Only the run event
+        # carries totals, so these add nothing to counts or cost.
+        for i, entry in enumerate(steps):
+            self._batch.enqueue(_apply_scrub(_step_payload(trace_id, agent_id, i, entry, "step")))
+        for i, entry in enumerate(tool_calls):
+            self._batch.enqueue(
+                _apply_scrub(_step_payload(trace_id, agent_id, i, entry, "execute_tool"))
+            )
 
     @property
     def trace_id(self) -> str | None:

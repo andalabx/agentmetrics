@@ -38,6 +38,7 @@ interface RunContext {
 interface StepData {
   name: string;
   stepType?: string;
+  startedAtMs: number;
   durationMs: number;
   status: "success" | "failed";
   metadata?: Record<string, unknown>;
@@ -45,6 +46,7 @@ interface StepData {
 
 interface ToolData {
   name: string;
+  startedAtMs: number;
   durationMs: number;
   status: "success" | "failed";
   metadata?: Record<string, unknown>;
@@ -83,6 +85,8 @@ function _runInCtx<T>(ctx: RunContext, fn: () => T): T {
     _stack.pop();
   }
 }
+
+type ClientClass = new (options: { apiKey: string }) => Record<string, Record<string, unknown> | undefined>;
 
 const BATCH_SIZE = 20;
 const FLUSH_INTERVAL_MS = 2000;
@@ -140,6 +144,30 @@ function _roundMs(ms: number): number {
   return Math.round(ms * 100) / 100;
 }
 
+function stepEvent(
+  ctx: RunContext,
+  name: "step" | "execute_tool",
+  index: number,
+  data: StepData | ToolData,
+): Record<string, unknown> {
+  const startedAt = Math.round(data.startedAtMs);
+  const durationMs = _roundMs(data.durationMs);
+  return {
+    // Stable, so a retried delivery is recognized as the same step.
+    event_id: `${ctx.traceId}-${name}-${index}`,
+    trace_id: ctx.traceId,
+    agent_id: ctx.agentId,
+    platform: "javascript",
+    kind: "span",
+    event_name: name,
+    status: data.status,
+    duration_ms: durationMs,
+    ts: Math.round(startedAt + durationMs),
+    metadata: { started_at_ms: startedAt, span_name: data.name },
+    ...(name === "execute_tool" ? { tool_calls: 1, tool_names: [data.name] } : {}),
+  };
+}
+
 export class AgentMetrics {
   private _client: HttpClient | null = null;
   private _batcher: BatchSender | null = null;
@@ -177,19 +205,20 @@ export class AgentMetrics {
     this._patchAnthropic();
   }
 
+  // The SDKs hang their resources (chat.completions, messages) on each client instance, not on
+  // the class prototype, so the class to patch is found through a throwaway instance.
   private _patchOpenAI(): void {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
-      const mod = require("openai") as {
-        OpenAI?: { prototype: Record<string, unknown> };
-        default?: { prototype: Record<string, unknown> };
-      };
+      const mod = require("openai") as { OpenAI?: ClientClass; default?: ClientClass };
       const Cls = mod.OpenAI ?? mod.default;
       if (!Cls) return;
-      const chat = Cls.prototype["chat"] as { completions?: { create?: unknown } } | undefined;
-      const orig = chat?.completions?.create as ((...a: unknown[]) => Promise<unknown>) | undefined;
-      if (!orig || !chat?.completions) return;
-      chat.completions.create = async function (...args: unknown[]) {
+      const resource = new Cls({ apiKey: "agentmetrics-probe" })["chat"]?.["completions"];
+      if (!resource) return;
+      const proto = Object.getPrototypeOf(resource) as Record<string, unknown>;
+      const orig = proto["create"] as ((...a: unknown[]) => Promise<unknown>) | undefined;
+      if (!orig) return;
+      proto["create"] = async function (this: unknown, ...args: unknown[]) {
         const req = args[0] as { model?: string; stream?: boolean } | undefined;
         if (req?.stream) return orig.apply(this, args);
         const ctx = _getCtx();
@@ -209,16 +238,15 @@ export class AgentMetrics {
   private _patchAnthropic(): void {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
-      const mod = require("@anthropic-ai/sdk") as {
-        Anthropic?: { prototype: Record<string, unknown> };
-        default?: { prototype: Record<string, unknown> };
-      };
+      const mod = require("@anthropic-ai/sdk") as { Anthropic?: ClientClass; default?: ClientClass };
       const Cls = mod.Anthropic ?? mod.default;
       if (!Cls) return;
-      const messages = Cls.prototype["messages"] as { create?: unknown } | undefined;
-      const orig = messages?.create as ((...a: unknown[]) => Promise<unknown>) | undefined;
-      if (!orig || !messages) return;
-      messages.create = async function (...args: unknown[]) {
+      const resource = new Cls({ apiKey: "agentmetrics-probe" })["messages"];
+      if (!resource) return;
+      const proto = Object.getPrototypeOf(resource) as Record<string, unknown>;
+      const orig = proto["create"] as ((...a: unknown[]) => Promise<unknown>) | undefined;
+      if (!orig) return;
+      proto["create"] = async function (this: unknown, ...args: unknown[]) {
         const req = args[0] as { model?: string; stream?: boolean } | undefined;
         if (req?.stream) return orig.apply(this, args);
         const ctx = _getCtx();
@@ -261,10 +289,12 @@ export class AgentMetrics {
       throw err;
     } finally {
       if (ctx) {
+        const durationMs = performance.now() - start;
         ctx.steps.push({
           name,
           stepType: options?.stepType,
-          durationMs: performance.now() - start,
+          startedAtMs: Date.now() - durationMs,
+          durationMs,
           status,
           metadata: options?.metadata,
         });
@@ -287,9 +317,11 @@ export class AgentMetrics {
       throw err;
     } finally {
       if (ctx) {
+        const durationMs = performance.now() - start;
         ctx.tools.push({
           name,
-          durationMs: performance.now() - start,
+          startedAtMs: Date.now() - durationMs,
+          durationMs,
           status,
           metadata: options?.metadata,
         });
@@ -395,6 +427,10 @@ export class AgentMetrics {
         if (Object.keys(ctx.scores).length) meta["scores"] = ctx.scores;
         if (Object.keys(meta).length) event.metadata = meta;
         self._enqueue(event as unknown as Record<string, unknown>);
+        // Each step and tool call is also a step of the run in the trace view. Only the run event
+        // carries totals, so these add nothing to counts or cost.
+        ctx.steps.forEach((s, i) => self._enqueue(stepEvent(ctx, "step", i, s)));
+        ctx.tools.forEach((t, i) => self._enqueue(stepEvent(ctx, "execute_tool", i, t)));
       }
     };
   }
