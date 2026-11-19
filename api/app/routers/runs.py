@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.pricing import price_status
 from app.database import IS_SQLITE, get_db
-from app.db_compat import id_param
+from app.db_compat import id_param, timestamp_bound
 from app.deps import get_current_org_from_jwt
 from app.models.organization import Organization
 
@@ -36,7 +36,8 @@ def _iso(value: Any) -> str | None:
             if ("+" in text_value[10:] or text_value.endswith("Z"))
             else text_value + "+00:00"
         )
-    aware = value if value.tzinfo else value.replace(tzinfo=UTC)
+    # PostgreSQL hands back the time in the session's zone; always report UTC.
+    aware = value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
     return str(aware.isoformat())
 
 
@@ -67,11 +68,6 @@ _RUN_COLUMNS = """
 # A request time as a bind parameter comparable with events.timestamp.
 #
 # SQLite keeps naive-UTC "YYYY-MM-DD HH:MM:SS" text, so the string form must match exactly.
-def _bound(value: datetime) -> str | datetime:
-    utc = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
-    return utc.strftime("%Y-%m-%d %H:%M:%S") if IS_SQLITE else utc
-
-
 def _run_summary(r: Any) -> dict[str, Any]:
     return {
         "trace_id": r["trace_id"],
@@ -108,10 +104,10 @@ def _run_filter(
         params["status"] = status
     if since:
         where += " AND e.timestamp >= :since"
-        params["since"] = _bound(since)
+        params["since"] = timestamp_bound(since)
     if until:
         where += " AND e.timestamp <= :until"
-        params["until"] = _bound(until)
+        params["until"] = timestamp_bound(until)
     return where, params
 
 
@@ -311,7 +307,7 @@ def get_run(
             compactions, resets, images_count, tool_errors, total_tokens, kind
         FROM events
         WHERE org_id = :org_id AND trace_id = :trace_id
-          AND (:agent_id IS NULL OR agent_id = :agent_id)
+          AND (CAST(:agent_id AS VARCHAR) IS NULL OR agent_id = :agent_id)
         ORDER BY CASE WHEN kind = 'run' THEN 0 ELSE 1 END, timestamp DESC
         LIMIT 1
     """),

@@ -72,3 +72,14 @@ def test_stats_dimension_is_an_allowlist(client, org, db):
         _stats_by_dimension("model; DROP TABLE events; --", 24, org, db)
     for route in ("by-workflow", "by-skill", "by-toolset", "by-host"):
         assert client.get(f"/v1/stats/{route}").status_code == 200, route
+
+
+def test_monthly_stats_count_this_month_only_and_update_at_once(client):
+    client.post(
+        "/v1/events", json={"trace_id": "m1", "agent_id": "a", "status": "success", "cost_usd": 2.0}
+    )
+    body = client.get("/v1/stats/monthly").json()
+    assert body["this_month"] == {"event_count": 1, "total_cost_usd": 2.0}
+    assert body["last_month"] == {"event_count": 0, "total_cost_usd": 0.0}
+    assert len(body["history"]) == 6 and body["history"][-1]["event_count"] == 1
+    assert body["all_time"]["event_count"] == 1

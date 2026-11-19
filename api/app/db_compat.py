@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from typing import cast as typing_cast  # sqlalchemy's cast is imported above for SQL expressions
 
-from sqlalchemy import String, cast, func
+from sqlalchemy import String, cast, func, literal_column
 from sqlalchemy.engine import CursorResult, Result
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -47,14 +47,16 @@ def trunc_day(col: Any, *, is_sqlite: bool | None = None) -> ColumnElement[Any]:
     use_sqlite = IS_SQLITE if is_sqlite is None else is_sqlite
     if use_sqlite:
         return func.strftime("%Y-%m-%d", col)
-    return cast(func.date_trunc("day", col), String)
+    # The unit is a literal, not a bind parameter: PostgreSQL treats the two copies of the
+    # expression (select list and GROUP BY) as different when each carries its own parameter.
+    return cast(func.date_trunc(literal_column("'day'"), col), String)
 
 
 def trunc_hour(col: Any, *, is_sqlite: bool | None = None) -> ColumnElement[Any]:
     use_sqlite = IS_SQLITE if is_sqlite is None else is_sqlite
     if use_sqlite:
         return func.strftime("%Y-%m-%dT%H:00:00", col)
-    return cast(func.date_trunc("hour", col), String)
+    return cast(func.date_trunc(literal_column("'hour'"), col), String)
 
 
 def now_sql() -> str:
@@ -92,6 +94,15 @@ def timestamp_cutoff(*, hours: float = 0, minutes: float = 0) -> str | datetime:
 
 
 # Same as timestamp_cutoff but for metrics_hourly.hour, which SQLite stores as ISO text.
+def timestamp_bound(value: datetime) -> str | datetime:
+    """A request or calendar time as a bind parameter comparable with events.timestamp.
+
+    SQLite keeps naive-UTC "YYYY-MM-DD HH:MM:SS" text, so the string form must match exactly.
+    """
+    utc = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+    return utc.strftime("%Y-%m-%d %H:%M:%S") if IS_SQLITE else utc
+
+
 def hour_cutoff(hours: float) -> str | datetime:
     cutoff = (datetime.now(UTC) - timedelta(hours=hours)).replace(minute=0, second=0, microsecond=0)
     return cutoff.isoformat() if IS_SQLITE else cutoff

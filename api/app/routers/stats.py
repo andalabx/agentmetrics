@@ -7,12 +7,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import text
-from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.database import IS_SQLITE, get_db
+from app.db_compat import timestamp_bound
 from app.deps import get_current_org_from_jwt
+from app.models.event import Event
 from app.models.organization import Organization
 
 logger = logging.getLogger(__name__)
@@ -20,129 +21,52 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/stats", tags=["stats"])
 
 
+def _month_start(now: datetime, back: int = 0) -> datetime:
+    month = now.year * 12 + now.month - 1 - back
+    return datetime(month // 12, month % 12 + 1, 1, tzinfo=UTC)
+
+
+# Totals for runs inside [start, end). Read from the events themselves, so a new run shows at once
+# and the figure is the same on SQLite and PostgreSQL; the monthly rollup table is only a cache
+# that a daily job fills.
+def _runs_between(
+    db: Session, org: Organization, start: datetime | None, end: datetime | None
+) -> dict[str, Any]:
+    stmt = select(func.count(Event.id), func.coalesce(func.sum(Event.cost_usd), 0)).where(
+        Event.org_id == org.id, Event.kind == "run"
+    )
+    if start:
+        stmt = stmt.where(Event.timestamp >= timestamp_bound(start))
+    if end:
+        stmt = stmt.where(Event.timestamp < timestamp_bound(end))
+    count, cost = db.execute(stmt).one()
+    return {"event_count": int(count), "total_cost_usd": float(cost or 0)}
+
+
 @router.get("/monthly")
 def get_monthly_stats(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Return current-month and last-month cost + event counts.
-    Also returns the last 6 months of spend history.
-    """
-    org_id = str(org.id)
-
-    if IS_SQLITE:
-        # Monthly aggregation tables use PostgreSQL-only SQL; return live counts directly
-        import uuid
-
-        from sqlalchemy import func
-
-        from app.models.event import Event
-
-        try:
-            org_uuid = uuid.UUID(org_id) if isinstance(org_id, str) else org_id
-            total = (
-                db.query(
-                    func.count(Event.id).label("event_count"),
-                    func.coalesce(func.sum(Event.cost_usd), 0).label("total_cost"),
-                )
-                .filter(Event.org_id == org_uuid, Event.kind == "run")
-                .one()
-            )
-            result: dict[str, Any] = {
-                "this_month": {
-                    "event_count": int(total.event_count),
-                    "total_cost_usd": float(total.total_cost),
-                },
-                "last_month": {"event_count": 0, "total_cost_usd": 0.0},
-                "history": [],
-                "alltime": {
-                    "event_count": int(total.event_count),
-                    "total_cost_usd": float(total.total_cost),
-                },
-            }
-            return result
-        except Exception as exc:
-            logger.warning("[stats] SQLite monthly fallback failed: %s", exc)
-            return {"this_month": {}, "last_month": {}, "history": [], "alltime": {}}
-
+    """Cost and run counts for this month and last month, the last 6 months, and all time."""
+    now = datetime.now(UTC)
     try:
-        current = db.execute(
-            text("""
-            SELECT event_count, COALESCE(total_cost_usd, 0) AS total_cost_usd
-            FROM monthly_usage
-            WHERE org_id = :org_id
-              AND year_month = to_char(date_trunc('month', now()), 'YYYY-MM')
-        """),
-            {"org_id": org_id},
-        ).fetchone()
-
-        prev = db.execute(
-            text("""
-            SELECT event_count, COALESCE(total_cost_usd, 0) AS total_cost_usd
-            FROM monthly_usage
-            WHERE org_id = :org_id
-              AND year_month = to_char(date_trunc('month', now()) - INTERVAL '1 month', 'YYYY-MM')
-        """),
-            {"org_id": org_id},
-        ).fetchone()
-
-        history_rows = db.execute(
-            text("""
-            SELECT year_month, event_count, COALESCE(total_cost_usd, 0) AS total_cost_usd
-            FROM monthly_usage
-            WHERE org_id = :org_id
-              AND year_month >= to_char(date_trunc('month', now()) - INTERVAL '5 months', 'YYYY-MM')
-            ORDER BY year_month ASC
-        """),
-            {"org_id": org_id},
-        ).fetchall()
-
-        alltime = db.execute(
-            text("""
-            SELECT COUNT(*) AS event_count, COALESCE(SUM(cost_usd), 0) AS total_cost
-            FROM events
-            WHERE org_id = :org_id
-              AND kind = 'run'
-        """),
-            {"org_id": org_id},
-        ).fetchone()
-
-        result = {
-            "this_month": {
-                "event_count": int(current[0]) if current else 0,
-                "total_cost_usd": float(current[1]) if current else 0.0,
-            },
-            "last_month": {
-                "event_count": int(prev[0]) if prev else 0,
-                "total_cost_usd": float(prev[1]) if prev else 0.0,
-            },
-            "history": [
-                {
-                    "month": row[0],
-                    "event_count": int(row[1]),
-                    "total_cost_usd": float(row[2]),
-                }
-                for row in history_rows
-            ],
-            "all_time": {
-                "event_count": int(alltime[0]) if alltime else 0,
-                "total_cost_usd": float(alltime[1]) if alltime else 0.0,
-            },
-        }
-        return result
-    except (ProgrammingError, OperationalError):
-        # monthly_usage view not yet created - expected on fresh deploys
-        db.rollback()
+        months = [
+            (_month_start(now, back), _month_start(now, back - 1)) for back in range(5, -1, -1)
+        ]
+        history = [
+            {"month": start.strftime("%Y-%m"), **_runs_between(db, org, start, end)}
+            for start, end in months
+        ]
         return {
-            "this_month": {"event_count": 0, "total_cost_usd": 0.0},
-            "last_month": {"event_count": 0, "total_cost_usd": 0.0},
-            "history": [],
-            "all_time": {"event_count": 0, "total_cost_usd": 0.0},
+            "this_month": _runs_between(db, org, months[-1][0], None),
+            "last_month": _runs_between(db, org, months[-2][0], months[-2][1]),
+            "history": history,
+            "all_time": _runs_between(db, org, None, None),
         }
     except Exception:
         db.rollback()
-        logger.exception("[stats] Unexpected error fetching monthly stats for org %s", org_id)
+        logger.exception("[stats] Unexpected error fetching monthly stats for org %s", org.id)
         raise HTTPException(status_code=500, detail="Failed to load stats") from None
 
 

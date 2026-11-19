@@ -24,7 +24,7 @@ MAX_CHANNELS_PER_ORG = 20
 def _utc_iso(value: datetime | None) -> str | None:
     if value is None:
         return None
-    return (value if value.tzinfo else value.replace(tzinfo=UTC)).isoformat()
+    return (value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)).isoformat()
 
 
 # The channel as the API returns it: secrets masked, delivery status included.

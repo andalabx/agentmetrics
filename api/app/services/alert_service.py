@@ -166,7 +166,7 @@ def _enough_runs(db: Session, params: dict[str, Any]) -> bool:
         text("""
         SELECT COUNT(*) FROM events
         WHERE org_id = :org_id
-          AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+          AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
           AND timestamp >= :cutoff
           AND kind = 'run'
     """),
@@ -233,7 +233,7 @@ def _query_metrics_hourly(
             SELECT {metric_col}
             FROM metrics_hourly
             WHERE org_id = :org_id
-              AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+              AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
               AND hour >= :hour_cutoff
             ORDER BY hour DESC
             LIMIT 1
@@ -254,7 +254,7 @@ def _query_metrics_hourly(
 def _p95_duration(db: Session, params: dict[str, Any]) -> float | None:
     where = """
         WHERE org_id = :org_id
-          AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+          AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
           AND timestamp >= :cutoff
           AND duration_ms IS NOT NULL
           AND kind = 'run'
@@ -299,7 +299,7 @@ def _query_events_fallback(
                 SELECT AVG(CASE WHEN status = 'failed' THEN 1.0 ELSE 0.0 END)
                 FROM events
                 WHERE org_id = :org_id
-                  AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+                  AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
             """),
@@ -311,7 +311,7 @@ def _query_events_fallback(
                 SELECT SUM(cost_usd)
                 FROM events
                 WHERE org_id = :org_id
-                  AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+                  AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
             """),
@@ -323,7 +323,7 @@ def _query_events_fallback(
                 SELECT COUNT(*)
                 FROM events
                 WHERE org_id = :org_id
-                  AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+                  AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
             """),
@@ -335,7 +335,7 @@ def _query_events_fallback(
                 SELECT SUM(loop_count)
                 FROM events
                 WHERE org_id = :org_id
-                  AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+                  AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   {_nsm}
             """),
@@ -349,7 +349,7 @@ def _query_events_fallback(
                 SELECT COALESCE(SUM(secrets_blocked_count), 0)
                 FROM events
                 WHERE org_id = :org_id
-                  AND (:agent_id_filter IS NULL OR agent_id = :agent_id_filter)
+                  AND (CAST(:agent_id_filter AS VARCHAR) IS NULL OR agent_id = :agent_id_filter)
                   AND timestamp >= :cutoff
                   AND secrets_blocked_count IS NOT NULL
                   {_nsm}
