@@ -142,22 +142,16 @@ Every invocation reports to your dashboard showing duration, cost, token usage, 
 
 ## Framework integrations
 
-If you are using a framework like LangChain, CrewAI, or the OpenAI Agents SDK, drop in the matching integration instead, no decorator needed and token counts are captured automatically.
+Agent platforms report through a plugin. Frameworks report through OpenTelemetry: their own instrumentors emit the spans and AgentMetrics ingests them at `/v1/traces`, so there is nothing of ours to install in your agent.
 
-| Framework | Install |
-|-----------|---------|
-| **LangChain** (Python) | `pip install agentmetrics-langchain` |
-| **LangChain** (JS) | `npm install agentmetrics-langchain` |
-| **CrewAI** | `pip install agentmetrics-crewai` |
-| **LlamaIndex** | `pip install agentmetrics-llamaindex` |
-| **OpenAI Agents SDK** | `pip install agentmetrics-openai-agents` |
-| **Anthropic** (Python) | `pip install agentmetrics-anthropic` |
-| **Anthropic** (JS) | `npm install agentmetrics-anthropic` |
-| **AutoGen** | `pip install agentmetrics-autogen` |
+| Source | How it connects |
+|--------|-----------------|
+| **Hermes** | plugin directory: copy `packages/integrations/hermes/agentmetrics_hermes` to `~/.hermes/plugins/agentmetrics` |
 | **OpenClaw** | `openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities` |
-| **Hermes** | plugin directory (copy `packages/integrations/hermes/agentmetrics_hermes` to `~/.hermes/plugins/agentmetrics`), or pip |
+| **LangChain, OpenAI Agents, Anthropic, LlamaIndex, AutoGen, CrewAI** | [OpenTelemetry](docs/integrations/opentelemetry.md) |
+| **Any OpenTelemetry app** | [OpenTelemetry](docs/integrations/opentelemetry.md) |
 
-See [`packages/integrations/`](packages/integrations/) for setup guides.
+See [`docs/integrations/`](docs/integrations/) for setup guides.
 
 ---
 

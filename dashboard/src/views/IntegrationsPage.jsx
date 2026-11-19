@@ -1,7 +1,11 @@
 import { useState } from "react";
+import { getAgents } from "../api/agents";
+import { getStoredKey } from "../api/client";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
-import { PageHeader, Card, Tabs } from "../components/ui";
+import usePolling from "../hooks/usePolling";
+import { timeSince, parseTime } from "../lib/helpers";
+import { PageHeader, Card, Dot } from "../components/ui";
 
 function CopyButton({ text, className = "" }) {
   const [state, setState] = useState("idle");
@@ -9,32 +13,17 @@ function CopyButton({ text, className = "" }) {
     try {
       await navigator.clipboard.writeText(text);
       setState("copied");
-      setTimeout(() => setState("idle"), 2000);
     } catch {
       setState("error");
-      setTimeout(() => setState("idle"), 2000);
     }
+    setTimeout(() => setState("idle"), 2000);
   };
   return (
     <button
       onClick={handleCopy}
       className={`flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-t2 transition-colors hover:text-t1 ${className}`}
     >
-      {state === "copied" ? (
-        <>
-          <svg className="h-3.5 w-3.5 text-savings" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-          Copied
-        </>
-      ) : (
-        <>
-          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
-          Copy
-        </>
-      )}
+      {state === "copied" ? "Copied" : state === "error" ? "Copy failed" : "Copy"}
     </button>
   );
 }
@@ -52,11 +41,6 @@ function CodeBlock({ code }) {
   );
 }
 
-// Kept as a no-op so the platform guides need no edits; a progress bar added noise.
-function StepProgress() {
-  return null;
-}
-
 function Step({ number, title, children }) {
   return (
     <div className="flex gap-3">
@@ -71,79 +55,115 @@ function Step({ number, title, children }) {
   );
 }
 
-const PLATFORMS = [
-  {
-    id: "python",
-    label: "Python",
-    badge: "pip",
-    icon: <img src="/logos/python.svg" className="h-4 w-4" alt="" />,
-  },
-  {
-    id: "javascript",
-    label: "JavaScript",
-    badge: "npm",
-    icon: <img src="/logos/javascript.svg" className="h-4 w-4" alt="" />,
-  },
-  {
-    id: "openclaw",
-    label: "OpenClaw",
-    badge: "no code",
-    icon: <img src="/logos/openclaw.svg" className="h-4 w-4" alt="OpenClaw" />,
-  },
-  {
-    id: "langchain",
+const Code = ({ children }) => <code className="text-accent">{children}</code>;
+
+// How far each way of connecting has been checked against a real run.
+const STATUS = {
+  verified: { label: "Verified", hint: "Run end to end against a real agent" },
+  untested: { label: "Untested", hint: "Written but not yet run against a real agent" },
+};
+
+// Frameworks connect through OpenTelemetry: their own maintained instrumentors emit the spans.
+const FRAMEWORKS = {
+  langchain: {
     label: "LangChain",
-    badge: "pip",
-    icon: <img src="/logos/langchain-color.svg" className="h-4 w-4" alt="LangChain" />,
+    logo: <img src="/logos/langchain-color.svg" className="h-4 w-4" alt="" />,
+    status: "verified",
+    pkg: "openinference-instrumentation-langchain",
+    code: `from openinference.instrumentation.langchain import LangChainInstrumentor
+
+LangChainInstrumentor().instrument(tracer_provider=provider)`,
+    note: "Covers LangGraph agents too. Each agent invocation is one run, with a step for every model call and tool call.",
   },
-  {
-    id: "crewai",
-    label: "CrewAI",
-    badge: "pip",
-    icon: <img src="/logos/crewai.svg" className="h-4 w-4" alt="CrewAI" />,
-  },
-  {
-    id: "llamaindex",
-    label: "LlamaIndex",
-    badge: "pip",
-    icon: <img src="/logos/llamaindex.svg" className="h-4 w-4" alt="LlamaIndex" />,
-  },
-  {
-    id: "autogen",
-    label: "AutoGen",
-    badge: "pip",
-    icon: <img src="/logos/autogen.svg" className="h-4 w-4 rounded-sm" alt="" />,
-  },
-  {
-    id: "openai-agents",
+  "openai-agents": {
     label: "OpenAI Agents",
-    badge: "pip",
-    icon: <img src="/logos/openai.svg" className="h-4 w-4 dark:invert" alt="" />,
+    logo: <img src="/logos/openai.svg" className="h-4 w-4 dark:invert" alt="" />,
+    status: "verified",
+    pkg: "openinference-instrumentation-openai-agents",
+    code: `from openinference.instrumentation.openai_agents import OpenAIAgentsInstrumentor
+
+OpenAIAgentsInstrumentor().instrument(tracer_provider=provider)`,
+    note: "The SDK also sends its traces to OpenAI by default. To stop that, call set_trace_processors([]) from agents.tracing before instrumenting.",
   },
-  {
-    id: "anthropic",
+  anthropic: {
     label: "Anthropic",
-    badge: "pip · npm",
-    icon: <img src="/logos/anthropic.svg" className="h-4 w-4 dark:invert" alt="Anthropic" />,
+    logo: <img src="/logos/anthropic.svg" className="h-4 w-4 dark:invert" alt="" />,
+    status: "verified",
+    pkg: "openinference-instrumentation-anthropic",
+    code: `from openinference.instrumentation.anthropic import AnthropicInstrumentor
+
+AnthropicInstrumentor().instrument(tracer_provider=provider)`,
+    note: "A model call with nothing around it is recorded as a run of one call. To make a loop of calls one run, wrap the loop in a span: with trace.get_tracer(\"agent\").start_as_current_span(\"my-agent\"): ...",
+  },
+  llamaindex: {
+    label: "LlamaIndex",
+    logo: <img src="/logos/llamaindex.svg" className="h-4 w-4" alt="" />,
+    status: "verified",
+    pkg: "openinference-instrumentation-llama-index",
+    code: `from openinference.instrumentation.llama_index import LlamaIndexInstrumentor
+
+LlamaIndexInstrumentor().instrument(tracer_provider=provider)`,
+    note: "Token counts are only recorded for calls that are not streamed, and FunctionAgent streams by default. Pass streaming=False to the agent to get tokens and cost.",
+  },
+  autogen: {
+    label: "AutoGen",
+    logo: <img src="/logos/autogen.svg" className="h-4 w-4 rounded-sm" alt="" />,
+    status: "verified",
+    pkg: "openinference-instrumentation-autogen-agentchat",
+    code: `from openinference.instrumentation.autogen_agentchat import AutogenAgentChatInstrumentor
+
+AutogenAgentChatInstrumentor().instrument(tracer_provider=provider)`,
+    note: "Set the model name exactly as it is priced (for example gpt-4o-mini) so cost can be worked out.",
+  },
+  crewai: {
+    label: "CrewAI",
+    logo: <img src="/logos/crewai.svg" className="h-4 w-4" alt="" />,
+    status: "verified",
+    pkg: "openinference-instrumentation-crewai openinference-instrumentation-openai",
+    code: `from openinference.instrumentation.crewai import CrewAIInstrumentor
+from openinference.instrumentation.openai import OpenAIInstrumentor
+
+CrewAIInstrumentor().instrument(tracer_provider=provider)
+OpenAIInstrumentor().instrument(tracer_provider=provider)`,
+    note: "CrewAI's instrumentor reports the crew, agents and tools; the model calls underneath go through the provider's own SDK, so its instrumentor supplies the model and tokens. For a provider other than OpenAI, use that provider's instrumentor. CrewAI needs Python 3.10 to 3.13.",
+  },
+};
+
+const GROUPS = [
+  {
+    title: "Agent platforms",
+    items: [
+      { id: "hermes", label: "Hermes", status: "verified", logo: <img src="/logos/hermes.png" className="h-4 w-4" alt="" /> },
+      { id: "openclaw", label: "OpenClaw", status: "verified", logo: <img src="/logos/openclaw.svg" className="h-4 w-4" alt="" /> },
+    ],
   },
   {
-    id: "hermes",
-    label: "Hermes",
-    badge: "plugin",
-    icon: <img src="/logos/hermes.png" className="h-4 w-4" alt="Hermes" />,
+    title: "OpenTelemetry",
+    items: [
+      ...Object.entries(FRAMEWORKS).map(([id, f]) => ({ id, label: f.label, status: f.status, logo: f.logo })),
+      { id: "otlp", label: "Any OTel app", status: "verified", logo: null },
+    ],
+  },
+  {
+    title: "SDKs",
+    items: [
+      { id: "python", label: "Python", status: "untested", logo: <img src="/logos/python.svg" className="h-4 w-4" alt="" /> },
+      { id: "javascript", label: "JavaScript", status: "untested", logo: <img src="/logos/javascript.svg" className="h-4 w-4" alt="" /> },
+    ],
   },
 ];
 
 function PythonContent() {
-  const install   = `pip install agentmetrics`;
+  const install = `# from a checkout of the AgentMetrics repo
+pip install ./packages/python`;
   const configure = `import agentmetrics
 
 agentmetrics.configure(base_url="http://localhost:8099")`;
-  const track     = `@agentmetrics.track(agent_id="my-agent")
+  const track = `@agentmetrics.track(agent_id="my-agent")
 def my_agent(task: str) -> str:
     # your agent logic here
     return result`;
-  const advanced  = `# Auto-capture tokens from OpenAI / Anthropic
+  const advanced = `# Auto-capture tokens from OpenAI / Anthropic
 agentmetrics.instrument()
 
 # Name individual steps for granular tracing
@@ -154,17 +174,16 @@ async def my_agent(task):
 
   return (
     <div className="space-y-0">
-      <StepProgress current={4} total={4} />
+      <p className="mb-5 text-[13px] text-t2">For code you write yourself. If you use a framework, the OpenTelemetry route needs no changes to your code.</p>
       <Step number={1} title="Install the SDK">
         <CodeBlock code={install} />
       </Step>
       <Step number={2} title="Configure with your server URL">
         <CodeBlock code={configure} />
-        <p className="text-xs text-t2">Replace <code className="text-accent">http://localhost:8099</code> with your AgentMetrics server URL if it's running elsewhere.</p>
       </Step>
       <Step number={3} title="Wrap your agent function">
         <CodeBlock code={track} />
-        <p className="text-xs text-t2">Every call to <code className="text-accent">my_agent()</code> is now tracked: duration, status, cost, and errors.</p>
+        <p className="text-xs text-t2">Every call to <Code>my_agent()</Code> is tracked: duration, status, cost, and errors.</p>
       </Step>
       <Step number={4} title="Optional: auto-capture tokens and trace steps">
         <CodeBlock code={advanced} />
@@ -174,38 +193,33 @@ async def my_agent(task):
 }
 
 function JavaScriptContent() {
-  const install   = `npm install agentmetrics`;
+  const install = `# from a checkout of the AgentMetrics repo
+npm install ./packages/js`;
   const configure = `import agentmetrics from "agentmetrics";
 
 // Call once at startup
 agentmetrics.configure({ baseUrl: "http://localhost:8099" });
 agentmetrics.instrument(); // auto-captures OpenAI + Anthropic tokens`;
-  const track     = `const myAgent = agentmetrics.track("my-agent", async (task) => {
+  const track = `const myAgent = agentmetrics.track("my-agent", async (task) => {
   // your agent logic here
   return result;
 });
 
 // Then call normally. All runs are tracked
 await myAgent(task);`;
-  const esm       = `// TypeScript / ESM fully supported
-import agentmetrics, { type TrackOptions } from "agentmetrics";`;
 
   return (
     <div className="space-y-0">
-      <StepProgress current={4} total={4} />
+      <p className="mb-5 text-[13px] text-t2">For code you write yourself. Requires Node.js 18 or later.</p>
       <Step number={1} title="Install the SDK">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">Requires Node.js ≥ 18. Works with TypeScript, ESM, and CommonJS.</p>
       </Step>
       <Step number={2} title="Configure and instrument">
         <CodeBlock code={configure} />
-        <p className="text-xs text-t2"><code className="text-accent">instrument()</code> monkey-patches the OpenAI and Anthropic SDKs to auto-capture token usage. No changes to your LLM calls needed.</p>
+        <p className="text-xs text-t2"><Code>instrument()</Code> patches the OpenAI and Anthropic SDKs to capture token usage, so your LLM calls need no changes.</p>
       </Step>
       <Step number={3} title="Wrap your agent function">
         <CodeBlock code={track} />
-      </Step>
-      <Step number={4} title="TypeScript support">
-        <CodeBlock code={esm} />
       </Step>
     </div>
   );
@@ -238,316 +252,18 @@ openclaw plugins inspect agentmetrics`;
       <p className="mb-5 text-[13px] text-t2">Each agent run becomes one run with a step for every model call, tool call and subagent. No code changes.</p>
       <Step number={1} title="Install the plugin">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">It is plain JavaScript with no build step and no dependencies. Requires OpenClaw ≥ 2026.3.2.</p>
+        <p className="text-xs text-t2">It is plain JavaScript with no build step and no dependencies. Requires OpenClaw 2026.3.2 or later.</p>
       </Step>
       <Step number={2} title="Enable it and point it at your server">
         <CodeBlock code={config} />
         <p className="text-xs text-t2">
-          <code className="text-accent">allowConversationAccess</code> is required: OpenClaw only delivers <code className="text-accent">agent_end</code> and the token usage to plugins that have it. <code className="text-accent">agentId</code> is optional; without it the OpenClaw agent's own id is used. <code className="text-accent">AGENTMETRICS_URL</code>, <code className="text-accent">AGENTMETRICS_API_KEY</code> and <code className="text-accent">AGENTMETRICS_AGENT_ID</code> override the file.
+          <Code>allowConversationAccess</Code> is required: OpenClaw only delivers <Code>agent_end</Code> and the token usage to plugins that have it. <Code>agentId</Code> is optional; without it the OpenClaw agent's own id is used. <Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the file.
         </p>
       </Step>
       <Step number={3} title="Restart the gateway and run your agent">
         <CodeBlock code={restart} />
-        <p className="text-xs text-t2">The run appears under Traces within a few seconds. Set <code className="text-accent">captureContent: true</code> in the plugin config to also send prompts, answers and tool arguments (secrets scrubbed).</p>
+        <p className="text-xs text-t2">The run appears under Traces within a few seconds. Set <Code>captureContent: true</Code> in the plugin config to also send prompts, answers and tool arguments (secrets scrubbed).</p>
       </Step>
-    </div>
-  );
-}
-
-function LangChainContent() {
-  const install   = `pip install agentmetrics langchain`;
-  const configure = `import agentmetrics
-from langchain_openai import ChatOpenAI
-from langchain.agents import AgentExecutor
-
-agentmetrics.configure(base_url="http://localhost:8099")`;
-  const track     = `@agentmetrics.track(agent_id="my-langchain-agent")
-def run_agent(task: str) -> str:
-    # Your LangChain chain or AgentExecutor call here
-    return agent_executor.invoke({"input": task})["output"]`;
-  const callback  = `# Auto-capture per-LLM-call tokens with the callback handler
-from agentmetrics.integrations.langchain import AgentMetricsCallbackHandler
-
-handler = AgentMetricsCallbackHandler()
-llm = ChatOpenAI(callbacks=[handler])`;
-
-  return (
-    <div className="space-y-0">
-      <StepProgress current={4} total={4} />
-      <Step number={1} title="Install dependencies">
-        <CodeBlock code={install} />
-      </Step>
-      <Step number={2} title="Configure AgentMetrics">
-        <CodeBlock code={configure} />
-      </Step>
-      <Step number={3} title="Wrap your chain or agent">
-        <CodeBlock code={track} />
-        <p className="text-xs text-t2">The decorator tracks total duration, status, cost, and errors for every invocation of <code className="text-accent">run_agent()</code>.</p>
-      </Step>
-      <Step number={4} title="Optional: per-call token capture">
-        <CodeBlock code={callback} />
-        <p className="text-xs text-t2">The callback handler reports token counts for each individual LLM call inside the chain.</p>
-      </Step>
-    </div>
-  );
-}
-
-function CrewAIContent() {
-  const install   = `pip install agentmetrics crewai`;
-  const configure = `import agentmetrics
-from crewai import Agent, Task, Crew
-
-agentmetrics.configure(base_url="http://localhost:8099")`;
-  const track     = `@agentmetrics.track(agent_id="my-crew")
-def run_crew(task_input: str) -> str:
-    researcher = Agent(role="Researcher", goal="Find facts", backstory="...")
-    task = Task(description=task_input, agent=researcher)
-    crew = Crew(agents=[researcher], tasks=[task])
-    return crew.kickoff()`;
-  const multi     = `# Track multiple crews with distinct agent IDs
-@agentmetrics.track(agent_id="research-crew")
-def research(query): ...
-
-@agentmetrics.track(agent_id="writing-crew")
-def write(draft): ...`;
-
-  return (
-    <div className="space-y-0">
-      <StepProgress current={4} total={4} />
-      <Step number={1} title="Install dependencies">
-        <CodeBlock code={install} />
-      </Step>
-      <Step number={2} title="Configure AgentMetrics">
-        <CodeBlock code={configure} />
-      </Step>
-      <Step number={3} title="Wrap your crew kickoff">
-        <CodeBlock code={track} />
-        <p className="text-xs text-t2">Every <code className="text-accent">crew.kickoff()</code> is tracked as one run. Duration, status, cost, and errors are captured automatically.</p>
-      </Step>
-      <Step number={4} title="Tracking multiple crews">
-        <CodeBlock code={multi} />
-        <p className="text-xs text-t2">Give each crew a distinct <code className="text-accent">agent_id</code> to see them separately in your dashboard and compare performance.</p>
-      </Step>
-    </div>
-  );
-}
-
-function LlamaIndexContent() {
-  const install   = `pip install agentmetrics llama-index`;
-  const configure = `import agentmetrics
-from llama_index.core import Settings
-from llama_index.core.callbacks import CallbackManager
-from agentmetrics.integrations.llamaindex import AgentMetricsCallbackHandler
-
-agentmetrics.configure(base_url="http://localhost:8099")
-
-# Register globally — all LlamaIndex queries are tracked automatically
-handler = AgentMetricsCallbackHandler(agent_id="my-llama-agent")
-Settings.callback_manager = CallbackManager([handler])`;
-  const query     = `from llama_index.core import VectorStoreIndex, SimpleDirectoryReader
-
-# No changes needed here. AgentMetrics captures every query automatically
-documents = SimpleDirectoryReader("data").load_data()
-index = VectorStoreIndex.from_documents(documents)
-query_engine = index.as_query_engine()
-response = query_engine.query("What are the key findings?")`;
-  const decorator = `# Or use the decorator to track a specific function
-@agentmetrics.track(agent_id="my-llama-agent")
-def run_query(question: str) -> str:
-    return str(query_engine.query(question))`;
-
-  return (
-    <div className="space-y-0">
-      <StepProgress current={4} total={4} />
-      <Step number={1} title="Install dependencies">
-        <CodeBlock code={install} />
-      </Step>
-      <Step number={2} title="Register the callback handler">
-        <CodeBlock code={configure} />
-        <p className="text-xs text-t2">The callback handler hooks into LlamaIndex's global <code className="text-accent">Settings</code> and captures latency, token usage, and errors for every query and retrieval.</p>
-      </Step>
-      <Step number={3} title="Run your index queries normally">
-        <CodeBlock code={query} />
-        <p className="text-xs text-t2">No changes to your existing query code. Every call to <code className="text-accent">query_engine.query()</code> is tracked automatically.</p>
-      </Step>
-      <Step number={4} title="Or track a specific function">
-        <CodeBlock code={decorator} />
-      </Step>
-    </div>
-  );
-}
-
-function AutoGenContent() {
-  const install   = `pip install agentmetrics-autogen`;
-  const configure = `from agentmetrics_autogen import AgentMetricsRunStream
-
-tracker = AgentMetricsRunStream(
-    agent_id="my-autogen-team",
-    base_url="http://localhost:8099",
-)`;
-  const run       = `# Wrap team.run_stream() — no other changes needed
-async with tracker.run(team, task="Analyze this dataset") as stream:
-    async for event in stream:
-        pass  # handle events as normal
-
-tracker.flush()`;
-  const multi     = `# Give each team a distinct agent_id to compare in the dashboard
-research_tracker = AgentMetricsRunStream(agent_id="research-team", base_url="http://localhost:8099")
-writing_tracker  = AgentMetricsRunStream(agent_id="writing-team",  base_url="http://localhost:8099")`;
-
-  return (
-    <div className="space-y-0">
-      <StepProgress current={3} total={3} />
-      <Step number={1} title="Install the package">
-        <CodeBlock code={install} />
-      </Step>
-      <Step number={2} title="Create a tracker">
-        <CodeBlock code={configure} />
-      </Step>
-      <Step number={3} title="Wrap your team.run_stream() call">
-        <CodeBlock code={run} />
-        <p className="text-xs text-t2">
-          Intercepts <code className="text-accent">ToolCallRequestEvent</code>, <code className="text-accent">ToolCallExecutionEvent</code>, and <code className="text-accent">TaskResult</code>. A run summary is emitted to AgentMetrics on context exit.
-        </p>
-      </Step>
-      <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-t2">Tracking multiple teams</p>
-        <CodeBlock code={multi} />
-      </div>
-    </div>
-  );
-}
-
-function OpenAIAgentsContent() {
-  const install   = `pip install agentmetrics-openai-agents`;
-  const configure = `from agents.tracing import add_trace_processor
-from agentmetrics_openai_agents import AgentMetricsProcessor
-
-# Register once at startup — covers all agents in the process
-add_trace_processor(AgentMetricsProcessor(
-    agent_id="my-openai-agent",
-    base_url="http://localhost:8099",
-))`;
-  const run       = `from agents import Agent, Runner
-
-my_agent = Agent(name="Research Agent", instructions="...")
-
-# Run agents as normal — every trace is tracked automatically
-result = await Runner.run(my_agent, "Summarize this document")`;
-
-  return (
-    <div className="space-y-0">
-      <StepProgress current={3} total={3} />
-      <p className="mb-5 text-[13px] text-t2">No code changes. The plugin hooks into every session automatically.</p>
-      <Step number={1} title="Install the package">
-        <CodeBlock code={install} />
-      </Step>
-      <Step number={2} title="Register the processor once at startup">
-        <CodeBlock code={configure} />
-        <p className="text-xs text-t2">
-          Implements <code className="text-accent">TracingProcessor</code> from <code className="text-accent">agents.tracing</code>. Call <code className="text-accent">add_trace_processor()</code> before running any agents.
-        </p>
-      </Step>
-      <Step number={3} title="Run your agents as normal">
-        <CodeBlock code={run} />
-        <p className="text-xs text-t2">Every agent trace emits one event when <code className="text-accent">on_trace_end</code> fires — cost, latency, token usage, tool calls, and errors are aggregated automatically.</p>
-      </Step>
-    </div>
-  );
-}
-
-function AnthropicPyContent() {
-  const install   = `pip install agentmetrics-anthropic`;
-  const configure = `import anthropic
-from agentmetrics_anthropic import AgentMetricsSessionTracker
-
-client  = anthropic.Anthropic()
-tracker = AgentMetricsSessionTracker(
-    agent_id="my-claude-agent",
-    base_url="http://localhost:8099",
-)`;
-  const sync      = `# Sync — auto-tracked, no changes inside the loop
-with tracker.stream(client, session_id="sess_...") as stream:
-    for event in stream:
-        pass  # handle events as normal
-
-tracker.flush()`;
-  const async_code = `# Async
-async with tracker.astream(client, session_id="sess_...") as stream:
-    async for event in stream:
-        pass
-
-await tracker.flush()`;
-
-  return (
-    <div className="space-y-0">
-      <StepProgress current={3} total={3} />
-      <Step number={1} title="Install the package">
-        <CodeBlock code={install} />
-      </Step>
-      <Step number={2} title="Create a tracker">
-        <CodeBlock code={configure} />
-      </Step>
-      <Step number={3} title="Stream your session">
-        <CodeBlock code={sync} />
-        <p className="text-xs text-t2">A run summary is emitted automatically when <code className="text-accent">session.status_terminated</code> is received. Async usage:</p>
-        <CodeBlock code={async_code} />
-      </Step>
-    </div>
-  );
-}
-
-function AnthropicJsContent() {
-  const install   = `npm install agentmetrics-anthropic`;
-  const configure = `import Anthropic from "@anthropic-ai/sdk";
-import { AgentMetricsSessionTracker } from "agentmetrics-anthropic";
-
-const client  = new Anthropic();
-const tracker = new AgentMetricsSessionTracker({
-  agentId: "my-claude-agent",
-  baseUrl: "http://localhost:8099",
-});`;
-  const wrap      = `// Wrap an existing event stream
-const rawStream = client.beta.sessions.events.stream("sess_...");
-const tracked   = tracker.wrap(rawStream, "sess_...");
-
-for await (const event of tracked) {
-  // events pass through unchanged — metrics emitted on session end
-}`;
-  const helper    = `// Or use the higher-level track() helper
-await tracker.track(client, "sess_...", async (stream) => {
-  for await (const event of stream) {
-    // handle events
-  }
-});`;
-
-  return (
-    <div className="space-y-0">
-      <StepProgress current={3} total={3} />
-      <Step number={1} title="Install the package">
-        <CodeBlock code={install} />
-      </Step>
-      <Step number={2} title="Create a tracker and wrap your session stream">
-        <CodeBlock code={configure} />
-        <CodeBlock code={wrap} />
-      </Step>
-      <Step number={3} title="Or use the track() helper">
-        <CodeBlock code={helper} />
-        <p className="text-xs text-t2">Opens the session stream, wraps it with tracking, and emits a run summary on completion or error. All session events pass through unchanged.</p>
-      </Step>
-    </div>
-  );
-}
-
-// One tab for Anthropic: the two SDKs differ only in language, so the language is a switch inside it.
-function AnthropicContent() {
-  const [lang, setLang] = useState("py");
-  return (
-    <div>
-      <div className="mb-5">
-        <Tabs value={lang} onChange={setLang} items={[{ id: "py", label: "Python" }, { id: "js", label: "JavaScript" }]} />
-      </div>
-      {lang === "py" ? <AnthropicPyContent /> : <AnthropicJsContent />}
     </div>
   );
 }
@@ -573,11 +289,11 @@ hermes plugins list      # agentmetrics should show as enabled`;
       <p className="mb-5 text-[13px] text-t2">Each turn becomes one run with a step for every model request, tool call and subagent. Nothing to install in Hermes's environment.</p>
       <Step number={1} title="Add the plugin">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">It is a plain plugin directory (<code className="text-accent">plugin.yaml</code> plus Python), so no <code className="text-accent">pip install</code> is needed. A pip package that declares the <code className="text-accent">hermes_agent.plugins</code> entry point also works.</p>
+        <p className="text-xs text-t2">It is a plain plugin directory (<Code>plugin.yaml</Code> plus Python), so no <Code>pip install</Code> is needed. A pip package that declares the <Code>hermes_agent.plugins</Code> entry point also works.</p>
       </Step>
       <Step number={2} title="Enable it and point it at your server">
         <CodeBlock code={config} />
-        <p className="text-xs text-t2">General plugins stay off until they are listed under <code className="text-accent">plugins.enabled</code>. <code className="text-accent">AGENTMETRICS_URL</code>, <code className="text-accent">AGENTMETRICS_API_KEY</code> and <code className="text-accent">AGENTMETRICS_AGENT_ID</code> override the file.</p>
+        <p className="text-xs text-t2">General plugins stay off until they are listed under <Code>plugins.enabled</Code>. <Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the file.</p>
       </Step>
       <Step number={3} title="Restart and talk to your agent">
         <CodeBlock code={restart} />
@@ -587,14 +303,124 @@ hermes plugins list      # agentmetrics should show as enabled`;
   );
 }
 
+const SETUP_TRACING = `from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+provider = TracerProvider(resource=Resource.create({"service.name": "my-agent"}))
+provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+trace.set_tracer_provider(provider)`;
+
+function OpenTelemetryContent({ framework, endpoint }) {
+  const env = `export OTEL_EXPORTER_OTLP_ENDPOINT=${endpoint}
+export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"`;
+  const install = framework
+    ? `pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http ${framework.pkg}`
+    : "pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http";
+
+  return (
+    <div className="space-y-0">
+      <p className="mb-5 text-[13px] text-t2">
+        {framework
+          ? `${framework.label}'s own OpenTelemetry instrumentor reports to AgentMetrics. Nothing of ours to install in your agent.`
+          : "AgentMetrics accepts OpenTelemetry traces, so any app that already exports them can report here."}
+      </p>
+      <Step number={1} title="Install the exporter">
+        <CodeBlock code={install} />
+      </Step>
+      <Step number={2} title="Point it at this server">
+        <CodeBlock code={env} />
+        <p className="text-xs text-t2">
+          The agent shows up under its <Code>service.name</Code>, or under a <Code>agentmetrics.agent_id</Code> resource attribute if you set one. The endpoint takes protobuf or JSON over HTTP at <Code>/v1/traces</Code>.
+        </p>
+      </Step>
+      <Step number={3} title="Turn tracing on">
+        <CodeBlock code={SETUP_TRACING} />
+      </Step>
+      {framework && (
+        <Step number={4} title={`Instrument ${framework.label}`}>
+          <CodeBlock code={framework.code} />
+          <p className="text-xs text-t2">{framework.note}</p>
+        </Step>
+      )}
+      <p className="text-xs text-t2">
+        Prompts, answers and tool arguments are never read from the spans. Only names, ids, token counts, timings and outcomes are stored.
+      </p>
+    </div>
+  );
+}
+
+function ConnectCard({ agents, loaded }) {
+  const [shown, setShown] = useState(false);
+  const key = getStoredKey();
+  const endpoint = typeof window === "undefined" ? "" : window.location.origin;
+  const latest = agents.reduce((max, a) => Math.max(max, parseTime(a.last_seen)?.getTime() ?? 0), 0);
+  const masked = key ? `${key.slice(0, 6)}${"•".repeat(10)}` : "";
+
+  return (
+    <Card>
+      <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <Field label="Server" value={endpoint} />
+        <Field
+          label="API key"
+          value={shown ? key : masked}
+          copyValue={key}
+          action={<button onClick={() => setShown((s) => !s)} className="text-xs text-t2 hover:text-t1">{shown ? "Hide" : "Show"}</button>}
+        />
+        <div className="flex items-center gap-2 text-[13px] text-t2 sm:pb-1.5">
+          {loaded && (
+            <>
+              <Dot tone={agents.length ? "ok" : "idle"} />
+              {agents.length
+                ? `${agents.length} agent${agents.length === 1 ? "" : "s"} reporting · last run ${timeSince(new Date(latest).toISOString())}`
+                : "Waiting for the first run"}
+            </>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Field({ label, value, copyValue, action }) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-t3">{label}</p>
+        {action}
+      </div>
+      <div className="mt-1 flex items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-mono text-xs text-t1">{value || "—"}</code>
+        <CopyButton text={copyValue ?? value} />
+      </div>
+    </div>
+  );
+}
+
 export default function IntegrationsPage() {
-  const [platform, setPlatform] = useState("python");
+  const [platform, setPlatform] = useState("hermes");
+  const [agents, setAgents] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const endpoint = typeof window === "undefined" ? "http://localhost:8099" : window.location.origin;
+
+  usePolling(async () => {
+    try {
+      const { data } = await getAgents();
+      setAgents(data);
+    } catch {
+      // The connection line stays as it was; the rest of the page does not depend on it.
+    } finally {
+      setLoaded(true);
+    }
+  }, 10_000);
 
   return (
     <AppLayout>
       <Seo
         title="Integrations | AgentMetrics"
-        description="Connect your AI agents to AgentMetrics with Python, JavaScript, or OpenClaw."
+        description="Connect your AI agents to AgentMetrics: Hermes, OpenClaw, or any framework through OpenTelemetry."
         path="/connect"
         app
         robots="noindex,nofollow"
@@ -602,36 +428,38 @@ export default function IntegrationsPage() {
 
       <div className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 sm:px-6">
         <PageHeader title="Integrations" />
+        <ConnectCard agents={agents} loaded={loaded} />
 
         <Card pad={false}>
-          <div className="overflow-x-auto border-b border-[var(--border)]">
-            <div className="flex min-w-max items-center gap-0.5 p-1.5">
-              {PLATFORMS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setPlatform(p.id)}
-                  className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
-                    platform === p.id ? "bg-[var(--surface-2)] text-t1" : "text-t2 hover:text-t1"
-                  }`}
-                >
-                  {p.icon}
-                  {p.label}
-                </button>
-              ))}
-            </div>
+          <div className="space-y-3 border-b border-[var(--border)] p-3">
+            {GROUPS.map((group) => (
+              <div key={group.title} className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <p className="w-32 shrink-0 text-xs text-t3">{group.title}</p>
+                {group.items.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => setPlatform(p.id)}
+                    title={STATUS[p.status].hint}
+                    className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+                      platform === p.id ? "bg-[var(--surface-2)] text-t1" : "text-t2 hover:text-t1"
+                    }`}
+                  >
+                    {p.logo}
+                    {p.label}
+                    {p.status !== "verified" && <span className="rounded border border-[var(--border)] px-1 text-[10px] font-normal text-t3">{STATUS[p.status].label}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
           </div>
 
           <div className="p-5">
+            {platform === "hermes" && <HermesContent />}
+            {platform === "openclaw" && <OpenClawContent />}
+            {platform === "otlp" && <OpenTelemetryContent endpoint={endpoint} />}
+            {FRAMEWORKS[platform] && <OpenTelemetryContent framework={FRAMEWORKS[platform]} endpoint={endpoint} />}
             {platform === "python" && <PythonContent />}
             {platform === "javascript" && <JavaScriptContent />}
-            {platform === "openclaw" && <OpenClawContent />}
-            {platform === "langchain" && <LangChainContent />}
-            {platform === "crewai" && <CrewAIContent />}
-            {platform === "llamaindex" && <LlamaIndexContent />}
-            {platform === "autogen" && <AutoGenContent />}
-            {platform === "openai-agents" && <OpenAIAgentsContent />}
-            {platform === "anthropic" && <AnthropicContent />}
-            {platform === "hermes" && <HermesContent />}
           </div>
         </Card>
       </div>
