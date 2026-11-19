@@ -106,7 +106,7 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
 #
 # OpenClaw posts its own activity events, so its runs are skipped to avoid duplicates.
 def _publish_activity(org_id: str, item: EventCreate) -> None:
-    if item.platform == "openclaw":
+    if item.platform == "openclaw" or classify(item.event_name, item.kind) != "run":
         return
     store.publish(
         org_id,
@@ -312,6 +312,20 @@ def ingest_events_batch(
                 ),
             )
 
+    accepted, refused = store_events(db, org, parsed, background_tasks)
+    return BatchEventResponse(status="accepted", accepted=accepted, rejected=rejected + refused)
+
+
+# Store validated events, skipping ones already stored. Shared by the batch endpoint and the
+# OTLP endpoint. Returns how many were accepted (including repeats) and how many failed to store.
+def store_events(
+    db: Session,
+    org: Organization,
+    parsed: list[EventCreate],
+    background_tasks: BackgroundTasks,
+) -> tuple[int, int]:
+    rejected = 0
+
     # Keys are seeded from the DB, then extended as the batch is processed so duplicates
     # inside one batch are caught too. See _find_existing_event for the key definition.
     seen: set[tuple[str, ...]] = set()
@@ -372,4 +386,4 @@ def ingest_events_batch(
             _publish_activity(str(org.id), item)
         background_tasks.add_task(_run_realtime_alerts, str(org.id))
 
-    return BatchEventResponse(status="accepted", accepted=accepted, rejected=rejected)
+    return accepted, rejected

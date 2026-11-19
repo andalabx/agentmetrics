@@ -32,6 +32,7 @@ from app.routers import (
     events,
     fleet,
     infra,
+    otlp,
     recommendations,
     runs,
     slo,
@@ -406,6 +407,7 @@ async def security_headers(
 
 app.include_router(auth.router, prefix="/v1")
 app.include_router(events.router, prefix="/v1")
+app.include_router(otlp.router, prefix="/v1")
 app.include_router(agents.router, prefix="/v1")
 app.include_router(recommendations.router, prefix="/v1")
 app.include_router(alerts.router, prefix="/v1")
