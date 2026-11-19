@@ -113,7 +113,7 @@ LlamaIndexInstrumentor().instrument(tracer_provider=provider)`,
     code: `from openinference.instrumentation.autogen_agentchat import AutogenAgentChatInstrumentor
 
 AutogenAgentChatInstrumentor().instrument(tracer_provider=provider)`,
-    note: "Set the model name exactly as it is priced (for example gpt-4o-mini) so cost can be worked out.",
+    note: "Set the model name exactly as it is priced (for example gpt-4o-mini) so cost can be worked out. AutoGen also emits its own spans when a tracer provider is set, so tool and agent steps appear twice; totals are not affected.",
   },
   crewai: {
     label: "CrewAI",

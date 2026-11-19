@@ -201,6 +201,10 @@ def translate(request: ExportTraceServiceRequest) -> Translated:
                     rejected += 1
                     continue
                 attrs = _attrs(span.attributes)
+                # Building an agent is setup, not work. AutoGen reports it as a trace of its
+                # own, which would otherwise show up as a run that did nothing.
+                if str(attrs.get("gen_ai.operation.name", "")).lower() == "create_agent":
+                    continue
                 start_ms = span.start_time_unix_nano // 1_000_000
                 end_ms = max(span.end_time_unix_nano // 1_000_000, start_ms)
                 error = _error_text(span)

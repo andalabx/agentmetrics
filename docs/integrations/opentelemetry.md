@@ -56,7 +56,7 @@ Things to know:
 - **LlamaIndex:** token counts are only recorded for calls that are not streamed, and `FunctionAgent` streams by default. Pass `streaming=False` to get tokens and cost.
 - **OpenAI Agents:** the SDK also sends its traces to OpenAI. Call `set_trace_processors([])` from `agents.tracing` before instrumenting if you do not want that.
 - **CrewAI:** its instrumentor reports the crew, agents and tools, but the model calls underneath go through the provider's own SDK. Instrument that SDK too (`OpenAIInstrumentor` for OpenAI models) or runs will show no model, tokens or cost. CrewAI needs Python 3.10 to 3.13.
-- **AutoGen:** use the model name as it appears in the price table (for example `gpt-4o-mini`) so cost can be worked out.
+- **AutoGen:** use the model name as it appears in the price table (for example `gpt-4o-mini`) so cost can be worked out. AutoGen also emits its own OpenTelemetry spans whenever a tracer provider is set, so an agent run shows its tool and agent steps twice (once from each source). Totals are not affected.
 
 ## What becomes a run
 

@@ -25,13 +25,18 @@ def _kv(key, value):
     return KeyValue(key=key, value=v)
 
 
-def _export(spans, service="research-bot", extra_resource=None):
+def _export(
+    spans,
+    service="research-bot",
+    extra_resource=None,
+    scope_name="openinference.instrumentation.langchain",
+):
     req = ExportTraceServiceRequest()
     rs = req.resource_spans.add()
     for k, v in {"service.name": service, **(extra_resource or {})}.items():
         rs.resource.attributes.append(_kv(k, v))
     scope = rs.scope_spans.add()
-    scope.scope.name = "openinference.instrumentation.langchain"
+    scope.scope.name = scope_name
     for s in spans:
         span = scope.spans.add()
         span.trace_id = bytes.fromhex(s.get("trace", TRACE))
@@ -288,3 +293,13 @@ def test_only_the_first_line_of_a_traceback_is_kept(client):
     _post(client, _export([{"id": ROOT, "error": message}]))
     stored = client.get("/v1/runs").json()["runs"][0]["error_message"]
     assert stored.startswith("ValueError('bad input')") and "/home/someone" not in stored
+
+
+def test_creating_an_agent_is_not_a_run(client):
+    setup = {
+        "id": ROOT,
+        "name": "create_agent researcher",
+        "attrs": {"gen_ai.operation.name": "create_agent"},
+    }
+    _post(client, _export([setup], scope_name="autogen-core"))
+    assert client.get("/v1/runs").json()["total"] == 0
