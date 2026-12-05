@@ -113,9 +113,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: npm-dists
-          path: |
-            packages/js/dist/
-            packages/integrations/openclaw/dist/
+          path: packages/js/dist/
 
   publish-npm-agentmetrics:
     needs: build-npm
@@ -134,10 +132,13 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
       - run: npm install -g npm@11.21.2
+      # An artifact holds only the contents of the folder it was made from, so it is restored into
+      # that folder. Without dist/ the published package cannot be loaded.
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: npm-dists, path: . }
+        with: { name: npm-dists, path: packages/js/dist }
       - name: Publish agentmetrics
         run: |
+          test -f packages/js/dist/index.js || { echo "packages/js/dist/index.js is missing"; exit 1; }
           VERSION=$(node -p "require('./packages/js/package.json').version")
           if npm view agentmetrics@$VERSION --json > /dev/null 2>&1; then
             echo "agentmetrics@$VERSION already published, skipping"
@@ -146,7 +147,6 @@ jobs:
           fi
 
   publish-npm-openclaw:
-    needs: build-npm
     if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
     runs-on: ubuntu-latest
     environment: npm
@@ -162,8 +162,6 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
       - run: npm install -g npm@11.21.2
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: npm-dists, path: . }
       - name: Publish agentmetrics-openclaw
         run: |
           VERSION=$(node -p "require('./packages/integrations/openclaw/package.json').version")
