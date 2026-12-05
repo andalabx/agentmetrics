@@ -24,7 +24,7 @@ members = [
 
 [[package]]
 name = "agentmetrics"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/python" }
 dependencies = [
     { name = "agentmetrics-shared" },
@@ -39,7 +39,7 @@ requires-dist = [
 
 [[package]]
 name = "agentmetrics-server"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "api" }
 dependencies = [
     { name = "agentmetrics-shared" },
@@ -77,7 +77,7 @@ provides-extras = ["postgres"]
 
 [[package]]
 name = "agentmetrics-shared"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/shared/python" }
 
 [[package]]

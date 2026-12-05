@@ -1,6 +1,6 @@
 {
   "name": "agentmetrics",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Monitor your AI agents. Track cost, latency, and errors in two lines of code.",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
