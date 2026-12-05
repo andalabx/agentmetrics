@@ -22,7 +22,7 @@ Everything runs on your own machine or server and nothing ever leaves your infra
 
 - **One decorator** in Python or one function call in JS, and any agent is instrumented in under a minute
 - **SQLite by default**, works on your laptop with no database setup
-- **Live dashboard on `:3099`**, REST API on `:8099`
+- **Live dashboard** on `:3099` with Docker, or on `:8099` when you install with pip. The REST API is always on `:8099`
 - **One API key**, printed on first start (and saved to `~/.config/agentmetrics/initial_api_key`), used by both the SDKs and the dashboard
 - **Always running** — install as a system service so it survives reboots and crashes without Docker
 
@@ -41,6 +41,12 @@ docker compose up
 Dashboard → **http://localhost:3099**  
 API docs → **http://localhost:8099/docs** (only when `ENVIRONMENT=development`)
 
+The server prints your API key the first time it starts. Read it from the logs, then paste it into the dashboard and into your agents:
+
+```bash
+docker compose logs api | grep "am_"
+```
+
 ---
 
 ### Without Docker
@@ -52,9 +58,12 @@ pip install agentmetrics-server
 agentmetrics-server
 ```
 
-To keep it running permanently so it survives reboots and crashes, install it as a system service instead:
+The server prints your API key the first time it starts and saves it to `~/.config/agentmetrics/initial_api_key`. The dashboard is served by the server itself: open **http://localhost:8099** and paste the key.
+
+To keep it running permanently so it survives reboots and crashes, install it as a system service instead. The `agentmetrics` command that does this comes with the Python package, so install that as well:
 
 ```bash
+pip install agentmetrics
 agentmetrics install
 ```
 
@@ -111,7 +120,7 @@ pip install agentmetrics
 ```python
 import agentmetrics
 
-agentmetrics.configure(base_url="http://localhost:8099")
+agentmetrics.configure(api_key="am_your_key", base_url="http://localhost:8099")
 
 @agentmetrics.track(agent_id="my-agent")
 def run(task: str) -> str:
@@ -129,7 +138,7 @@ npm install agentmetrics
 ```typescript
 import agentmetrics from "agentmetrics";
 
-agentmetrics.configure({ baseUrl: "http://localhost:8099" });
+agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
 
 const result = await agentmetrics.track("my-agent", async () => {
   return await callLLM(prompt);
@@ -137,6 +146,10 @@ const result = await agentmetrics.track("my-agent", async () => {
 ```
 
 Every invocation reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed.
+
+### Agent and server on different machines
+
+Use the API key the server printed on first start, and the server's address as `base_url` (Python) or `baseUrl` (JavaScript). Both SDKs refuse plain `http://` to a host outside your local network, because the key and your run data would travel unencrypted. Put the server behind HTTPS and use the `https://` address. On a private network you trust, you can opt out with `allow_insecure=True` (Python), `allowInsecure: true` (JavaScript) or `AGENTMETRICS_ALLOW_INSECURE=1`.
 
 ---
 

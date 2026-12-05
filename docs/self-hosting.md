@@ -20,14 +20,14 @@ On first run, the server prints a one-time API key to stderr and saves it to `~/
 ```
 ============================================================
   AgentMetrics is ready
-  Dashboard : http://localhost:3099
+  Dashboard : http://localhost:8099
 
   API Key   : am_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   Key saved : ~/.config/agentmetrics/initial_api_key
 ============================================================
 ```
 
-Open the dashboard at `http://localhost:3099`, paste the key, and you're done.
+Open the dashboard at `http://localhost:8099`, which the server serves itself, paste the key, and you're done. (With Docker Compose the dashboard is a separate container on `:3099`.)
 
 The database is stored at `~/.local/share/agentmetrics/agentmetrics.db` (Linux/macOS) or `%APPDATA%\agentmetrics\agentmetrics.db` (Windows).
 
@@ -65,6 +65,12 @@ bind_host=0.0.0.0
 ```
 
 ## Running as a System Service
+
+The `agentmetrics` command comes with the Python package, not the server package, so install it first:
+
+```bash
+pip install agentmetrics
+```
 
 ### Linux (systemd)
 
