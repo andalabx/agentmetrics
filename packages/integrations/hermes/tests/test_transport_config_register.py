@@ -150,25 +150,25 @@ class Ctx:
         self.hooks[name] = fn
 
 
-def test_register_only_hooks_hermes_defines(monkeypatch):
+def test_register_hooks_up_every_declared_hook(monkeypatch):
     monkeypatch.setattr(
         plugin.Config, "load", classmethod(lambda cls: Config(api_key="am_test_key_1234567890"))
-    )
-    monkeypatch.setattr(
-        plugin, "_valid_hooks", lambda: {"pre_llm_call", "post_llm_call", "post_tool_call"}
     )
     monkeypatch.setattr(plugin.Transport, "start", lambda self: None)
     ctx = Ctx()
     plugin.register(ctx)
-    assert set(ctx.hooks) == {"pre_llm_call", "post_llm_call", "post_tool_call"}
+    assert set(ctx.hooks) == set(plugin._HOOKS)
+    assert all(fn is not plugin._ignore for fn in ctx.hooks.values())
 
 
-def test_register_does_nothing_when_disabled_or_without_a_key(monkeypatch):
+def test_an_unconfigured_plugin_registers_hooks_that_do_nothing(monkeypatch):
     for cfg in (Config(enabled=False, api_key="am_test_key_1234567890"), Config(api_key="")):
         monkeypatch.setattr(plugin.Config, "load", classmethod(lambda cls, c=cfg: c))
         ctx = Ctx()
         plugin.register(ctx)
-        assert ctx.hooks == {}
+        assert set(ctx.hooks) == set(plugin._HOOKS)
+        assert all(fn is plugin._ignore for fn in ctx.hooks.values())
+        assert ctx.hooks["post_tool_call"](tool_name="x") is None
 
 
 def test_the_manifest_lists_exactly_the_hooks_the_collector_handles():

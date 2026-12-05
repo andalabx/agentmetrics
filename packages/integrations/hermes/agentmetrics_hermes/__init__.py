@@ -33,44 +33,57 @@ logger = logging.getLogger(__name__)
 _transport: Transport | None = None
 
 
-def _valid_hooks() -> set[str] | None:
-    try:
-        from hermes_cli.plugins import VALID_HOOKS  # type: ignore[import-not-found]  # only exists inside a running Hermes
+# The hooks this plugin declares in plugin.yaml, in the order Hermes fires them.
+_HOOKS = (
+    "pre_llm_call",
+    "post_llm_call",
+    "pre_api_request",
+    "post_api_request",
+    "api_request_error",
+    "pre_auxiliary_call",
+    "post_auxiliary_call",
+    "pre_tool_call",
+    "post_tool_call",
+    "subagent_start",
+    "subagent_stop",
+    "on_session_end",
+    "agent_loop_stopped",
+)
 
-        return set(VALID_HOOKS)
-    except Exception:
-        return None
+
+def _ignore(**_kwargs: Any) -> None:
+    return None
 
 
 # Hermes plugin entry point, called once at startup.
 def register(ctx: Any) -> None:
     global _transport
     cfg = Config.load()
+    handlers: dict[str, Any] = dict.fromkeys(_HOOKS, _ignore)
+    transport: Transport | None = None
     if not cfg.enabled:
         logger.info("agentmetrics: disabled (plugins.agentmetrics.enabled is false)")
-        return
-    if not cfg.api_key:
+    elif not cfg.api_key:
         logger.warning(
             "agentmetrics: no API key; set plugins.agentmetrics.api_key or AGENTMETRICS_API_KEY"
         )
-        return
+    else:
+        transport = Transport(cfg)
+        transport.start()
+        handlers.update(Collector(cfg, transport).handlers())
 
-    transport = Transport(cfg)
-    transport.start()
-    handlers = Collector(cfg, transport).handlers()
-
-    known = _valid_hooks()
+    # Every declared hook is registered even when unconfigured, so the manifest always matches
+    # what register() does; an unconfigured plugin just ignores what it is told.
     registered = []
-    for name, handler in handlers.items():
-        # Hermes warns about every hook it does not define, so register only the ones it has.
-        if known is not None and name not in known:
-            continue
+    for name in _HOOKS:
         try:
-            ctx.register_hook(name, handler)
+            ctx.register_hook(name, handlers[name])
             registered.append(name)
         except Exception:
             logger.exception("agentmetrics: could not register hook %s", name)
 
+    if transport is None:
+        return
     _transport = transport
     logger.info(
         "agentmetrics: sending agent %r to %s (%d hooks)",
