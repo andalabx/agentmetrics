@@ -1,0 +1,26 @@
+# Entry for the Hermes plugin catalog (NousResearch/hermes-agent, plugin-catalog/agentmetrics.yaml).
+# Submitted by pull request; set `sha` to the commit being submitted and `version` to match it.
+name: agentmetrics
+description: Traces every Hermes turn on your own AgentMetrics server: one run with its totals and a step for each model request, tool call and subagent.
+repo: https://github.com/andalabx/agentmetrics
+subdir: packages/integrations/hermes/agentmetrics_hermes
+version: "0.3.0"
+sha: "<40-character commit sha>"
+requires_hermes: ">=0.23.1"
+capabilities:
+  tools: []
+  middleware: []
+  hooks:
+    - pre_llm_call
+    - post_llm_call
+    - pre_api_request
+    - post_api_request
+    - api_request_error
+    - pre_auxiliary_call
+    - post_auxiliary_call
+    - pre_tool_call
+    - post_tool_call
+    - subagent_start
+    - subagent_stop
+    - on_session_end
+    - agent_loop_stopped
