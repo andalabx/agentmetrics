@@ -20,11 +20,27 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install build
+      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
+        with:
+          node-version: "20"
+      # The server serves the dashboard itself when pip installs it, so the built dashboard has
+      # to be inside the wheel. An empty VITE_API_URL makes it call the server it is served from.
+      - name: Build the dashboard into the server package
+        working-directory: dashboard
+        env:
+          VITE_API_URL: ""
+        run: |
+          npm ci
+          npm run build
+          rm -rf ../api/app/static
+          cp -r dist ../api/app/static
       - name: Build all packages
         run: |
           python -m build packages/shared/python
           python -m build packages/python
           python -m build api
+      - name: Check the server wheel carries the dashboard
+        run: unzip -l api/dist/*.whl | grep -q "app/static/index.html"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: dists

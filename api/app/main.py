@@ -362,7 +362,10 @@ def _print_key_banner(raw_key: str) -> None:
 
     print(f"\n{sep}", file=sys.stderr, flush=True)
     print("  AgentMetrics is ready", file=sys.stderr, flush=True)
-    print(f"  Dashboard : {settings.FRONTEND_URL}", file=sys.stderr, flush=True)
+    # A pip install serves the bundled dashboard on the API port; only Docker and the dev
+    # server run it separately on FRONTEND_URL.
+    dashboard_url = settings.API_URL if _static_dir.is_dir() else settings.FRONTEND_URL
+    print(f"  Dashboard : {dashboard_url}", file=sys.stderr, flush=True)
     if _IS_DEV:
         print(f"  API docs  : {settings.API_URL}/docs", file=sys.stderr, flush=True)
     print("", file=sys.stderr, flush=True)

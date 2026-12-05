@@ -36,13 +36,29 @@ def test_key_banner_honors_key_file_override(tmp_path, monkeypatch, capsys):
     assert "Save this key" in capsys.readouterr().err
 
 
+def test_key_banner_points_at_the_dashboard_that_is_actually_served(tmp_path, monkeypatch, capsys):
+    import app.main as main
+
+    monkeypatch.setenv("AGENTMETRICS_KEY_FILE", "")
+    static = tmp_path / "static"
+    static.mkdir()
+
+    monkeypatch.setattr(main, "_static_dir", static)
+    main._print_key_banner("am_a")
+    assert f"Dashboard : {main.settings.API_URL}" in capsys.readouterr().err
+
+    monkeypatch.setattr(main, "_static_dir", tmp_path / "missing")
+    main._print_key_banner("am_b")
+    assert f"Dashboard : {main.settings.FRONTEND_URL}" in capsys.readouterr().err
+
+
 def test_interactive_docs_and_schema_are_off_by_default(client):
-    # When the dashboard is bundled, unknown paths return its index page, so check the content,
-    # not just the status code.
+    # Unknown paths return the dashboard's index page when it is bundled and a JSON 404 when it
+    # is not, so check the content for the docs pages and the schema, not the status or type.
     for path in ("/docs", "/redoc", "/openapi.json"):
-        r = client.get(path)
-        assert "swagger" not in r.text.lower() and "redoc" not in r.text.lower(), path
-        assert not r.headers.get("content-type", "").startswith("application/json"), path
+        body = client.get(path).text.lower()
+        assert "swagger" not in body and "redoc" not in body, path
+        assert "openapi" not in body and '"paths"' not in body, path
 
 
 def test_dev_cors_origins_are_not_allowed_by_default(client):
