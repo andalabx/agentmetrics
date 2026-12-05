@@ -4,10 +4,10 @@ Traces every OpenClaw run on your own AgentMetrics server: one run with its tota
 
 ## Install
 
-From a checkout of the AgentMetrics repo (the plugin is plain JavaScript: no build step, no dependencies):
+Install it from npm. `--force` confirms a source outside ClawHub, and `--accept-capabilities` accepts the hooks the plugin declares (the plugin is plain JavaScript: no build step, no dependencies):
 
 ```bash
-openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities
+openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities
 ```
 
 Enable it in `~/.openclaw/openclaw.json`:

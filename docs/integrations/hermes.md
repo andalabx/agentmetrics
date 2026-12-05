@@ -1,95 +1,70 @@
-# Hermes Integration
+# Hermes
 
-Track cost, latency, token usage, security events, and errors for agents running under the Hermes plugin framework.
+Turns every Hermes turn into a trace on your own [AgentMetrics](../../README.md) server.
 
-## Overview
-
-Hermes is a Claude Code plugin framework. The AgentMetrics Hermes integration is a native Python plugin that instruments the Hermes runtime, tracking each agent session end-to-end with automatic WAL-backed delivery, PII redaction, and security audit fields.
+- One **run** per turn (`agent_end`): duration, tokens, cache tokens, steps, status.
+- A **step** for every model request (`chat`), tool call (`execute_tool`) and delegated subagent (`invoke_agent`), nested the way they ran.
+- Built on Hermes's documented observer hooks (`hermes.observer.v1`): `turn_id`, `api_request_id`, `tool_call_id` and the parent/child session ids tie the pieces together.
+- Standard library only. It runs from a plain plugin directory and needs nothing installed into Hermes.
 
 ## Install
 
 ```bash
-pip install agentmetrics-hermes
+hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable
 ```
 
-The Hermes plugin is auto-discovered via the `hermes_agent.plugins` entry-point — no import or code change needed.
+Hermes clones the repository, installs the plugin from its subfolder into `~/.hermes/plugins/agentmetrics` and turns it on. Pin a release with `--ref <40-character commit sha>`.
 
-## Configuration
-
-Add to your `~/.hermes/config.yaml`:
+Point it at your server in `~/.hermes/config.yaml`:
 
 ```yaml
 plugins:
   agentmetrics:
-    enabled: true
     endpoint: http://localhost:8099
-    api_key: am_your_key_here
-  enabled:
-    - agentmetrics
+    api_key: am_your_key
+    agent_id: my-agent        # optional, default "hermes"
+    environment: production   # optional
+    capture_content: false    # see below
 ```
 
-Environment variable equivalents (take precedence over the file):
+Restart the gateway or CLI session. `hermes plugins list` should show `agentmetrics` as enabled.
 
-| Variable | Description |
-|---|---|
-| `AGENTMETRICS_API_KEY` | API key |
-| `AGENTMETRICS_URL` | Server URL (default: `http://localhost:8099`) |
-| `AGENTMETRICS_AGENT_ID` | Agent identifier |
-| `AGENTMETRICS_ENVIRONMENT` | Deployment environment |
+`AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file.
 
-## What Gets Tracked
+Update with `hermes plugins update agentmetrics` and remove with `hermes plugins remove agentmetrics`.
 
-| Metric | Source |
-|---|---|
-| Input / output tokens | LLM usage per session |
-| Cache read / write tokens | Prompt cache statistics |
-| Cost (USD) | Computed from model pricing (via `agentmetrics-shared`) |
-| Latency (ms) | Session start → end wall-clock time |
-| Tool calls & errors | Per-step tool tracking |
-| Skills loaded | Hermes plugin lifecycle events |
-| Memory writes | Hermes memory API calls |
-| Session searches | Memory search calls |
-| Delegation depth | Sub-agent invocation depth |
-| Secrets blocked | Credentials redacted by the pipeline |
-| PII detected | Personally identifiable information flagged |
-| Error messages | Exception messages (secrets scrubbed) |
-| LLM calls | Number of model API requests |
+To install by hand instead, copy the `agentmetrics_hermes` folder to `~/.hermes/plugins/agentmetrics` and add `agentmetrics` under `plugins.enabled`.
 
-## WAL (Write-Ahead Log)
+## What it sends
 
-Events are written to a local WAL file before transmission to ensure delivery even when the server is unreachable. The WAL is stored at:
+| Hermes hook | Becomes |
+| --- | --- |
+| `pre_llm_call` / `post_llm_call` | the run (`agent_end`) for the turn |
+| `pre_api_request` / `post_api_request` / `api_request_error` | a `chat` step: model, provider, tokens (input, output, cache read/write, reasoning), latency, time to first token, finish reason, retry and status code on errors |
+| `pre_auxiliary_call` / `post_auxiliary_call` | a `chat` step marked with its task (titles, compression, vision) |
+| `pre_tool_call` / `post_tool_call` | an `execute_tool` step: tool, duration, outcome (ok, error, blocked, cancelled) |
+| `subagent_start` / `subagent_stop` | an `invoke_agent` step; the child's own steps nest under it and its tokens roll up into the parent run |
+| `on_session_end` / `agent_loop_stopped` | closes an interrupted turn as `cancelled` |
 
-```
-~/.hermes/agentmetrics-wal.jsonl
-```
+A run is `success`, `failed` (no model request produced an answer, or the last one failed) or `cancelled` (interrupted or stopped).
 
-The WAL directory is created with `chmod 0700` — only the current user can read it. Events are retried automatically on the next flush cycle. Recovered events emit an `audit_wal_recovery` event that increments the `wal_recovered_count` pipeline counter in the dashboard.
+Hermes fires no end hook for a turn that dies on a hard API error (a wrong model id, for example). After a failed request the plugin waits 15 seconds for a retry or a fallback model; if nothing follows it closes the run as `failed` with the error text.
 
-## Security Audit Events
+## Privacy
 
-The Hermes plugin emits structured audit events that are tracked in the dashboard pipeline health view:
+By default only metadata leaves the machine: names, ids, token counts, timings, outcomes and short error text. Error text is scrubbed for credentials.
 
-| Event name | Meaning | Dashboard counter |
-|---|---|---|
-| `audit_wal_recovery` | Events recovered from WAL after an outage | `wal_recovered_count` |
-| `audit_access_denied` | Plugin action blocked by policy | `access_denied_count` |
-| `audit_dlq_alert` | Event could not be delivered after retries | `dlq_alert_count` |
+`capture_content: true` also sends the user message, the final answer, tool arguments and tool results, scrubbed for credentials and cut to a few thousand characters. Turn it on only for agents whose content you are willing to store.
 
-## Infrastructure Metrics
+## Delivery
 
-The Hermes plugin can forward host-level metrics to `/v1/infra/metrics`, correlating CPU, memory, and network usage with agent runs via `host_id`.
+Events are queued in memory and sent in batches by a background thread, so a slow or unreachable server never slows the agent. Failed batches retry with backoff and are dropped after the last retry; a rejected API key drops without retrying. The queue holds 5,000 events and drops the newest beyond that. Event ids are stable, so the server ignores any repeat.
 
-To enable, add to your config:
+## Development
 
-```yaml
-infra_metrics:
-  enabled: true
-  interval_s: 30
+```bash
+pip install pytest
+PYTHONPATH=. pytest tests
 ```
 
-## Notes
-
-- The plugin is idempotent — safe to load multiple times.
-- Circuit breaker: after 5 consecutive delivery failures the plugin backs off for 60s.
-- Dead-letter queue: events that cannot be delivered after 10 retries are written to `~/.hermes/agentmetrics-dlq.json` and an `audit_dlq_alert` event is emitted.
-- Each agent session maps to one run in the dashboard.
+Tests replay hook payloads shaped like Hermes's own call sites and check the exact events produced.

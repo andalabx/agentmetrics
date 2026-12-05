@@ -8,7 +8,11 @@
   "repository": { "type": "git", "url": "git+https://github.com/andalabx/agentmetrics.git" },
   "keywords": ["openclaw", "agentmetrics", "observability", "ai-agents", "tracing"],
   "exports": { ".": "./index.js" },
-  "openclaw": { "extensions": ["./index.js"] },
+  "openclaw": {
+    "extensions": ["./index.js"],
+    "compat": { "pluginApi": ">=2026.3.2" },
+    "build": { "openclawVersion": "2026.11.3" }
+  },
   "files": ["index.js", "collector.js", "config.js", "redact.js", "transport.js", "openclaw.plugin.json", "README.md"],
   "scripts": { "test": "node --test \"tests/*.test.js\"" },
   "engines": { "node": ">=20" },

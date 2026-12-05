@@ -10,16 +10,15 @@ Turns every Hermes turn into a trace on your own [AgentMetrics](../../../README.
 ## Install
 
 ```bash
-mkdir -p ~/.hermes/plugins
-cp -r agentmetrics_hermes ~/.hermes/plugins/agentmetrics
+hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable
 ```
 
-Enable it in `~/.hermes/config.yaml` (general plugins are opt-in):
+Hermes clones the repository, installs the plugin from its subfolder into `~/.hermes/plugins/agentmetrics` and turns it on. Pin a release with `--ref <40-character commit sha>`.
+
+Point it at your server in `~/.hermes/config.yaml`:
 
 ```yaml
 plugins:
-  enabled:
-    - agentmetrics
   agentmetrics:
     endpoint: http://localhost:8099
     api_key: am_your_key
@@ -32,13 +31,9 @@ Restart the gateway or CLI session. `hermes plugins list` should show `agentmetr
 
 `AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file.
 
-Or let Hermes fetch it from the repository (the plugin lives in a subdirectory, which Hermes supports with `#`):
+Update with `hermes plugins update agentmetrics` and remove with `hermes plugins remove agentmetrics`.
 
-```bash
-hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable
-```
-
-It also installs as a pip package (`pip install ./packages/integrations/hermes`) that declares the `hermes_agent.plugins` entry point. Do not use both: when the same name comes from a directory and from pip, pip wins.
+To install by hand instead, copy the `agentmetrics_hermes` folder to `~/.hermes/plugins/agentmetrics` and add `agentmetrics` under `plugins.enabled`.
 
 ## What it sends
 
