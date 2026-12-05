@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { AgentMetrics } from "./tracker.js";
+import { AgentMetrics, observeStream } from "./tracker.js";
 
 function sentEvents(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
   return fetchMock.mock.calls.flatMap(([, init]) => {
@@ -38,5 +38,40 @@ describe("AgentMetrics", () => {
     expect(step?.["trace_id"]).toBe(run?.["trace_id"]);
     expect(tool?.["tool_names"]).toEqual(["lookup"]);
     expect(String(step?.["event_id"])).toMatch(/-step-0$/);
+  });
+});
+
+
+describe("observeStream", () => {
+  async function* chunks() {
+    yield { id: 1 };
+    yield { id: 2, usage: { prompt_tokens: 7, completion_tokens: 3 } };
+  }
+
+  it("shows the caller every chunk and reports usage once the stream ends", async () => {
+    const stream = Object.assign(chunks(), { controller: "kept" });
+    let usage: { prompt_tokens: number } | undefined;
+    const ended = vi.fn();
+    observeStream<{ id: number; usage?: { prompt_tokens: number } }>(
+      stream,
+      (chunk) => { if (chunk.usage) usage = chunk.usage; },
+      ended,
+    );
+
+    const seen: number[] = [];
+    for await (const chunk of stream) seen.push(chunk.id);
+
+    expect(seen).toEqual([1, 2]);
+    expect(usage?.prompt_tokens).toBe(7);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(stream.controller).toBe("kept");
+  });
+
+  it("still reports when the reader stops early", async () => {
+    const stream = chunks();
+    const ended = vi.fn();
+    observeStream(stream, () => {}, ended);
+    for await (const _chunk of stream) break;
+    expect(ended).toHaveBeenCalledTimes(1);
   });
 });

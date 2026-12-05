@@ -34,6 +34,8 @@ const run = agentmetrics.track("my-agent", async (task: string) => {
 const result = await run("summarize this document");
 ```
 
+`instrument()` counts tokens from streamed responses too. OpenAI only sends usage on a stream when the request sets `stream_options: { include_usage: true }`.
+
 ---
 
 ## API

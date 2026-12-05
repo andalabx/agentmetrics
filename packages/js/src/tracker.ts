@@ -144,6 +144,42 @@ function _roundMs(ms: number): number {
   return Math.round(ms * 100) / 100;
 }
 
+// Reads token usage from a streamed response as its chunks go by. The caller still receives every
+// chunk untouched, and the stream object keeps its own methods because only the iterator is wrapped.
+export function observeStream<T>(stream: unknown, onChunk: (chunk: T) => void, onEnd: () => void): void {
+  const target = stream as { [Symbol.asyncIterator]?: () => AsyncIterator<T> };
+  const original = target[Symbol.asyncIterator];
+  if (typeof original !== "function") return;
+  const bound = original.bind(target);
+  target[Symbol.asyncIterator] = async function* () {
+    try {
+      for await (const chunk of { [Symbol.asyncIterator]: bound }) {
+        onChunk(chunk);
+        yield chunk;
+      }
+    } finally {
+      onEnd();
+    }
+  };
+}
+
+interface OpenAIChunk {
+  usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
+}
+
+interface AnthropicEvent {
+  type?: string;
+  message?: { usage?: AnthropicUsage };
+  usage?: AnthropicUsage;
+}
+
+interface AnthropicUsage {
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_input_tokens?: number;
+  cache_creation_input_tokens?: number;
+}
+
 function stepEvent(
   ctx: RunContext,
   name: "step" | "execute_tool",
@@ -220,9 +256,25 @@ export class AgentMetrics {
       if (!orig) return;
       proto["create"] = async function (this: unknown, ...args: unknown[]) {
         const req = args[0] as { model?: string; stream?: boolean } | undefined;
-        if (req?.stream) return orig.apply(this, args);
         const ctx = _getCtx();
         const result = await orig.apply(this, args);
+        if (req?.stream) {
+          // OpenAI sends usage on the last chunk only when the request sets
+          // stream_options: { include_usage: true }.
+          let usage: OpenAIChunk["usage"];
+          observeStream<OpenAIChunk>(
+            result,
+            (chunk) => { if (chunk.usage) usage = chunk.usage; },
+            () => {
+              if (!ctx) return;
+              ctx.inputTokens += usage?.prompt_tokens ?? 0;
+              ctx.outputTokens += usage?.completion_tokens ?? 0;
+              ctx.llmCalls += 1;
+              if (!ctx.model && req.model) ctx.model = req.model;
+            },
+          );
+          return result;
+        }
         if (ctx) {
           const res = result as { usage?: { prompt_tokens?: number; completion_tokens?: number } };
           ctx.inputTokens += res.usage?.prompt_tokens ?? 0;
@@ -248,11 +300,34 @@ export class AgentMetrics {
       if (!orig) return;
       proto["create"] = async function (this: unknown, ...args: unknown[]) {
         const req = args[0] as { model?: string; stream?: boolean } | undefined;
-        if (req?.stream) return orig.apply(this, args);
         const ctx = _getCtx();
         const result = await orig.apply(this, args);
+        if (req?.stream) {
+          // The input count arrives with message_start; the output count grows through
+          // message_delta, so the last one is the total.
+          const seen: AnthropicUsage = {};
+          observeStream<AnthropicEvent>(
+            result,
+            (event) => {
+              if (event.type === "message_start") Object.assign(seen, event.message?.usage);
+              if (event.type === "message_delta" && event.usage?.output_tokens != null) {
+                seen.output_tokens = event.usage.output_tokens;
+              }
+            },
+            () => {
+              if (!ctx) return;
+              ctx.inputTokens += seen.input_tokens ?? 0;
+              ctx.outputTokens += seen.output_tokens ?? 0;
+              ctx.cacheReadTokens += seen.cache_read_input_tokens ?? 0;
+              ctx.cacheWriteTokens += seen.cache_creation_input_tokens ?? 0;
+              ctx.llmCalls += 1;
+              if (!ctx.model && req.model) ctx.model = req.model;
+            },
+          );
+          return result;
+        }
         if (ctx) {
-          const res = result as { usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } };
+          const res = result as { usage?: AnthropicUsage };
           ctx.inputTokens += res.usage?.input_tokens ?? 0;
           ctx.outputTokens += res.usage?.output_tokens ?? 0;
           ctx.cacheReadTokens += res.usage?.cache_read_input_tokens ?? 0;
