@@ -157,7 +157,7 @@ function PythonContent() {
   const install = `pip install agentmetrics`;
   const configure = `import agentmetrics
 
-agentmetrics.configure(base_url="http://localhost:8099")`;
+agentmetrics.configure(api_key="am_your_key", base_url="http://localhost:8099")`;
   const track = `@agentmetrics.track(agent_id="my-agent")
 def my_agent(task: str) -> str:
     # your agent logic here
@@ -199,7 +199,7 @@ function JavaScriptContent() {
   const configure = `import agentmetrics from "agentmetrics";
 
 // Call once at startup
-agentmetrics.configure({ baseUrl: "http://localhost:8099" });
+agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
 agentmetrics.instrument(); // auto-captures OpenAI + Anthropic tokens`;
   const track = `const myAgent = agentmetrics.track("my-agent", async (task) => {
   // Show steps and tool calls inside the run

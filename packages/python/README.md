@@ -23,7 +23,7 @@ Requires Python 3.9 or later.
 ```python
 import agentmetrics
 
-agentmetrics.configure(base_url="http://localhost:8099")
+agentmetrics.configure(api_key="am_your_key", base_url="http://localhost:8099")
 agentmetrics.instrument()  # auto-patches OpenAI, Anthropic, LiteLLM, and more
 
 @agentmetrics.track(agent_id="my-agent")
@@ -44,6 +44,7 @@ Call once at startup before any `@track` decorators execute.
 
 ```python
 agentmetrics.configure(
+    api_key="am_your_key",             # printed when the server first starts
     base_url="http://localhost:8099",  # AgentMetrics server address
     environment="production",          # optional, tags every run
     sample_rate=1.0,                   # optional, 0.0 to 1.0

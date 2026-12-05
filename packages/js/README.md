@@ -23,7 +23,7 @@ Requires Node.js 18 or later. Works with TypeScript, ESM, and CommonJS.
 ```typescript
 import agentmetrics from "agentmetrics";
 
-agentmetrics.configure({ baseUrl: "http://localhost:8099" });
+agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
 agentmetrics.instrument(); // auto-patches OpenAI and Anthropic
 
 const run = agentmetrics.track("my-agent", async (task: string) => {
@@ -46,6 +46,7 @@ Call once at startup before any `track()` wrappers execute.
 
 ```typescript
 agentmetrics.configure({
+  apiKey: "am_your_key",             // printed when the server first starts
   baseUrl: "http://localhost:8099",  // AgentMetrics server address
   sampleRate: 1.0,                   // optional, 0.0 to 1.0
 });
@@ -155,7 +156,7 @@ import agentmetrics, { type TrackOptions, type AgentMetricsOptions } from "agent
 ```javascript
 const agentmetrics = require("agentmetrics");
 
-agentmetrics.configure({ baseUrl: "http://localhost:8099" });
+agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
 agentmetrics.instrument();
 
 const run = agentmetrics.track("my-agent", async (task) => callLlm(task));

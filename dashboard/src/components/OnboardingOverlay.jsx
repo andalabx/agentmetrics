@@ -49,7 +49,7 @@ function getInstructions(framework) {
       return [
         { label: "1. Install", code: "pip install agentmetrics" },
         { label: "2. Configure & track", code: `import agentmetrics
-agentmetrics.configure(base_url="http://localhost:8099")
+agentmetrics.configure(api_key="am_your_key", base_url="http://localhost:8099")
 
 @agentmetrics.track(agent_id="my_agent")
 def my_agent(task):
@@ -60,7 +60,7 @@ def my_agent(task):
       return [
         { label: "1. Install", code: "npm install agentmetrics" },
         { label: "2. Configure & track", code: `import agentmetrics from "agentmetrics";
-agentmetrics.configure({ baseUrl: "http://localhost:8099" });
+agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
 
 const result = await agentmetrics.track("my_agent", async () => {
   // your agent logic
