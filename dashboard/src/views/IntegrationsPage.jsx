@@ -154,8 +154,7 @@ const GROUPS = [
 ];
 
 function PythonContent() {
-  const install = `# from a checkout of the AgentMetrics repo
-pip install ./packages/shared/python ./packages/python`;
+  const install = `pip install agentmetrics`;
   const configure = `import agentmetrics
 
 agentmetrics.configure(base_url="http://localhost:8099")`;
@@ -196,11 +195,7 @@ def my_agent(task):
 }
 
 function JavaScriptContent() {
-  const install = `# from a checkout of the AgentMetrics repo
-pnpm install && pnpm --filter agentmetrics build
-
-# then, in your project
-npm install /path/to/agentmetrics/packages/js`;
+  const install = `npm install agentmetrics`;
   const configure = `import agentmetrics from "agentmetrics";
 
 // Call once at startup
@@ -235,7 +230,7 @@ await myAgent(task);`;
 
 function OpenClawContent() {
   const install = `# from a checkout of the AgentMetrics repo
-openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities`;
+openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities`;
   const config = `// ~/.openclaw/openclaw.json (merge into your existing "plugins" block)
 {
   "plugins": {
@@ -277,13 +272,9 @@ openclaw plugins inspect agentmetrics`;
 }
 
 function HermesContent() {
-  const install = `# from a checkout of the AgentMetrics repo
-mkdir -p ~/.hermes/plugins
-cp -r packages/integrations/hermes/agentmetrics_hermes ~/.hermes/plugins/agentmetrics`;
+  const install = `hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable`;
   const config = `# ~/.hermes/config.yaml
 plugins:
-  enabled:
-    - agentmetrics
   agentmetrics:
     endpoint: http://localhost:8099
     api_key: am_your_key
@@ -295,13 +286,13 @@ hermes plugins list      # agentmetrics should show as enabled`;
   return (
     <div className="space-y-0">
       <p className="mb-5 text-[13px] text-t2">Each turn becomes one run with a step for every model request, tool call and subagent. Nothing to install in Hermes's environment.</p>
-      <Step number={1} title="Add the plugin">
+      <Step number={1} title="Install the plugin">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">It is a plain plugin directory (<Code>plugin.yaml</Code> plus Python), so no <Code>pip install</Code> is needed. A pip package that declares the <Code>hermes_agent.plugins</Code> entry point also works.</p>
+        <p className="text-xs text-t2">Hermes fetches it from the repository, installs it into <Code>~/.hermes/plugins/agentmetrics</Code> and enables it. Update with <Code>hermes plugins update agentmetrics</Code>.</p>
       </Step>
-      <Step number={2} title="Enable it and point it at your server">
+      <Step number={2} title="Point it at your server">
         <CodeBlock code={config} />
-        <p className="text-xs text-t2">General plugins stay off until they are listed under <Code>plugins.enabled</Code>. <Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the file.</p>
+        <p className="text-xs text-t2"><Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the file.</p>
       </Step>
       <Step number={3} title="Restart and talk to your agent">
         <CodeBlock code={restart} />

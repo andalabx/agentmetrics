@@ -47,7 +47,7 @@ function getInstructions(framework) {
   switch (framework) {
     case "python":
       return [
-        { label: "1. Install", code: "pip install ./packages/shared/python ./packages/python" },
+        { label: "1. Install", code: "pip install agentmetrics" },
         { label: "2. Configure & track", code: `import agentmetrics
 agentmetrics.configure(base_url="http://localhost:8099")
 
@@ -58,7 +58,7 @@ def my_agent(task):
       ];
     case "node":
       return [
-        { label: "1. Install", code: "npm install /path/to/agentmetrics/packages/js" },
+        { label: "1. Install", code: "npm install agentmetrics" },
         { label: "2. Configure & track", code: `import agentmetrics from "agentmetrics";
 agentmetrics.configure({ baseUrl: "http://localhost:8099" });
 
@@ -77,7 +77,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
       ];
     case "openclaw":
       return [
-        { label: "1. Install plugin", code: "openclaw plugins install --link ./packages/integrations/openclaw --accept-capabilities" },
+        { label: "1. Install plugin", code: "openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities" },
         { label: "2. Enable and configure", code: `# ~/.openclaw/openclaw.json
 "plugins": { "entries": { "agentmetrics": {
   "enabled": true,
@@ -89,10 +89,9 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
       ];
     case "hermes":
       return [
-        { label: "1. Add plugin", code: "cp -r packages/integrations/hermes/agentmetrics_hermes ~/.hermes/plugins/agentmetrics" },
-        { label: "2. Enable and configure", code: `# ~/.hermes/config.yaml
+        { label: "1. Install the plugin", code: "hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable" },
+        { label: "2. Configure", code: `# ~/.hermes/config.yaml
 plugins:
-  enabled: [agentmetrics]
   agentmetrics:
     endpoint: http://localhost:8099
     api_key: am_your_key
@@ -100,7 +99,7 @@ plugins:
 # Then restart the gateway.` },
       ];
     default:
-      return [{ label: "Install", code: "pip install ./packages/shared/python ./packages/python" }];
+      return [{ label: "Install", code: "pip install agentmetrics" }];
   }
 }
 
