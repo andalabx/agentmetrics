@@ -25,7 +25,6 @@ jobs:
           python -m build packages/shared/python
           python -m build packages/python
           python -m build api
-          python -m build packages/integrations/hermes
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: dists
@@ -33,7 +32,6 @@ jobs:
             packages/shared/python/dist/
             packages/python/dist/
             api/dist/
-            packages/integrations/*/dist/
 
   publish-agentmetrics:
     needs: build
@@ -78,21 +76,6 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
         with:
           packages-dir: dists/packages/shared/python/dist/
-          skip-existing: true
-
-  publish-hermes:
-    needs: build
-    if: vars.ALLOW_PUBLISH == 'true'  # publishing stays off until this repository variable is set
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
-        with: { name: dists, path: dists/ }
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1
-        with:
-          packages-dir: dists/packages/integrations/hermes/dist/
           skip-existing: true
 
   build-npm:
