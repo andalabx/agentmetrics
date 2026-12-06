@@ -5,7 +5,7 @@
 import logging
 import time
 import uuid
-from threading import Lock
+from threading import Lock, Timer
 from typing import Any
 
 from sqlalchemy import text
@@ -21,8 +21,10 @@ logger = logging.getLogger(__name__)
 # maintains independent state — alerts may fire N times per threshold breach.
 # Replace with a Redis-backed counter for multi-replica setups.
 _last_realtime_eval: dict[str, float] = {}
+# Organizations that already have one follow-up evaluation waiting for their window to end.
+_pending_followup: set[str] = set()
 _debounce_lock = Lock()
-_DEBOUNCE_SECONDS = 60
+_DEBOUNCE_SECONDS = 15
 
 # Map frontend metric names → metrics_hourly column names (migration 007)
 _METRIC_COLUMN = {
@@ -375,9 +377,30 @@ def _send_alert_notification(
     return dispatch_alert(db, rule["org_id"], rule, actual_value, threshold) > 0
 
 
+# Runs one more evaluation once a debounce window has ended. Tests replace this with a recorder.
+def _schedule_followup(org_id: str, delay: float) -> None:
+    timer = Timer(delay + 0.5, _run_followup, args=(org_id,))
+    timer.daemon = True
+    timer.start()
+
+
+def _run_followup(org_id: str) -> None:
+    from app.database import SessionLocal
+
+    with _debounce_lock:
+        _pending_followup.discard(org_id)
+    db = SessionLocal()
+    try:
+        evaluate_alerts_for_org(org_id, db)
+    finally:
+        db.close()
+
+
 # Real-time alert evaluation triggered on event ingestion.
 # Uses raw events directly (metrics_hourly isn't updated yet).
-# Debounced to at most once per minute per org to avoid evaluation on every event.
+# Evaluates at once, then at most once per window per org. Runs that arrive inside the window get
+# one follow-up evaluation when it ends, so the end of a burst is not left waiting for the next
+# event or the hourly job.
 def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
     org_id = id_param(org_id)
     now = time.monotonic()
@@ -386,6 +409,9 @@ def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
         # while the machine's uptime is under the window, since monotonic() counts from boot.
         last = _last_realtime_eval.get(org_id)
         if last is not None and now - last < _DEBOUNCE_SECONDS:
+            if org_id not in _pending_followup:
+                _pending_followup.add(org_id)
+                _schedule_followup(org_id, _DEBOUNCE_SECONDS - (now - last))
             return
         _last_realtime_eval[org_id] = now
 

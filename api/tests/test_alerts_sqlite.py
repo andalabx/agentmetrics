@@ -289,3 +289,58 @@ def test_the_first_evaluation_is_not_skipped_just_after_the_machine_booted(
 
     history = client.get("/v1/alerts/history").json()
     assert any(h["rule_name"] == "Just booted" for h in history)
+
+
+def test_runs_that_arrive_inside_the_window_get_one_follow_up_evaluation(
+    client, db, org, monkeypatch
+):
+    from app.services import alert_service
+    from sqlalchemy.orm import sessionmaker
+
+    client.post(
+        "/v1/alerts",
+        json={
+            "name": "Burst then silence",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 1,
+            "window_minutes": 60,
+        },
+    )
+    scheduled = []
+    monkeypatch.setattr(alert_service, "_schedule_followup", lambda o, d: scheduled.append((o, d)))
+    monkeypatch.setattr("app.database.SessionLocal", sessionmaker(bind=db.get_bind()))
+    alert_service._last_realtime_eval.clear()
+    alert_service._pending_followup.clear()
+
+    # The first run is evaluated at once and is not enough to fire; the rest arrive inside the
+    # window and must not be forgotten.
+    _post_events(client, n=1, status="success")
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+    _post_events(client, n=2, status="success")
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+
+    assert len(scheduled) == 1, "one follow-up, however many runs were skipped"
+    assert 0 < scheduled[0][1] <= alert_service._DEBOUNCE_SECONDS
+    assert client.get("/v1/alerts/history").json() == []
+
+    # When the window ends the follow-up evaluates again and the alert fires.
+    later = alert_service.time.monotonic() + alert_service._DEBOUNCE_SECONDS + 1
+    monkeypatch.setattr(alert_service.time, "monotonic", lambda: later)
+    alert_service._run_followup(scheduled[0][0])
+    history = client.get("/v1/alerts/history").json()
+    assert any(h["rule_name"] == "Burst then silence" for h in history)
+    assert not alert_service._pending_followup
+
+
+def test_a_quiet_window_schedules_no_follow_up(client, db, org, monkeypatch):
+    from app.services import alert_service
+
+    scheduled = []
+    monkeypatch.setattr(alert_service, "_schedule_followup", lambda o, d: scheduled.append((o, d)))
+    alert_service._last_realtime_eval.clear()
+    alert_service._pending_followup.clear()
+
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+    assert scheduled == []

@@ -72,6 +72,17 @@ def setup_db():
         )
 
 
+# Follow-up alert evaluations run on real timers. Tests that care schedule and run them by hand.
+@pytest.fixture(autouse=True)
+def no_real_followup_timers(monkeypatch):
+    from app.services import alert_service
+
+    monkeypatch.setattr(alert_service, "_schedule_followup", lambda org_id, delay: None)
+    alert_service._pending_followup.clear()
+    yield
+    alert_service._pending_followup.clear()
+
+
 @pytest.fixture(autouse=True)
 def reset_auth_throttle():
     from app.core import auth_throttle
