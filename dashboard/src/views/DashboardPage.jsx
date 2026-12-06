@@ -110,9 +110,6 @@ function EmptyState() {
   );
 }
 
-// How many agents feed the fleet-wide lists; keeps the Overview to a handful of requests.
-const FLEET_SAMPLE = 8;
-
 /** The newest runs across the fleet and recent alerts. */
 function useFleetActivity(active) {
   const [state, setState] = useState({ runs: [], alerts: [] });
