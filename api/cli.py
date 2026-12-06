@@ -20,6 +20,17 @@ import sys
 import webbrowser
 
 
+# The database URL can carry a password, and the startup lines end up in service logs.
+def _masked_url(url: str) -> str:
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.exc import ArgumentError
+
+    try:
+        return make_url(url).render_as_string(hide_password=True)
+    except ArgumentError:
+        return "(not a valid database URL)"
+
+
 def _do_serve(host: str, port: int, db: str | None, open_browser: bool) -> None:
     if db:
         os.environ["DATABASE_URL"] = db
@@ -31,7 +42,7 @@ def _do_serve(host: str, port: int, db: str | None, open_browser: bool) -> None:
 
     db_url = settings.DATABASE_URL
     print("\n  AgentMetrics Server")
-    print(f"  Database : {db_url}")
+    print(f"  Database : {_masked_url(db_url)}")
     print(f"  API      : http://{host}:{port}")
     if settings.ENVIRONMENT == "development":
         print(f"  Docs     : http://{host}:{port}/docs")
