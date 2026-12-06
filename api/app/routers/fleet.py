@@ -139,7 +139,7 @@ def get_fleet_health(
                 {"org_id": org_uuid.hex},
             )
             # SQLite has no STDDEV, so take the sample deviation from the count, sum and sum of squares.
-            n, total, squares = (
+            spread = (
                 db.query(
                     func.count(Event.duration_ms),
                     func.coalesce(func.sum(Event.duration_ms), 0),
@@ -153,6 +153,7 @@ def get_fleet_health(
                 )
                 .one()
             )
+            n, total, squares = int(spread[0] or 0), float(spread[1] or 0), float(spread[2] or 0)
             latency_cv: float | None = None
             if n > 1 and total > 0:
                 mean = total / n
