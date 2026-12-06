@@ -1,0 +1,16 @@
+{
+ "agents": [
+  {
+   "agent_id": "aboki",
+   "enabled": false,
+   "mode": "fixed",
+   "threshold_minutes": 60,
+   "learned_minutes": 15,
+   "limit_minutes": 60,
+   "status": "ok",
+   "last_activity_at": "2026-12-06T19:05:33.358032+00:00",
+   "last_heartbeat_at": "2026-12-06T19:05:33.358032+00:00",
+   "heartbeat_state": "running"
+  }
+ ]
+}

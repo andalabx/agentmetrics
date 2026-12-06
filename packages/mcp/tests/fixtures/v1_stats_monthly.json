@@ -1,0 +1,46 @@
+{
+ "this_month": {
+  "event_count": 90,
+  "total_cost_usd": 0.87131095
+ },
+ "last_month": {
+  "event_count": 0,
+  "total_cost_usd": 0.0
+ },
+ "history": [
+  {
+   "month": "2026-07",
+   "event_count": 0,
+   "total_cost_usd": 0.0
+  },
+  {
+   "month": "2026-08",
+   "event_count": 0,
+   "total_cost_usd": 0.0
+  },
+  {
+   "month": "2026-09",
+   "event_count": 0,
+   "total_cost_usd": 0.0
+  },
+  {
+   "month": "2026-10",
+   "event_count": 0,
+   "total_cost_usd": 0.0
+  },
+  {
+   "month": "2026-11",
+   "event_count": 0,
+   "total_cost_usd": 0.0
+  },
+  {
+   "month": "2026-12",
+   "event_count": 90,
+   "total_cost_usd": 0.87131095
+  }
+ ],
+ "all_time": {
+  "event_count": 90,
+  "total_cost_usd": 0.87131095
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "host_id": "host-a",
+ "window_hours": 1,
+ "agent_runs": {
+  "total": 45,
+  "failed": 6,
+  "cost_usd": 0.45370385,
+  "avg_duration_ms": 19245.733333333334
+ },
+ "host_metrics": {
+  "samples": 0,
+  "avg_cpu_pct": null,
+  "max_cpu_pct": null,
+  "avg_mem_used_mb": null
+ }
+}

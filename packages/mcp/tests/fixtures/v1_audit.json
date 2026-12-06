@@ -1,0 +1,828 @@
+{
+ "window_hours": 168,
+ "agent_filter": null,
+ "summary": {
+  "total_runs": 90,
+  "debug_runs": 0,
+  "no_policy_runs": 90,
+  "agents_covered": 3
+ },
+ "policy_versions": {
+  "unknown": 90
+ },
+ "platforms": {
+  "unknown": 90
+ },
+ "flagged_events": [
+  {
+   "trace_id": "research-agent-29",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:33",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-28",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-27",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-26",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-25",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-24",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-23",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-22",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-21",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-20",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:32",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-19",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-18",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-17",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-16",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-15",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-14",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-13",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-12",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:31",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-11",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-10",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-9",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-8",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-7",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-6",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-5",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-4",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-3",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:30",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-2",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-1",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "research-agent-0",
+   "agent_id": "research-agent",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-29",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-28",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-27",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-26",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-25",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-24",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-23",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-22",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-21",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:29",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-20",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-19",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-18",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-17",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-16",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-15",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-14",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-13",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:28",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-12",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-11",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-10",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-9",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-8",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-7",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-6",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-5",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-4",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-3",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-2",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-1",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:27",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "aboki-0",
+   "agent_id": "aboki",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-29",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-28",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-27",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-26",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-25",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-24",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-23",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-22",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-21",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-20",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:26",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-19",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-18",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-17",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-16",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-15",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-14",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-13",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-12",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-11",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:25",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-10",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:24",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-9",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:24",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-8",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:24",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-7",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:24",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-6",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:24",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-5",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:24",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-4",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:24",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-3",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:23",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-2",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:23",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-1",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:23",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  },
+  {
+   "trace_id": "support-desk-0",
+   "agent_id": "support-desk",
+   "timestamp": "2026-12-06 19:05:23",
+   "policy_version": null,
+   "platform": null,
+   "event_name": "agent_end",
+   "flag_reason": "no_policy_version"
+  }
+ ]
+}

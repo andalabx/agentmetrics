@@ -1,0 +1,76 @@
+[
+ {
+  "id": "ac26cbc4-a86a-47ea-9107-54f732efedb1",
+  "type": "started_failing",
+  "area": "Reliability",
+  "subject": "",
+  "priority": "high",
+  "status": "open",
+  "title": "Fix the new errors in research-agent",
+  "summary": "4 of 30 runs failed this week.",
+  "why": "Each failed run costs money and does not finish the work.",
+  "evidence": [
+   "4 of 30 runs failed this week.",
+   "First failure: Dec 6, 19:05 UTC.",
+   "4 runs: Billing tool timed out after 10s",
+   "$0.0036 was spent on runs that failed."
+  ],
+  "steps": [
+   "Open the latest failed run.",
+   "Find the step that failed.",
+   "Fix the cause of the most common error.",
+   "Run the agent again and check that fewer runs fail."
+  ],
+  "fix": "",
+  "clears_when": "Fewer than 10% of the last 24 hours' runs failed.",
+  "action": {
+   "label": "Open the latest failed run",
+   "to": "/traces/research-agent-18?agent=research-agent",
+   "apply": false
+  },
+  "estimated_savings_usd": 0.0,
+  "agent_id": "research-agent",
+  "created_at": "2026-12-06T19:05:33Z",
+  "first_seen_at": "2026-12-06T19:05:33.909115Z",
+  "resolved_at": null,
+  "snoozed_until": null,
+  "fixed_note": null
+ },
+ {
+  "id": "99b484a7-d4f8-4bf0-bbd7-45b5266483f4",
+  "type": "started_failing",
+  "area": "Reliability",
+  "subject": "",
+  "priority": "high",
+  "status": "open",
+  "title": "Fix the new errors in support-desk",
+  "summary": "10 of 30 runs failed this week.",
+  "why": "Each failed run costs money and does not finish the work.",
+  "evidence": [
+   "10 of 30 runs failed this week.",
+   "First failure: Dec 6, 19:05 UTC.",
+   "10 runs: Billing tool timed out after 10s",
+   "$0.07 was spent on runs that failed."
+  ],
+  "steps": [
+   "Open the latest failed run.",
+   "Find the step that failed.",
+   "Fix the cause of the most common error.",
+   "Run the agent again and check that fewer runs fail."
+  ],
+  "fix": "",
+  "clears_when": "Fewer than 10% of the last 24 hours' runs failed.",
+  "action": {
+   "label": "Open the latest failed run",
+   "to": "/traces/support-desk-24?agent=support-desk",
+   "apply": false
+  },
+  "estimated_savings_usd": 0.0,
+  "agent_id": "support-desk",
+  "created_at": "2026-12-06T19:05:33Z",
+  "first_seen_at": "2026-12-06T19:05:33.909115Z",
+  "resolved_at": null,
+  "snoozed_until": null,
+  "fixed_note": null
+ }
+]

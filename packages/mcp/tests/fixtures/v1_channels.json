@@ -1,0 +1,22 @@
+{
+ "channels": [
+  {
+   "id": "b536e7b5-c96f-4d5b-a065-953d0c4ded2e",
+   "type": "slack",
+   "name": "Ops",
+   "config": {
+    "webhook_url": "https://hooks.slack.com/\u2026XXXX"
+   },
+   "enabled": true,
+   "last_status": null,
+   "last_error": null,
+   "last_sent_at": null
+  }
+ ],
+ "available": {
+  "slack": true,
+  "discord": true,
+  "telegram": true,
+  "email": false
+ }
+}

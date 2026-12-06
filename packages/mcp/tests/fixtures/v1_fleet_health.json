@@ -1,0 +1,15 @@
+{
+ "score": 87.9,
+ "breakdown": {
+  "success": 33.3,
+  "cost": 30.0,
+  "alerts": 20.0,
+  "latency": 4.6
+ },
+ "agent_count": 3,
+ "healthy_count": 1,
+ "degraded_count": 1,
+ "critical_count": 1,
+ "alert_count_24h": 0,
+ "cost_delta_pct": null
+}

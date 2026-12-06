@@ -1,0 +1,37 @@
+{
+ "total": 90,
+ "runs": [
+  {
+   "trace_id": "research-agent-29",
+   "agent_id": "research-agent",
+   "status": "success",
+   "duration_ms": 17550.0,
+   "cost_usd": 0.0006627,
+   "price_status": "priced",
+   "model": "gpt-4o-mini",
+   "input_tokens": 1658.0,
+   "output_tokens": 690.0,
+   "error_message": null,
+   "step_count": 4,
+   "tool_calls": 3,
+   "span_count": 0,
+   "timestamp": "2026-12-06T19:05:33+00:00"
+  },
+  {
+   "trace_id": "research-agent-28",
+   "agent_id": "research-agent",
+   "status": "success",
+   "duration_ms": 23577.0,
+   "cost_usd": 0.0006967499999999999,
+   "price_status": "priced",
+   "model": "gpt-4o-mini",
+   "input_tokens": 2789.0,
+   "output_tokens": 464.0,
+   "error_message": null,
+   "step_count": 4,
+   "tool_calls": 3,
+   "span_count": 0,
+   "timestamp": "2026-12-06T19:05:32+00:00"
+  }
+ ]
+}

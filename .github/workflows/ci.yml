@@ -169,6 +169,31 @@ jobs:
             (cd "$dir" && npm audit --omit=dev --audit-level=moderate)
           done
 
+  mcp-server:
+    name: "MCP server - lint, types, tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        working-directory: packages/mcp
+        run: pip install -e ".[dev]" ruff==0.17.5 mypy==2.4.1
+      - name: Bundle the docs so search_docs has something to search
+        working-directory: packages/mcp
+        run: python scripts/bundle_docs.py
+      - working-directory: packages/mcp
+        run: |
+          ruff check .
+          ruff format --check .
+          mypy agentmetrics_mcp
+      - name: Test against saved server responses
+        working-directory: packages/mcp
+        run: pytest -q
+
   workflow-security:
     name: "Workflows - zizmor"
     runs-on: ubuntu-latest

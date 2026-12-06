@@ -1,0 +1,90 @@
+[
+ {
+  "id": "4195c06c144a4380bf945aae16e7a686",
+  "agent_id": null,
+  "name": "High error rate",
+  "metric": "error_rate",
+  "operator": "gt",
+  "threshold": 0.1,
+  "window_minutes": 60,
+  "notify_email": false,
+  "enabled": true
+ },
+ {
+  "id": "83b4dcf1275e45a78b3b015dc4b845c1",
+  "agent_id": null,
+  "name": "Critical error rate",
+  "metric": "error_rate",
+  "operator": "gt",
+  "threshold": 0.5,
+  "window_minutes": 30,
+  "notify_email": true,
+  "enabled": true
+ },
+ {
+  "id": "cfa0b9d50a7a4a6eb3c085e0b65c258f",
+  "agent_id": null,
+  "name": "Cost spike",
+  "metric": "cost_usd",
+  "operator": "gt",
+  "threshold": 5.0,
+  "window_minutes": 60,
+  "notify_email": true,
+  "enabled": true
+ },
+ {
+  "id": "fda44138a53e4d54a78111536d9ff346",
+  "agent_id": null,
+  "name": "Cost runaway",
+  "metric": "cost_usd",
+  "operator": "gt",
+  "threshold": 25.0,
+  "window_minutes": 60,
+  "notify_email": true,
+  "enabled": true
+ },
+ {
+  "id": "c9478499c0c745389c2315341c0432aa",
+  "agent_id": null,
+  "name": "High latency",
+  "metric": "duration_ms",
+  "operator": "gt",
+  "threshold": 30000.0,
+  "window_minutes": 60,
+  "notify_email": true,
+  "enabled": true
+ },
+ {
+  "id": "a85aad366a774097b34a19804579378e",
+  "agent_id": null,
+  "name": "Critical latency",
+  "metric": "duration_ms",
+  "operator": "gt",
+  "threshold": 60000.0,
+  "window_minutes": 30,
+  "notify_email": true,
+  "enabled": true
+ },
+ {
+  "id": "f724e40ade5b4b559ed126558ba941dd",
+  "agent_id": null,
+  "name": "Run volume spike",
+  "metric": "run_count",
+  "operator": "gt",
+  "threshold": 500.0,
+  "window_minutes": 60,
+  "notify_email": true,
+  "enabled": true
+ },
+ {
+  "id": "ed8d53554043478381b08011553ad2be",
+  "agent_id": null,
+  "name": "Excessive retries",
+  "metric": "loop_count",
+  "operator": "gt",
+  "threshold": 100.0,
+  "window_minutes": 60,
+  "notify_email": true,
+  "enabled": true
+ }
+]

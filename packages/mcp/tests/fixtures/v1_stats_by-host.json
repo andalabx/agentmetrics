@@ -1,0 +1,20 @@
+{
+ "dimension_name": "host_id",
+ "window_hours": 24,
+ "items": [
+  {
+   "name": "host-a",
+   "runs": 45,
+   "cost_usd": 0.45370385,
+   "avg_duration_ms": 19245.733333333334,
+   "failed_runs": 6
+  },
+  {
+   "name": "host-b",
+   "runs": 45,
+   "cost_usd": 0.4176071,
+   "avg_duration_ms": 19248.31111111111,
+   "failed_runs": 9
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+[
+ {
+  "agent_id": "aboki",
+  "total_calls": 30,
+  "successful": 29,
+  "failed": 1,
+  "total_cost": 0.61788,
+  "avg_cost": 0.020596,
+  "success_rate": 96.7,
+  "last_seen": "2026-12-06T19:05:29"
+ },
+ {
+  "agent_id": "support-desk",
+  "total_calls": 30,
+  "successful": 20,
+  "failed": 10,
+  "total_cost": 0.223432,
+  "avg_cost": 0.007448,
+  "success_rate": 66.7,
+  "last_seen": "2026-12-06T19:05:26"
+ },
+ {
+  "agent_id": "research-agent",
+  "total_calls": 30,
+  "successful": 26,
+  "failed": 4,
+  "total_cost": 0.029999,
+  "avg_cost": 0.001,
+  "success_rate": 86.7,
+  "last_seen": "2026-12-06T19:05:33"
+ }
+]

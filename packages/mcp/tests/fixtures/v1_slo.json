@@ -1,0 +1,59 @@
+{
+ "window_hours": 24,
+ "generated_at": "2026-12-06T19:05:34.010802+00:00",
+ "runs": {
+  "total": 90,
+  "success": 75,
+  "failed": 15,
+  "other": 0,
+  "success_rate": 0.8333,
+  "error_rate": 0.1667
+ },
+ "freshness": {
+  "latest_event_at": "2026-12-06T19:05:33+00:00",
+  "age_seconds": 1,
+  "agents_active": 3,
+  "agents_total": 3
+ },
+ "latency": {
+  "p50_ms": 19038.0,
+  "p95_ms": 37888.9,
+  "p99_ms": 39180.4,
+  "avg_ms": 19247.0
+ },
+ "cost": {
+  "total_usd": 0.871311,
+  "avg_per_run_usd": 0.009681
+ },
+ "top_errors": [
+  {
+   "message": "Billing tool timed out after 10s",
+   "count": 15
+  }
+ ],
+ "trend": [
+  {
+   "hour": "2026-12-06T19:00:00",
+   "total": 90,
+   "successes": 75,
+   "success_rate": 0.8333
+  }
+ ],
+ "pipeline": {
+  "ingest": {
+   "access_denied_count": 0,
+   "wal_recovered_count": 0,
+   "dlq_alert_count": 0,
+   "redaction_changes": 0,
+   "duplicate_count": 0,
+   "ingest_success_rate": 1.0
+  },
+  "freshness": {
+   "p50_activity_ms": null,
+   "p99_activity_ms": null,
+   "p99_summary_ms": null,
+   "slo_activity_met": null,
+   "slo_summary_met": null
+  }
+ }
+}

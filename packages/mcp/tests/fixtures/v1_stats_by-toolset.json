@@ -1,0 +1,13 @@
+{
+ "dimension_name": "toolset",
+ "window_hours": 24,
+ "items": [
+  {
+   "name": "web",
+   "runs": 90,
+   "cost_usd": 0.87131095,
+   "avg_duration_ms": 19247.022222222222,
+   "failed_runs": 15
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "runs": {
+  "current": 90,
+  "previous": 0,
+  "pct_change": null
+ },
+ "cost_usd": {
+  "current": 0.871311,
+  "previous": 0.0,
+  "pct_change": null
+ },
+ "error_rate": {
+  "current": 16.67,
+  "previous": 0.0,
+  "pct_change": null
+ },
+ "duration_ms": {
+  "current": 19247.0,
+  "previous": 0.0,
+  "pct_change": null
+ }
+}

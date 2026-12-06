@@ -1,0 +1,13 @@
+{
+ "headline": "Good evening. Your agents ran 90 runs across 3 agents in the last 24 hours, showing some degradation.",
+ "body": "15 runs failed (16.7% error rate). Total spend was $0.87. Top cost driver was 'aboki'.",
+ "cta": null,
+ "stats": {
+  "total_runs": 90,
+  "agent_count": 3,
+  "total_cost": 0.871311,
+  "failed_runs": 15,
+  "alert_count": 0,
+  "rec_count": 0
+ }
+}

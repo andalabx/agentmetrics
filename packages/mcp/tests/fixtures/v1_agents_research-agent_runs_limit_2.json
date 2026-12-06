@@ -1,0 +1,49 @@
+{
+ "runs": [
+  {
+   "trace_id": "research-agent-29",
+   "status": "success",
+   "cost_usd": 0.000663,
+   "duration_ms": 17550.0,
+   "error_message": null,
+   "timestamp": "2026-12-06T19:05:33",
+   "model": "gpt-4o-mini",
+   "input_tokens": 1658,
+   "output_tokens": 690,
+   "step_count": 4,
+   "tool_calls": 3,
+   "loop_count": null,
+   "cache_read_tokens": null,
+   "cache_write_tokens": null,
+   "llm_calls": null,
+   "environment": null,
+   "version": "1.2",
+   "steps": null,
+   "price_status": "priced"
+  },
+  {
+   "trace_id": "research-agent-28",
+   "status": "success",
+   "cost_usd": 0.000697,
+   "duration_ms": 23577.0,
+   "error_message": null,
+   "timestamp": "2026-12-06T19:05:32",
+   "model": "gpt-4o-mini",
+   "input_tokens": 2789,
+   "output_tokens": 464,
+   "step_count": 4,
+   "tool_calls": 3,
+   "loop_count": null,
+   "cache_read_tokens": null,
+   "cache_write_tokens": null,
+   "llm_calls": null,
+   "environment": null,
+   "version": "1.2",
+   "steps": null,
+   "price_status": "priced"
+  }
+ ],
+ "total": 30,
+ "limit": 2,
+ "offset": 0
+}
