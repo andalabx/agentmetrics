@@ -101,10 +101,6 @@ sudo systemctl enable docker
 
 On macOS and Windows, Docker Desktop handles this through its own startup setting.
 
-### Cloud deployments
-
-Fly.io, Render, and Railway all manage process health and restarts automatically. The Fly.io config keeps one machine running at all times so events are never dropped between agent calls.
-
 ---
 
 ## Instrument your agents
@@ -289,14 +285,6 @@ Check that it came up:
 ```bash
 agentmetrics status
 ```
-
-### Deploy to a platform
-
-| Platform | Config |
-|----------|--------|
-| Render | [`render.yaml`](render.yaml) |
-| Fly.io | [`fly.toml`](fly.toml) |
-| Railway | Connect the repo, set env vars |
 
 ---
 
