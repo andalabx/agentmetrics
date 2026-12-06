@@ -8,7 +8,7 @@ import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
 import OnboardingOverlay from "../components/OnboardingOverlay";
 import { RecAction, RecEvidence } from "../components/RecParts";
-import { PageHeader, Card, Dot, Stat, StatStrip, Button, Tabs, Empty, Skeleton, th } from "../components/ui";
+import { PageHeader, Card, Dot, Stat, StatStrip, Spend, Button, Tabs, Empty, Skeleton, th } from "../components/ui";
 import { fmtDur, fmtRunCost, timeSince, parseTime, shortId } from "../lib/helpers";
 
 function healthOf(a) {
@@ -337,7 +337,7 @@ export default function DashboardPage() {
               <Stat
                 label="Spend this month"
                 to="/cost"
-                value={fmtCost(thisMonth)}
+                value={<Spend cost={thisMonth} runs={monthly?.this_month?.event_count ?? totalRuns} format={fmtCost} />}
                 delta={pctDelta(thisMonth, monthly?.last_month?.total_cost_usd)}
               />
               <Stat

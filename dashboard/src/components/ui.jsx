@@ -68,6 +68,14 @@ Stat.propTypes = {
   delta: PropTypes.node, tone: PropTypes.string, to: PropTypes.string,
 };
 
+// A $0 total with runs behind it means every model was free or missing from the price table, so
+// say that instead of showing a bare $0.
+export function Spend({ cost, runs, format }) {
+  if (!cost && runs > 0) return <span className="text-base text-t2">free or unpriced</span>;
+  return format(cost);
+}
+Spend.propTypes = { cost: PropTypes.number, runs: PropTypes.number, format: PropTypes.func.isRequired };
+
 export function StatStrip({ children }) {
   return (
     <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-surface md:grid-cols-4 md:divide-y-0">

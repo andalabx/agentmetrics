@@ -7,7 +7,7 @@ import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
 import { agentDisplayName } from "../lib/helpers";
-import { PageHeader, Card, Stat, StatStrip, Tabs, Button, Empty, Skeleton, th } from "../components/ui";
+import { PageHeader, Card, Stat, StatStrip, Spend, Tabs, Button, Empty, Skeleton, th } from "../components/ui";
 
 function fmtCost(v) {
   if (!v) return "$0";
@@ -56,8 +56,8 @@ function CostTab({ agents, namesMap, onAgent }) {
   return (
     <div className="flex flex-col gap-4">
       <StatStrip>
-        <Stat label="Total spend" value={fmtCost(totalCost)} />
-        <Stat label="Per run" value={fmtCost(totalRuns ? totalCost / totalRuns : 0)} />
+        <Stat label="Total spend" value={<Spend cost={totalCost} runs={totalRuns} format={fmtCost} />} />
+        <Stat label="Per run" value={<Spend cost={totalRuns ? totalCost / totalRuns : 0} runs={totalRuns} format={fmtCost} />} />
         <Stat label="Top spender" value={top && top.total_cost > 0 ? agentDisplayName(top.agent_id, namesMap) : "—"} delta={top && top.total_cost > 0 ? fmtCost(top.total_cost) : null} />
         <Stat label="Agents" value={agents.length} />
       </StatStrip>
