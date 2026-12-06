@@ -239,6 +239,12 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         Base.metadata.create_all(bind=engine)
         _ensure_sqlite_event_kinds()
         _ensure_sqlite_event_idempotency_schema()
+        from app.db_compat import strip_dashes_from_legacy_sqlite_ids
+
+        with engine.begin() as conn:
+            fixed = strip_dashes_from_legacy_sqlite_ids(conn)
+        if fixed:
+            logger.info("[startup] Normalized %d ids written by an older version", fixed)
         logger.info("[startup] SQLite schema ready")
     else:
         try:

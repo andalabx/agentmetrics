@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from typing import cast as typing_cast  # sqlalchemy's cast is imported above for SQL expressions
 
-from sqlalchemy import String, cast, func, literal_column
-from sqlalchemy.engine import CursorResult, Result
+from sqlalchemy import String, cast, func, inspect, literal_column, text
+from sqlalchemy.engine import Connection, CursorResult, Result
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.database import IS_SQLITE
@@ -112,3 +112,34 @@ def hour_cutoff(hours: float) -> str | datetime:
 # DML statement always yields a CursorResult, which is where rowcount lives.
 def rowcount(result: Result[Any]) -> int:
     return int(typing_cast(CursorResult[Any], result).rowcount)
+
+
+# Older versions wrote ids into these tables through raw SQL with dashes, while SQLAlchemy stores
+# and compares them without, so rows written that way became invisible to every query after an
+# upgrade. The names below are constants, never user input.
+_RAW_SQL_ID_COLUMNS = {
+    "alert_rules": ("id", "org_id"),
+    "alert_events": ("id", "rule_id", "org_id"),
+    "recommendations": ("id", "org_id"),
+    "metrics_hourly": ("id", "org_id"),
+    "monthly_usage": ("id", "org_id"),
+}
+
+
+# Strips the dashes once, on SQLite only. OR IGNORE leaves a row alone if its dash-free form would
+# collide with one that already exists, rather than failing startup. Returns the values changed.
+def strip_dashes_from_legacy_sqlite_ids(conn: Connection) -> int:
+    present = set(inspect(conn).get_table_names())
+    changed = 0
+    for table, columns in _RAW_SQL_ID_COLUMNS.items():
+        if table not in present:
+            continue
+        for column in columns:
+            result = conn.execute(
+                text(
+                    f"UPDATE OR IGNORE {table} SET {column} = replace({column}, '-', '') "
+                    f"WHERE {column} LIKE '%-%'"
+                )
+            )
+            changed += max(result.rowcount, 0)
+    return changed
