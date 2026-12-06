@@ -125,6 +125,10 @@ def _fire_alert(
             "value": float(actual_value),
         },
     )
+    db.execute(
+        text("UPDATE alert_rules SET last_fired_at = CURRENT_TIMESTAMP WHERE id = :rule_id"),
+        {"rule_id": str(rule["id"])},
+    )
     db.commit()
 
     logger.info(

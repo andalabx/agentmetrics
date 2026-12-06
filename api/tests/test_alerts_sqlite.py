@@ -238,3 +238,27 @@ def test_error_rate_fires_once_there_are_enough_runs(client, org, db):
 
 def test_run_count_needs_no_minimum(client, org, db):
     assert len(_fire_check(client, org, db, "run_count", 1, n=3, status="success")) == 1
+
+
+def test_a_rule_records_when_it_last_fired(client, db, org):
+    from app.services import alert_service
+    from sqlalchemy import text
+
+    created = client.post(
+        "/v1/alerts",
+        json={
+            "name": "Stamped",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 1,
+            "window_minutes": 60,
+        },
+    ).json()
+    stamp = text("SELECT last_fired_at FROM alert_rules WHERE id = :id")
+    assert db.execute(stamp, {"id": created["id"]}).scalar() is None
+
+    _post_events(client, n=3)
+    alert_service._last_realtime_eval.clear()
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+
+    assert db.execute(stamp, {"id": created["id"]}).scalar() is not None

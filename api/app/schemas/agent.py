@@ -139,7 +139,8 @@ class AlertRuleCreate(BaseModel):
     operator: str
     threshold: float
     window_minutes: int = Field(default=60, ge=5, le=10080)
-    # Accepted for older clients. Only Slack notifications are sent; no email is ever delivered.
+    # Accepted for older clients and ignored: a firing rule notifies every enabled notification
+    # channel of the organization, and no email is ever sent.
     notify_email: bool = False
 
 
