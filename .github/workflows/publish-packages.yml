@@ -20,9 +20,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install build
-      - uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: "20"
+          package-manager-cache: false
       # The server serves the dashboard itself when pip installs it, so the built dashboard has
       # to be inside the wheel. An empty VITE_API_URL makes it call the server it is served from.
       - name: Build the dashboard into the server package
