@@ -377,13 +377,15 @@ def _send_alert_notification(
 
 # Real-time alert evaluation triggered on event ingestion.
 # Uses raw events directly (metrics_hourly isn't updated yet).
-# Debounced to at most once per 5 minutes per org to avoid evaluation on every event.
+# Debounced to at most once per minute per org to avoid evaluation on every event.
 def evaluate_alerts_for_org(org_id: str, db: Session) -> None:
     org_id = id_param(org_id)
     now = time.monotonic()
     with _debounce_lock:
-        last = _last_realtime_eval.get(org_id, 0)
-        if now - last < _DEBOUNCE_SECONDS:
+        # A missing entry means never evaluated. Treating it as 0 would debounce every first call
+        # while the machine's uptime is under the window, since monotonic() counts from boot.
+        last = _last_realtime_eval.get(org_id)
+        if last is not None and now - last < _DEBOUNCE_SECONDS:
             return
         _last_realtime_eval[org_id] = now
 

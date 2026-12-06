@@ -262,3 +262,30 @@ def test_a_rule_records_when_it_last_fired(client, db, org):
     alert_service.evaluate_alerts_for_org(str(org.id), db)
 
     assert db.execute(stamp, {"id": created["id"]}).scalar() is not None
+
+
+def test_the_first_evaluation_is_not_skipped_just_after_the_machine_booted(
+    client, db, org, monkeypatch
+):
+    from app.services import alert_service
+
+    client.post(
+        "/v1/alerts",
+        json={
+            "name": "Just booted",
+            "metric": "run_count",
+            "operator": "gt",
+            "threshold": 1,
+            "window_minutes": 60,
+        },
+    )
+    _post_events(client, n=3)
+
+    # time.monotonic() counts from boot. A host that has been up for a few seconds must still
+    # evaluate, which is what a fresh CI runner or a service started at boot is.
+    monkeypatch.setattr(alert_service.time, "monotonic", lambda: 5.0)
+    alert_service._last_realtime_eval.clear()
+    alert_service.evaluate_alerts_for_org(str(org.id), db)
+
+    history = client.get("/v1/alerts/history").json()
+    assert any(h["rule_name"] == "Just booted" for h in history)
