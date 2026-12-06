@@ -75,3 +75,55 @@ describe("observeStream", () => {
     expect(ended).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("heartbeat", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function stub() {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const bodies = (m: ReturnType<typeof vi.fn>) =>
+    m.mock.calls.map(([url, init]) => [url, JSON.parse((init as { body: string }).body)]);
+
+  it("beats at once, and reports a clean stop", async () => {
+    const fetchMock = stub();
+    const am = new AgentMetrics();
+    am.configure({ apiKey: "k", baseUrl: "http://localhost:8099" });
+    am.heartbeat("bot");
+    await am.stopHeartbeat("bot");
+    expect(bodies(fetchMock)).toEqual([
+      ["http://localhost:8099/v1/heartbeat", { agent_id: "bot", state: "running" }],
+      ["http://localhost:8099/v1/heartbeat", { agent_id: "bot", state: "stopped" }],
+    ]);
+  });
+
+  it("starting twice does not double up", async () => {
+    const fetchMock = stub();
+    const am = new AgentMetrics();
+    am.configure({ apiKey: "k", baseUrl: "http://localhost:8099" });
+    am.heartbeat("bot");
+    am.heartbeat("bot");
+    await am.stopHeartbeat();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses an interval under 5 seconds", () => {
+    stub();
+    const am = new AgentMetrics();
+    am.configure({ apiKey: "k", baseUrl: "http://localhost:8099" });
+    expect(() => am.heartbeat("bot", { intervalMs: 1000 })).toThrow();
+  });
+
+  it("never throws when the server is down", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    const am = new AgentMetrics();
+    am.configure({ apiKey: "k", baseUrl: "http://localhost:8099" });
+    am.heartbeat("bot");
+    await expect(am.stopHeartbeat()).resolves.toBeUndefined();
+  });
+});

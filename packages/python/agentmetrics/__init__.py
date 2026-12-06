@@ -11,6 +11,8 @@ instrument = _client.instrument
 step = _client.step
 tool = _client.tool
 score = _client.score
+heartbeat = _client.heartbeat
+stop_heartbeat = _client.stop_heartbeat
 
 
 def trace_id() -> str | None:
@@ -18,4 +20,15 @@ def trace_id() -> str | None:
 
 
 __version__ = "0.3.0"
-__all__ = ["configure", "flush", "instrument", "score", "step", "tool", "trace_id", "track"]
+__all__ = [
+    "configure",
+    "flush",
+    "heartbeat",
+    "instrument",
+    "score",
+    "step",
+    "stop_heartbeat",
+    "tool",
+    "trace_id",
+    "track",
+]

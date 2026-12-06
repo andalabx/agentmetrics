@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import atexit
 import functools
 import logging
 import random
@@ -769,6 +770,9 @@ class Tracker:
         self._environment: str | None = None
         self._sample_rate: float = 1.0
         self._instrumented: bool = False
+        self._heartbeats: dict[str, threading.Event] = {}
+        self._heartbeat_lock = threading.Lock()
+        self._heartbeat_exit_hooked = False
 
     def configure(
         self,
@@ -1095,6 +1099,49 @@ class Tracker:
     @property
     def trace_id(self) -> str | None:
         return _current_trace_id.get()
+
+    # Report that `agent_id` is alive every `interval` seconds, so an agent that is quiet but
+    # healthy (waiting for work) is not mistaken for a dead one. A clean exit sends "stopped",
+    # which is not an outage; a crash or kill sends nothing, which is how the server notices.
+    def heartbeat(self, agent_id: str, interval: float = 60.0) -> None:
+        if self._client is None:
+            logger.warning("agentmetrics: call configure() before heartbeat()")
+            return
+        if interval < 5:
+            raise ValueError("agentmetrics: heartbeat interval must be at least 5 seconds")
+        client = self._client
+        with self._heartbeat_lock:
+            if agent_id in self._heartbeats:
+                return
+            stop = threading.Event()
+            self._heartbeats[agent_id] = stop
+            if not self._heartbeat_exit_hooked:
+                atexit.register(self._stop_all_heartbeats)
+                self._heartbeat_exit_hooked = True
+
+        def beat() -> None:
+            # The first beat goes out immediately, so the server hears from the agent at once.
+            while True:
+                client.send_heartbeat(agent_id, "running")
+                if stop.wait(interval):
+                    return
+
+        threading.Thread(
+            target=beat, name=f"agentmetrics-heartbeat-{agent_id}", daemon=True
+        ).start()
+
+    # Stop the heartbeat for one agent (or all) and tell the server it stopped on purpose.
+    def stop_heartbeat(self, agent_id: str | None = None) -> None:
+        with self._heartbeat_lock:
+            ids = [agent_id] if agent_id is not None else list(self._heartbeats)
+            events = [(i, self._heartbeats.pop(i)) for i in ids if i in self._heartbeats]
+        for i, stop in events:
+            stop.set()
+            if self._client is not None:
+                self._client.send_heartbeat(i, "stopped")
+
+    def _stop_all_heartbeats(self) -> None:
+        self.stop_heartbeat()
 
     def flush(self, timeout: float = 10.0) -> None:
         if self._batch:

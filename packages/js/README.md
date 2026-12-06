@@ -130,6 +130,15 @@ Drains all buffered events. Call before `process.exit()` in scripts.
 await agentmetrics.flush();
 ```
 
+### `agentmetrics.heartbeat()`
+
+Tells the server the agent is alive, every 60 seconds by default. Use it for an agent that waits for work, so quiet is not mistaken for dead. A clean exit reports that it stopped on purpose; a crash or `kill -9` reports nothing, which is how the server notices. See [alerts](../../docs/alerts.md#know-when-an-agent-goes-quiet).
+
+```typescript
+agentmetrics.heartbeat("support-bot", { intervalMs: 60_000 }); // at least 5000
+await agentmetrics.stopHeartbeat(); // call it from your SIGTERM / SIGINT handler
+```
+
 ### `agentmetrics.traceId`
 
 Returns the active trace ID from inside a tracked function.

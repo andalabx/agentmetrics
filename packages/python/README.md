@@ -127,6 +127,17 @@ Blocks until all queued events are sent. Call before process exit in scripts.
 agentmetrics.flush(timeout=10.0)
 ```
 
+### `agentmetrics.heartbeat()`
+
+Tells the server the agent is alive, every 60 seconds by default. Use it for an agent that waits for work, so quiet is not mistaken for dead. A clean exit reports that it stopped on purpose; a crash or `kill -9` reports nothing, which is how the server notices. See [alerts](../../docs/alerts.md#know-when-an-agent-goes-quiet).
+
+```python
+agentmetrics.heartbeat("support-bot", interval=60)  # at least 5 seconds
+agentmetrics.stop_heartbeat()                       # optional: also runs at exit
+```
+
+On `SIGTERM` Python does not run exit hooks by default; call `stop_heartbeat()` from your own handler.
+
 ### `agentmetrics.trace_id`
 
 Returns the active trace ID from inside a tracked function.

@@ -209,6 +209,8 @@ export class AgentMetrics {
   private _batcher: BatchSender | null = null;
   private _sampleRate = 1.0;
   private _instrumented = false;
+  private _heartbeats = new Map<string, ReturnType<typeof setInterval>>();
+  private _heartbeatExitHooked = false;
 
   /**
    * Call once at startup.
@@ -517,6 +519,44 @@ export class AgentMetrics {
 
   private _enqueue(event: Record<string, unknown>): void {
     if (this._batcher) this._batcher.enqueue(event);
+  }
+
+  /**
+   * Report that `agentId` is alive every `intervalMs` (default 60 s), so an agent that is quiet
+   * but healthy is not mistaken for a dead one. A clean exit sends "stopped", which is not an
+   * outage; a crash or kill sends nothing, which is how the server notices. On SIGTERM or
+   * SIGINT call `stopHeartbeat()` from your own shutdown handler.
+   */
+  heartbeat(agentId: string, options: { intervalMs?: number } = {}): void {
+    const client = this._client;
+    if (client === null) {
+      logWarn("agentmetrics: call configure() before heartbeat()");
+      return;
+    }
+    const intervalMs = options.intervalMs ?? 60_000;
+    if (intervalMs < 5_000) throw new Error("agentmetrics: heartbeat interval must be at least 5 seconds");
+    if (this._heartbeats.has(agentId)) return;
+    void client.sendHeartbeat(agentId, "running");
+    // unref: a heartbeat alone must not keep a finished program alive.
+    const timer = setInterval(() => void client.sendHeartbeat(agentId, "running"), intervalMs);
+    timer.unref();
+    this._heartbeats.set(agentId, timer);
+    if (!this._heartbeatExitHooked) {
+      this._heartbeatExitHooked = true;
+      process.once("beforeExit", () => void this.stopHeartbeat());
+    }
+  }
+
+  /** Stop the heartbeat for one agent (or all) and tell the server it stopped on purpose. */
+  async stopHeartbeat(agentId?: string): Promise<void> {
+    const ids = agentId === undefined ? [...this._heartbeats.keys()] : [agentId];
+    for (const id of ids) {
+      const timer = this._heartbeats.get(id);
+      if (timer === undefined) continue;
+      clearInterval(timer);
+      this._heartbeats.delete(id);
+      if (this._client !== null) await this._client.sendHeartbeat(id, "stopped");
+    }
   }
 
   /** Flush all buffered events. Call before process.exit(). */

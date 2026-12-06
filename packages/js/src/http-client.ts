@@ -152,6 +152,29 @@ export class HttpClient {
     }
   }
 
+  /**
+   * Tell the server this agent is alive ("running") or shutting down on purpose ("stopped").
+   * One attempt, never throws: a missed heartbeat is simply followed by the next one.
+   */
+  async sendHeartbeat(agentId: string, state: "running" | "stopped" = "running"): Promise<boolean> {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
+    try {
+      const resp = await fetch(`${this.baseUrl}/v1/heartbeat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ agent_id: agentId, state }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (resp.status === 404) {
+        logWarn("agentmetrics: server has no /heartbeat; upgrade it to enable agent-down alerts.");
+      }
+      return resp.status === 200 || resp.status === 204;
+    } catch {
+      return false;
+    }
+  }
+
   async flush(): Promise<void> {
     await Promise.allSettled(this.pending);
   }

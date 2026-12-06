@@ -201,6 +201,25 @@ class HttpClient:
                     time.sleep(_backoff(attempt))
         self._record_failure()
 
+    # Tell the server this agent is alive ("running") or shutting down on purpose ("stopped").
+    # One attempt, never raises: a missed heartbeat is simply followed by the next one.
+    def send_heartbeat(self, agent_id: str, state: str = "running") -> bool:
+        if time.monotonic() < self._circuit_open_until:
+            return False
+        data, headers = self._build_request({"agent_id": agent_id, "state": state})
+        try:
+            resp = requests.post(
+                f"{self.base_url}/v1/heartbeat", data=data, headers=headers, timeout=5
+            )
+        except Exception as exc:
+            logger.debug("AgentMetrics: heartbeat failed: %s", exc)
+            return False
+        if resp.status_code == 404:
+            logger.info(
+                "AgentMetrics: server has no /heartbeat; upgrade it to enable agent-down alerts."
+            )
+        return resp.status_code in (200, 204)
+
     def flush(self, timeout: float = 10.0) -> None:
         with self._lock:
             threads = list(self._pending_threads)
