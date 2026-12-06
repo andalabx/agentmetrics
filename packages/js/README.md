@@ -60,7 +60,7 @@ Patches installed LLM SDKs to auto-capture token counts and model names on every
 agentmetrics.instrument();
 ```
 
-Supported: **OpenAI** (+ Azure, Groq, Together AI) · **Anthropic**
+Supported: **OpenAI** (+ Azure, Groq, Together AI), **Anthropic**
 
 ### `agentmetrics.track()`
 

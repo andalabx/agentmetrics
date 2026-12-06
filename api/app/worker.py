@@ -6,6 +6,7 @@
 #   monthly_aggregate  daily   at 03:00   — upsert monthly_usage (full-month scan,
 #                                           no need to run every hour)
 #   agent_monitoring   every minute        - agent-down check
+#   recommendations    every hour at :20  - find what to recommend, announce new ones
 #   data_retention     daily   at 03:30   — delete events older than AGENTMETRICS_RETENTION_DAYS (off by default)
 
 import logging
@@ -55,6 +56,24 @@ def _job_monitoring() -> None:
         check_all(db)
     except Exception:
         logger.exception("[monitor] check failed; will retry next minute")
+    finally:
+        db.close()
+
+
+# Look at the last 7 days of runs for every workspace, update its recommendations and announce
+# new high-priority ones. Runs once an hour.
+def _job_recommendations() -> None:
+    from sqlalchemy import select
+
+    from app.models import Organization
+    from app.services.recommendation_service import refresh
+
+    db = SessionLocal()
+    try:
+        for org in db.scalars(select(Organization)).all():
+            refresh(db, org, force=True)
+    except Exception:
+        logger.exception("[recommendations] check failed; will retry next hour")
     finally:
         db.close()
 
@@ -139,6 +158,16 @@ def start_worker() -> None:
     )
 
     _scheduler.add_job(
+        _job_recommendations,
+        CronTrigger(minute=20),
+        id="recommendations",
+        replace_existing=True,
+        misfire_grace_time=1800,
+        coalesce=True,
+        max_instances=1,
+    )
+
+    _scheduler.add_job(
         _job_retention,
         CronTrigger(hour=3, minute=30),
         id="data_retention",
@@ -148,7 +177,7 @@ def start_worker() -> None:
     )
 
     _scheduler.start()
-    logger.info("[worker] Background scheduler started (5 jobs)")
+    logger.info("[worker] Background scheduler started (6 jobs)")
 
 
 def stop_worker() -> None:

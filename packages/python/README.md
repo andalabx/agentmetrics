@@ -61,7 +61,7 @@ Patches installed LLM SDKs to auto-capture token counts and model names on every
 agentmetrics.instrument()
 ```
 
-Supported: **OpenAI** (+ Azure, Groq, Together AI) · **Anthropic** · **LiteLLM** · **Google Gemini** · **Cohere** · **Mistral** · **LangChain / LangGraph / CrewAI** · **LlamaIndex**
+Supported: **OpenAI** (+ Azure, Groq, Together AI), **Anthropic**, **LiteLLM**, **Google Gemini**, **Cohere**, **Mistral**, **LangChain / LangGraph / CrewAI**, **LlamaIndex**
 
 ### `@agentmetrics.track()`
 

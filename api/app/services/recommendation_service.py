@@ -1,437 +1,337 @@
-# Rule-based recommendation engine.
-# Rules use actual usage data (model, token ratios, cache hit rate) for honest savings estimates.
+# Recommendations: stored, with a status that survives refreshes.
+#
+# recommendation_rules finds what to flag from the last 7 days of runs. This module keeps one
+# row per (agent, kind, subject) and moves it through its life:
+#
+#   open -> in_progress (you followed its button) -> done (the problem went away)
+#   open -> snoozed (hidden for a while) -> open again if it still applies
+#   open -> dismissed (hidden until the problem goes away and comes back)
+#
+# Everything that is not a plain column lives in the row's metadata JSON, so no schema change
+# is needed. A row only moves to done after two checks in a row without the problem, so one
+# quiet hour does not close it.
 
 import logging
-import re
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import quote, urlencode
 
-from sqlalchemy import text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.pricing import calculate_cost, get_price, price_status
-from app.database import IS_SQLITE
-from app.db_compat import id_param
+from app.models import Organization
+from app.models import Recommendation as RecommendationRow
 from app.schemas.agent import Recommendation, RecommendationAction
+from app.services import recommendation_rules as rules
+from app.services.recommendation_rules import Finding
 
 logger = logging.getLogger(__name__)
 
-# A cheaper model in the same family for the models people most often over-use. Each target is
-# in the price table, so a saving is always computed from real prices, never assumed. Order
-# matters: the first matching pattern wins.
-_CHEAPER_ALTERNATIVES: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(p), alt)
-    for p, alt in [
-        (r"claude.*opus", "claude-sonnet-4-5"),
-        (r"claude.*sonnet-5", "claude-haiku-5-5"),
-        (r"claude.*sonnet", "claude-haiku-4-5"),
-        (r"gpt-4o(?!-mini)", "gpt-4o-mini"),
-        (r"gpt-4-turbo|gpt-4$", "gpt-4o-mini"),
-        (r"gemini-1\.5-pro", "gemini-1.5-flash"),
-    ]
-]
+STATUSES = ("open", "in_progress", "snoozed", "dismissed", "done")
+_ACTIVE = ("open", "in_progress")
+_HIDDEN = ("snoozed", "dismissed")
+# Older versions used these for a problem that went away.
+_LEGACY_DONE = ("cleared", "resolved")
+_CHECKS_TO_CLOSE = 2
+_STALE_AFTER = timedelta(minutes=55)
+SNOOZE_DAYS = 7
+MAX_NOTIFIED_PER_CHECK = 5
+
+_EVALUATED_KEY = "recommendations_evaluated_at"
+_VERSION_KEY = "recommendations_version"
+# Raise this when a rule or its wording changes, so saved items are rewritten at the next visit
+# instead of keeping the old text until the next hourly check.
+RULES_VERSION = 3
+_NOTIFY_KEY = "recommendation_notify"
 
 
-# The cheaper model to try instead of `model`, or None. The float is kept for callers.
-def _find_cheaper_alternative(model: str) -> tuple[str, float] | None:
-    name = (model or "").lower()
-    for pattern, alt in _CHEAPER_ALTERNATIVES:
-        if pattern.search(name):
-            return alt, 0.0
-    return None
+def _aware(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-# Adds per-agent enrichment fields to agents_data dicts:
-# - top_model: the model used in the most runs
-# - cache_read_tokens: total cache read tokens
-# - total_input_tokens: total input tokens
-# - already_caching: bool - cache_read_tokens > 0
-# - cache_savings_possible: estimated monthly savings from caching if not already caching
-def enrich_agents_data(
-    org_id: uuid.UUID | str, agents_data: list[dict[str, Any]], db: Session
-) -> list[dict[str, Any]]:
-    if not agents_data:
-        return agents_data
+def _stamp(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
 
-    org_id = id_param(org_id)
-    agent_ids = [a["agent_id"] for a in agents_data]
-    placeholders = ", ".join(f":id_{i}" for i in range(len(agent_ids)))
-    params: dict[str, Any] = {"org_id": org_id}
-    for i, aid in enumerate(agent_ids):
-        params[f"id_{i}"] = aid
 
+def _parse(value: Any) -> datetime | None:
+    if not value:
+        return None
     try:
-        _nsm = "AND kind = 'run'"
-        if IS_SQLITE:
-            cache_read_json = "CAST(json_extract(run_metadata, '$.cache_read_tokens') AS INTEGER)"
-            cache_write_json = "CAST(json_extract(run_metadata, '$.cache_write_tokens') AS INTEGER)"
-        else:
-            cache_read_json = "(run_metadata->>'cache_read_tokens')::numeric::bigint"
-            cache_write_json = "(run_metadata->>'cache_write_tokens')::numeric::bigint"
+        return _aware(datetime.fromisoformat(str(value)))
+    except ValueError:
+        return None
 
-        model_rows = db.execute(
-            text(f"""
-            SELECT agent_id, model,
-                   COUNT(*) AS cnt,
-                   SUM(cost_usd) AS model_cost,
-                   COALESCE(SUM(input_tokens), 0) AS in_tok,
-                   COALESCE(SUM(output_tokens), 0) AS out_tok
-            FROM events
-            WHERE org_id = :org_id
-              AND agent_id IN ({placeholders})
-              AND model IS NOT NULL
-              {_nsm}
-            GROUP BY agent_id, model
-            ORDER BY agent_id, cnt DESC
-        """),
-            params,
-        ).fetchall()
 
-        top_models: dict[str, dict[str, Any]] = {}
-        for row in model_rows:
-            aid = row[0]
-            if aid not in top_models:
-                top_models[aid] = {
-                    "model": row[1],
-                    "model_cost": float(row[3] or 0),
-                    "input_tokens": int(row[4] or 0),
-                    "output_tokens": int(row[5] or 0),
-                }
+def _status(row: RecommendationRow) -> str:
+    return "done" if row.status in _LEGACY_DONE else (row.status or "open")
 
-        cache_rows = db.execute(
-            text(f"""
-            SELECT agent_id,
-                   SUM(input_tokens) AS input_tokens,
-                   COALESCE(SUM(COALESCE(cache_read_tokens,  {cache_read_json})), 0) AS cache_read,
-                   COALESCE(SUM(COALESCE(cache_write_tokens, {cache_write_json})), 0) AS cache_write
-            FROM events
-            WHERE org_id = :org_id
-              AND agent_id IN ({placeholders})
-              {_nsm}
-            GROUP BY agent_id
-        """),
-            params,
-        ).fetchall()
 
-        cache_data: dict[str, dict[str, Any]] = {
-            row[0]: {
-                "input_tokens": int(row[1] or 0),
-                "cache_read": int(row[2] or 0),
-                "cache_write": int(row[3] or 0),
-            }
-            for row in cache_rows
+def _row_key(row: RecommendationRow) -> tuple[str, str, str]:
+    return (row.agent_id or "", row.type, (row.extra or {}).get("subject", ""))
+
+
+def _fill(row: RecommendationRow, f: Finding, now: datetime) -> None:
+    row.priority = f.severity
+    row.title = f.title
+    row.description = f.why
+    row.estimated_saving_usd = f.saving
+    extra = dict(row.extra or {})
+    extra.update(
+        {
+            "subject": f.subject,
+            "area": f.area,
+            "summary": f.summary,
+            "evidence": f.evidence,
+            "steps": f.steps,
+            "fix": f.fix,
+            "clears_when": f.clears_when,
+            "action": {"label": f.action_label, "to": f.action_to, "apply": f.apply},
+            "last_seen_at": _stamp(now),
+            "quiet_checks": 0,
         }
-
-        error_rows = db.execute(
-            text(f"""
-            SELECT agent_id, SUBSTR(error_message, 1, 120) AS msg, COUNT(*) AS cnt
-            FROM events
-            WHERE org_id = :org_id
-              AND agent_id IN ({placeholders})
-              AND status = 'failed'
-              AND error_message IS NOT NULL AND error_message != ''
-              {_nsm}
-            GROUP BY agent_id, SUBSTR(error_message, 1, 120)
-            ORDER BY agent_id, cnt DESC
-        """),
-            params,
-        ).fetchall()
-        errors: dict[str, list[tuple[str, int]]] = {}
-        for row in error_rows:
-            if len(errors.setdefault(row[0], [])) < 3:
-                errors[row[0]].append((row[1], int(row[2])))
-
-        for agent in agents_data:
-            aid = agent["agent_id"]
-            model_info = top_models.get(aid, {})
-            cache_info = cache_data.get(aid, {})
-
-            agent["top_model"] = model_info.get("model")
-            agent["top_model_cost"] = model_info.get("model_cost", 0.0)
-            agent["top_model_input_tokens"] = model_info.get("input_tokens", 0)
-            agent["top_model_output_tokens"] = model_info.get("output_tokens", 0)
-            agent["top_errors"] = errors.get(aid, [])
-            agent["cache_read_tokens"] = cache_info.get("cache_read", 0)
-            agent["cache_write_tokens"] = cache_info.get("cache_write", 0)
-            agent["total_input_tokens"] = cache_info.get("input_tokens", 0)
-            agent["already_caching"] = cache_info.get("cache_read", 0) > 0
-
-    except Exception as exc:
-        logger.warning("[recommendations] enrich_agents_data failed: %s", exc)
-
-    return agents_data
+    )
+    row.extra = extra
+    row.updated_at = now
 
 
-def _money(value: float) -> str:
-    return f"${value:,.2f}" if value >= 0.01 else f"${value:.4f}"
+def _set(row: RecommendationRow, **values: Any) -> None:
+    row.extra = {**(row.extra or {}), **values}
 
 
-def _agent_link(agent_id: str, **query: str) -> str:
-    return f"/traces?{urlencode({'agent': agent_id, **query}, quote_via=quote)}"
+# Bring the stored rows in line with what the rules found. Returns the rows that should be
+# announced: new or returning high-priority ones.
+def sync(
+    db: Session,
+    org_id: Any,
+    findings: list[Finding],
+    outcomes: dict[tuple[str, str, str], str],
+    now: datetime,
+) -> list[RecommendationRow]:
+    rows = list(db.scalars(select(RecommendationRow).where(RecommendationRow.org_id == org_id)))
+    existing = {_row_key(r): r for r in rows}
+    seen: set[tuple[str, str, str]] = set()
+    announce: list[RecommendationRow] = []
 
-
-# Advice drawn only from what an agent's runs show: its failures, models and cache use.
-#
-# Every recommendation carries the evidence it rests on and a button to the page where the
-# problem can be seen. Savings are computed from the agent's real token counts at the real
-# list prices, or left at zero when they cannot be known. Each one clears itself once the
-# data stops showing the problem.
-def run_basic_rules(agents_data: list[Any]) -> list[Recommendation]:
-    recommendations = []
-
-    for agent in agents_data:
-        agent_id = agent.get("agent_id", "")
-        total_calls = agent.get("total_calls", 0)
-        failed = agent.get("failed", 0)
-        total_cost = agent.get("total_cost", 0.0)
-        avg_cost = agent.get("avg_cost", 0.0)
-        success_rate = agent.get("success_rate", 100.0)
-        top_model = agent.get("top_model")
-        total_input_tokens = agent.get("total_input_tokens", 0)
-
-        if total_calls == 0:
+    for f in findings:
+        seen.add(f.key)
+        row = existing.get(f.key)
+        if row is None:
+            row = RecommendationRow(org_id=org_id, agent_id=f.agent_id, type=f.type, status="open")
+            db.add(row)
+            _fill(row, f, now)
+            _set(row, first_seen_at=_stamp(now))
+            announce.append(row)
             continue
+        status = _status(row)
+        _fill(row, f, now)
+        if status == "done":
+            row.status = "open"
+            _set(
+                row, first_seen_at=_stamp(now), resolved_at=None, fixed_note=None, notified_at=None
+            )
+            announce.append(row)
+        elif status == "snoozed":
+            until = _parse((row.extra or {}).get("snoozed_until"))
+            if until is None or until <= now:
+                row.status = "open"
+                _set(row, snoozed_until=None)
+        else:
+            row.status = status
 
-        failure_rate = failed / total_calls
-        wasted = round(failed * avg_cost, 4)
-        errors = [f"{n}\u00d7 {msg}" for msg, n in agent.get("top_errors", [])]
-        wasted_line = [f"{_money(wasted)} spent on failed runs"] if wasted > 0.0001 else []
-        see_failures = RecommendationAction(
-            label="See the failed runs", to=_agent_link(agent_id, status="failed")
+    for key, row in existing.items():
+        if key in seen:
+            continue
+        status = _status(row)
+        if status == "done":
+            row.status = "done"
+            continue
+        checks = int((row.extra or {}).get("quiet_checks", 0)) + 1
+        _set(row, quiet_checks=checks)
+        if checks >= _CHECKS_TO_CLOSE:
+            row.status = "done"
+            note = outcomes.get(key) or "The problem has cleared."
+            _set(row, resolved_at=_stamp(now), fixed_note=note, snoozed_until=None)
+        row.updated_at = now
+
+    db.flush()
+    return [r for r in announce if r.priority == "high" and r.status == "open"]
+
+
+def notify_enabled(org: Organization) -> bool:
+    return bool((org.settings or {}).get(_NOTIFY_KEY))
+
+
+def set_notify(db: Session, org: Organization, enabled: bool) -> None:
+    org.settings = {**(org.settings or {}), _NOTIFY_KEY: bool(enabled)}
+    db.commit()
+
+
+# Tell the notification channels about a new high-priority recommendation, once.
+def _announce(db: Session, org: Organization, rows: list[RecommendationRow], now: datetime) -> int:
+    from app.services import notifiers
+    from app.services.notification_service import dispatch_message
+
+    sent = 0
+    for row in rows[:MAX_NOTIFIED_PER_CHECK]:
+        extra = row.extra or {}
+        if extra.get("notified_at"):
+            continue
+        message = notifiers.AlertMessage(
+            title=row.title,
+            summary=extra.get("summary", ""),
+            note="Open the recommendation to see what to do.",
+            fired_at=now,
+            url=f"{notifiers.dashboard_url()}/recommendations/{row.id}",
+            link_text="See the recommendation",
         )
+        try:
+            dispatch_message(db, org.id, message)
+        except Exception:
+            logger.exception("[recommendations] could not announce %s", row.id)
+            continue
+        _set(row, notified_at=_stamp(now))
+        sent += 1
+    return sent
 
-        if total_calls >= 5 and success_rate < 80 and failed > 0:
-            recommendations.append(
-                Recommendation(
-                    type="reliability",
-                    priority="high",
-                    title=f"'{agent_id}' fails {failure_rate:.0%} of its runs",
-                    description=(
-                        "Fix the most common error first: it is the quickest way to bring the "
-                        "success rate back above 95%."
-                    ),
-                    evidence=[f"{failed} of {total_calls} runs failed", *errors, *wasted_line],
-                    action=see_failures,
-                    estimated_savings_usd=wasted,
-                    agent_id=agent_id,
-                )
-            )
-        elif failed >= 3:
-            recommendations.append(
-                Recommendation(
-                    type="error_fix",
-                    priority="medium" if failure_rate > 0.05 else "low",
-                    title=f"'{agent_id}' has {failed} failed runs",
-                    description="Open a failed run to see which step broke and why.",
-                    evidence=[
-                        f"{failed} of {total_calls} runs failed ({failure_rate:.0%})",
-                        *errors,
-                        *wasted_line,
-                    ],
-                    action=see_failures,
-                    estimated_savings_usd=wasted,
-                    agent_id=agent_id,
-                )
-            )
 
-        alt = _find_cheaper_alternative(top_model or "")
-        if alt and avg_cost > 0.05 and top_model:
-            alt_name, _ = alt
-            in_tok = agent.get("top_model_input_tokens", 0)
-            out_tok = agent.get("top_model_output_tokens", 0)
-            # What the same tokens would have cost on the alternative, at published prices.
-            current = agent.get("top_model_cost", 0.0)
-            cheaper = calculate_cost(alt_name, in_tok, out_tok) if get_price(alt_name) else None
-            if cheaper is not None and current > cheaper:
-                recommendations.append(
-                    Recommendation(
-                        type="model_switch",
-                        priority="medium",
-                        title=f"Try {alt_name} for '{agent_id}'",
-                        description=(
-                            f"The same tokens would have cost {_money(cheaper)} on {alt_name}. Run a "
-                            "few real tasks on it first: a cheaper model only saves money if the "
-                            "answers hold up."
-                        ),
-                        evidence=[
-                            f"{_money(current)} spent on {top_model} ({_money(avg_cost)} per run)",
-                            f"{in_tok:,} input and {out_tok:,} output tokens over {total_calls} runs",
-                        ],
-                        action=RecommendationAction(
-                            label="Review its runs", to=_agent_link(agent_id)
-                        ),
-                        estimated_savings_usd=round(current - cheaper, 4),
-                        agent_id=agent_id,
-                    )
-                )
+# Look at the runs, update the saved recommendations and announce new ones. Skipped when it
+# was done within the last hour, unless forced.
+def refresh(
+    db: Session, org: Organization, now: datetime | None = None, force: bool = False
+) -> bool:
+    now = now or datetime.now(UTC)
+    saved = org.settings or {}
+    last = _parse(saved.get(_EVALUATED_KEY))
+    current = saved.get(_VERSION_KEY) == RULES_VERSION
+    if not force and current and last is not None and now - last < _STALE_AFTER:
+        return False
+    try:
+        findings, outcomes = rules.evaluate(db, org.id, now)
+        announce = sync(db, org.id, findings, outcomes, now)
+        org.settings = {
+            **(org.settings or {}),
+            _EVALUATED_KEY: _stamp(now),
+            _VERSION_KEY: RULES_VERSION,
+        }
+        db.flush()
+        if announce and notify_enabled(org):
+            _announce(db, org, announce, now)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("[recommendations] refresh failed")
+        return False
+    return True
 
-        # Only Claude needs caching switched on (OpenAI caches long prompts by itself), and there
-        # has to be enough input for it to matter.
-        if (
-            top_model
-            and "claude" in top_model.lower()
-            and total_input_tokens >= 50_000
-            and not agent.get("already_caching", False)
-        ):
-            recommendations.append(
-                Recommendation(
-                    type="caching",
-                    priority="low",
-                    title=f"'{agent_id}' never reads from the prompt cache",
-                    description=(
-                        "If the system prompt or tool list repeats between runs, mark it with "
-                        "cache_control so repeats are billed at the cache-read rate. This is "
-                        "listed until cache reads show up in its runs."
-                    ),
-                    evidence=[
-                        f"{total_input_tokens:,} input tokens across {total_calls} runs",
-                        "0 cache-read tokens",
-                    ],
-                    action=RecommendationAction(
-                        label="How prompt caching works",
-                        to="https://docs.claude.com/en/docs/build-with-claude/prompt-caching",
-                    ),
-                    estimated_savings_usd=0.0,
-                    agent_id=agent_id,
-                )
-            )
 
-        # A model that is genuinely free (priced at zero) is not a problem; a missing or unknown
-        # model is, because spend cannot be worked out.
-        if total_calls >= 3 and total_cost == 0.0 and price_status(top_model) != "free":
-            why = (
-                f"'{top_model}' is not in the price table"
-                if top_model
-                else "no model name was sent with these runs"
-            )
-            recommendations.append(
-                Recommendation(
-                    type="instrumentation",
-                    priority="medium",
-                    title=f"No cost is being recorded for '{agent_id}'",
-                    description=(
-                        "Spend is worked out from the model name and token counts on each run. "
-                        "Send both so this agent's cost shows up."
-                    ),
-                    evidence=[f"{total_calls} runs, $0 tracked", why],
-                    action=RecommendationAction(label="Setup instructions", to="/connect"),
-                    estimated_savings_usd=0.0,
-                    agent_id=agent_id,
-                )
-            )
+def to_schema(row: RecommendationRow) -> Recommendation:
+    extra = row.extra or {}
+    action = extra.get("action") or {}
+    return Recommendation(
+        id=str(row.id),
+        type=row.type,
+        area=extra.get("area", ""),
+        subject=extra.get("subject", ""),
+        priority=row.priority or "medium",
+        status=_status(row),
+        title=row.title,
+        summary=extra.get("summary", ""),
+        why=row.description or "",
+        evidence=list(extra.get("evidence") or []),
+        steps=list(extra.get("steps") or []),
+        fix=extra.get("fix", ""),
+        clears_when=extra.get("clears_when", ""),
+        action=RecommendationAction(
+            label=action["label"], to=action.get("to", ""), apply=bool(action.get("apply"))
+        )
+        if action.get("label")
+        else None,
+        estimated_savings_usd=float(row.estimated_saving_usd or 0),
+        agent_id=row.agent_id,
+        created_at=_aware(row.created_at),
+        first_seen_at=_parse(extra.get("first_seen_at")) or _aware(row.created_at),
+        resolved_at=_parse(extra.get("resolved_at")),
+        snoozed_until=_parse(extra.get("snoozed_until")),
+        fixed_note=extra.get("fixed_note"),
+    )
 
-    recommendations.sort(
+
+def list_all(db: Session, org_id: Any) -> list[Recommendation]:
+    rows = db.scalars(select(RecommendationRow).where(RecommendationRow.org_id == org_id)).all()
+    # Rows saved by the earlier engine carry nothing to show, so they are left out.
+    shown = [r for r in rows if (r.extra or {}).get("summary")]
+    oldest = datetime.min.replace(tzinfo=UTC)
+    shown.sort(
         key=lambda r: (
-            {"high": 0, "medium": 1, "low": 2}.get(r.priority, 3),
-            -(r.estimated_savings_usd or 0),
+            rules.SEVERITY_ORDER.get(r.priority or "medium", 3),
+            -(r.estimated_saving_usd or 0),
+            -(_aware(r.created_at) or oldest).timestamp(),
         )
     )
-    return recommendations[:15]
+    return [to_schema(r) for r in shown]
 
 
-_ACTIVE_STATUSES = ("open", "in_progress")
-# Set automatically when the condition behind a recommendation goes away. Not settable by
-# users; a recurrence re-opens it.
-_CLEARED = "cleared"
-
-
-# Persist the live recommendations and return them all, each with its real id and status.
-#
-# Recommendations are computed from current data on every request. This keeps a row per
-# (agent, type) so a user's status survives refreshes. Callers decide what to show: the
-# Insights tabs list every status, the Overview only the active ones. Ones whose condition
-# has cleared are marked "cleared" (not returned) and re-open if it returns. Falls back to
-# the unsynced list if the table cannot be used, so the page never breaks.
-def sync_recommendations(
-    org_id: uuid.UUID | str, recs: list[Recommendation], db: Session
-) -> list[Recommendation]:
-    try:
-        oid = id_param(org_id)
-        rows = (
-            db.execute(
-                text("""
-            SELECT id, agent_id, type, status, priority, title, description, estimated_saving_usd, created_at
-            FROM recommendations WHERE org_id = :org_id
-        """),
-                {"org_id": oid},
-            )
-            .mappings()
-            .all()
+def get_row(db: Session, org_id: Any, rec_id: uuid.UUID) -> RecommendationRow | None:
+    return db.scalar(
+        select(RecommendationRow).where(
+            RecommendationRow.id == rec_id, RecommendationRow.org_id == org_id
         )
-        existing = {(r["agent_id"] or "", r["type"]): dict(r) for r in rows}
+    )
 
-        current: set[tuple[str, str]] = set()
-        synced: list[Recommendation] = []
-        for rec in recs:
-            key = (rec.agent_id or "", rec.type)
-            current.add(key)
-            row = existing.get(key)
-            if row is None:
-                new_id = id_param(uuid.uuid4())
-                db.execute(
-                    text("""
-                    INSERT INTO recommendations
-                        (id, org_id, agent_id, type, priority, title, description, estimated_saving_usd, status)
-                    VALUES (:id, :org_id, :agent_id, :type, :priority, :title, :description, :saving, 'open')
-                """),
-                    {
-                        "id": new_id,
-                        "org_id": oid,
-                        "agent_id": rec.agent_id,
-                        "type": rec.type,
-                        "priority": rec.priority,
-                        "title": rec.title,
-                        "description": rec.description,
-                        "saving": rec.estimated_savings_usd,
-                    },
-                )
-                rec.id, rec.status = new_id, "open"
-                synced.append(rec)
-                continue
 
-            status = "open" if row["status"] == _CLEARED else row["status"]
-            changed = (
-                row["status"] != status
-                or row["priority"] != rec.priority
-                or row["title"] != rec.title
-                or row["description"] != rec.description
-                or float(row["estimated_saving_usd"] or 0) != float(rec.estimated_savings_usd or 0)
-            )
-            if changed:
-                db.execute(
-                    text("""
-                    UPDATE recommendations
-                    SET priority = :priority, title = :title, description = :description,
-                        estimated_saving_usd = :saving, status = :status, updated_at = CURRENT_TIMESTAMP
-                    WHERE id = :id
-                """),
-                    {
-                        "id": row["id"],
-                        "priority": rec.priority,
-                        "title": rec.title,
-                        "description": rec.description,
-                        "saving": rec.estimated_savings_usd,
-                        "status": status,
-                    },
-                )
-            rec.id, rec.status = str(row["id"]), status
-            if row["created_at"] is not None:
-                rec.created_at = row["created_at"]
-            synced.append(rec)
+def set_status(
+    db: Session,
+    row: RecommendationRow,
+    status: str,
+    now: datetime | None = None,
+    days: int = SNOOZE_DAYS,
+) -> None:
+    now = now or datetime.now(UTC)
+    row.status = status
+    row.updated_at = now
+    if status == "snoozed":
+        _set(row, snoozed_until=_stamp(now + timedelta(days=days)))
+    else:
+        _set(row, snoozed_until=None)
+    db.commit()
 
-        for key, row in existing.items():
-            if key not in current and row["status"] in _ACTIVE_STATUSES:
-                db.execute(
-                    text("""
-                    UPDATE recommendations SET status = :cleared, updated_at = CURRENT_TIMESTAMP WHERE id = :id
-                """),
-                    {"id": row["id"], "cleared": _CLEARED},
-                )
 
-        db.commit()
-        return synced
-    except Exception as exc:
-        db.rollback()
-        logger.warning("[recommendations] sync failed, returning unsynced list: %s", exc)
-        return recs
+# The recommendations whose button changes something itself. Returns a sentence about what was
+# done, or None when this kind has no one-click action.
+def apply(
+    db: Session, org: Organization, row: RecommendationRow, now: datetime | None = None
+) -> str | None:
+    now = now or datetime.now(UTC)
+    if row.type != "quiet_alert_off" or not row.agent_id:
+        return None
+    from app.services import monitoring_service
+
+    agents = rules.load(db, org.id, now)
+    runs = agents[row.agent_id].week.runs_list if row.agent_id in agents else []
+    gap = rules.typical_gap_minutes(runs)
+    mon = monitoring_service.get_or_create(db, org.id, row.agent_id)
+    mon.enabled = True
+    if len(runs) >= 20:
+        mon.mode = "learned"
+        note = "The quiet alert is on. It works out its threshold from past runs."
+    else:
+        minutes = int(
+            min(max(round((gap or 60) * 3), 60), monitoring_service.MAX_THRESHOLD_MINUTES)
+        )
+        mon.mode = "fixed"
+        mon.threshold_minutes = minutes
+        note = f"The quiet alert is on. It fires after {rules_span(minutes)} of silence."
+    # The change is the whole fix, so the item is done at once.
+    row.status = "done"
+    row.updated_at = now
+    _set(row, resolved_at=_stamp(now), fixed_note=note)
+    db.commit()
+    return note
+
+
+def rules_span(minutes: int) -> str:
+    from app.services import notifiers
+
+    return notifiers.span(minutes)

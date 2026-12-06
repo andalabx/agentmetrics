@@ -101,23 +101,35 @@ class AgentDetail(BaseModel):
 
 class RecommendationAction(BaseModel):
     label: str
-    to: str  # an in-app path, or an https docs link
+    to: str = ""  # an in-app path, or an https docs link
+    # True when the button changes something itself: POST /v1/recommendations/{id}/apply.
+    apply: bool = False
 
 
 class Recommendation(BaseModel):
     id: str | None = None
-    type: str  # "model_switch" | "caching" | "error_fix" | "reliability" | "instrumentation"
+    type: str
+    area: str = ""  # Reliability | Cost | Speed | Safety | Setup
+    subject: str = ""
+    priority: str = "medium"  # high | medium | low
+    status: str = "open"  # open | in_progress | snoozed | dismissed | done
+    title: str
+    # The key fact, one sentence. This is what a card shows under the title.
+    summary: str = ""
+    why: str = ""
     # The measured facts the advice rests on, one short line each. Never estimates.
     evidence: list[str] = []
+    steps: list[str] = []
+    fix: str = ""
+    clears_when: str = ""
     action: RecommendationAction | None = None
-    priority: str = "medium"
-    title: str
-    description: str
-    estimated_savings_usd: float
-    status: str = "open"
+    estimated_savings_usd: float = 0.0
     agent_id: str | None = None
     created_at: datetime | None = None
-    calculated_at: datetime | None = None
+    first_seen_at: datetime | None = None
+    resolved_at: datetime | None = None
+    snoozed_until: datetime | None = None
+    fixed_note: str | None = None
 
 
 class AlertRule(BaseModel):

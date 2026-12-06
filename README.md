@@ -172,8 +172,9 @@ See [`docs/integrations/`](docs/integrations/) for setup guides.
 | **Agents** | Per-agent success rate, cost, latency |
 | **Agent detail** | Hourly timeline, run history, cost breakdown |
 | **Live** | Real-time agent activity, polling every 5 seconds |
-| **Cost** | Cost breakdown by model, performance radar, optimization tips |
+| **Cost** | Cost breakdown by model and a performance radar |
 | **Alerts** | Configurable threshold rules, notification channels and firing history ([guide](docs/alerts.md)) |
+| **Recommendations** | What to fix and what to save, found from your last 7 days of runs, each with a first step ([guide](docs/recommendations.md)) |
 | **Integrations** | SDK setup guide for all supported frameworks |
 
 ---
