@@ -16,12 +16,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.get("/me", response_model=OrgResponse)
-def me(org: Organization = Depends(get_current_org_from_api_key)) -> OrgResponse:
+def me(request: Request, org: Organization = Depends(get_current_org_from_api_key)) -> OrgResponse:
     return OrgResponse(
         id=str(org.id),
         email=org.email,
         company_name=org.company_name,
         plan=org.plan,
+        scope=getattr(request.state, "key_scope", "admin"),
     )
 
 

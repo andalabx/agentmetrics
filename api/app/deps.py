@@ -1,11 +1,38 @@
 import hashlib
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core import auth_throttle
 from app.database import get_db
+from app.models.api_key import ApiKey
 from app.models.organization import Organization
+
+# What a key may do. "admin" is everything. "read" is every GET except the key and audit
+# endpoints. "ingest" is sending events and nothing else.
+SCOPES = ("read", "ingest", "admin")
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_INGEST_PATHS = frozenset(
+    {"/v1/events", "/v1/events/batch", "/v1/traces", "/v1/infra/metrics", "/v1/heartbeat"}
+)
+_READ_FORBIDDEN_PREFIXES = ("/v1/audit", "/v1/keys", "/v1/auth/")
+_LAST_USED_EVERY = timedelta(minutes=5)
+
+
+def scope_allows(scope: str, method: str, path: str) -> bool:
+    path = path.rstrip("/") or "/"
+    if scope == "admin":
+        return True
+    if scope == "ingest":
+        return method == "POST" and path in _INGEST_PATHS
+    if scope == "read":
+        if method not in _SAFE_METHODS:
+            return False
+        if path == "/v1/auth/me":
+            return True
+        return not path.startswith(_READ_FORBIDDEN_PREFIXES)
+    return False
 
 
 def _hash_key(raw: str) -> str:
@@ -37,7 +64,16 @@ def get_current_org_from_api_key(
             headers={"WWW-Authenticate": "Bearer"},
         )
     key_hash = _hash_key(raw_key)
-    org = db.query(Organization).filter(Organization.sdk_key_hash == key_hash).first()
+    extra = (
+        db.query(ApiKey).filter(ApiKey.key_hash == key_hash, ApiKey.revoked_at.is_(None)).first()
+    )
+    if extra is not None:
+        org = db.get(Organization, extra.org_id)
+        scope = extra.scope
+    else:
+        # The key made with the workspace is not a row in api_keys. It stays an admin key.
+        org = db.query(Organization).filter(Organization.sdk_key_hash == key_hash).first()
+        scope = "admin"
     if not org:
         auth_throttle.record_failure(addr)
         raise HTTPException(
@@ -46,7 +82,32 @@ def get_current_org_from_api_key(
             headers={"WWW-Authenticate": "Bearer"},
         )
     auth_throttle.clear(addr)
+    if not scope_allows(scope, request.method, request.url.path):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This key has the {scope} scope and cannot do that.",
+        )
+    request.state.key_scope = scope
+    request.state.key_id = extra.id if extra is not None else None
+    if extra is not None:
+        _touch(db, extra)
     return org
+
+
+# Note when an extra key was last used, at most every few minutes, so reading does not write on
+# every request.
+def _touch(db: Session, key: ApiKey) -> None:
+    now = datetime.now(UTC)
+    last = key.last_used_at
+    if last is not None:
+        last = last if last.tzinfo else last.replace(tzinfo=UTC)
+        if now - last < _LAST_USED_EVERY:
+            return
+    try:
+        key.last_used_at = now
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 # Dashboard routes were originally wired to a JWT dep.

@@ -10,6 +10,8 @@ class OrgResponse(BaseModel):
     email: str
     company_name: str
     plan: str
+    # What the key making this request may do: "admin", "read" or "ingest".
+    scope: str = "admin"
 
 
 class UpdateOrgRequest(BaseModel):
@@ -18,3 +20,21 @@ class UpdateOrgRequest(BaseModel):
 
 class RotateKeyResponse(BaseModel):
     api_key: str  # raw key — shown once, store immediately
+
+
+class KeyCreate(BaseModel):
+    name: _Name
+    scope: str  # read | ingest | admin
+
+
+class KeyResponse(BaseModel):
+    id: str
+    name: str
+    scope: str
+    prefix: str
+    created_at: str | None = None
+    last_used_at: str | None = None
+
+
+class KeyCreated(KeyResponse):
+    api_key: str  # raw key: shown once, store it now

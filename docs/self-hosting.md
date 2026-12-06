@@ -96,6 +96,10 @@ agentmetrics install
 
 The service is registered as a Task Scheduler task named `AgentMetrics` that runs at logon. The startup script is written to `%APPDATA%\agentmetrics\start.bat` with permissions restricted to the current user.
 
+## Access keys
+
+The key printed on first start can do everything. For an agent you connect, or a report, make a key that can do less: **Account**, then **Access keys**. A read-only key can see everything except keys and the audit log. A send-events-only key can only send runs. See [Access keys](mcp.md#access-keys).
+
 ## Rotating the API Key
 
 ```bash
