@@ -8,6 +8,7 @@ import os
 import random
 import threading
 import time
+from typing import Any
 from urllib.parse import urlparse
 
 import requests
@@ -108,7 +109,7 @@ class HttpClient:
         self._circuit_open_until = 0.0
 
     # Post event in a background thread. Never blocks. Never raises.
-    def fire_and_forget(self, payload: dict) -> None:
+    def fire_and_forget(self, payload: dict[str, Any]) -> None:
         if time.monotonic() < self._circuit_open_until:
             logger.debug("agentmetrics: circuit open, dropping event")
             return
@@ -120,7 +121,7 @@ class HttpClient:
             self._pending_threads.append(t)
         t.start()
 
-    def fire_and_forget_batch(self, payloads: list) -> None:
+    def fire_and_forget_batch(self, payloads: list[Any]) -> None:
         if time.monotonic() < self._circuit_open_until:
             logger.debug("agentmetrics: circuit open, dropping event")
             return
@@ -134,9 +135,9 @@ class HttpClient:
             self._pending_threads.append(t)
         t.start()
 
-    def _build_request(self, body: dict) -> tuple[bytes, dict]:
+    def _build_request(self, body: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
         raw = json.dumps(body).encode()
-        headers: dict = {"Content-Type": "application/json"}
+        headers: dict[str, Any] = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         if self._compress and len(raw) > 1024:
@@ -144,7 +145,7 @@ class HttpClient:
             headers["Content-Encoding"] = "gzip"
         return raw, headers
 
-    def _post_batch_with_retry(self, payloads: list, retries: int = 3) -> None:
+    def _post_batch_with_retry(self, payloads: list[Any], retries: int = 3) -> None:
         url = f"{self.base_url}/v1/events/batch"
         data, headers = self._build_request({"events": payloads})
         got_404 = False
@@ -178,7 +179,7 @@ class HttpClient:
             for payload in payloads:
                 self._post_with_retry(payload)
 
-    def _post_with_retry(self, payload: dict, retries: int = 3) -> None:
+    def _post_with_retry(self, payload: dict[str, Any], retries: int = 3) -> None:
         url = f"{self.base_url}/v1/events"
         data, headers = self._build_request(payload)
         for attempt in range(retries):

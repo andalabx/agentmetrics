@@ -9,7 +9,7 @@ import time
 import uuid
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextvars import ContextVar
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 from agentmetrics_shared import AgentEndEvent
 from agentmetrics_shared import estimate_cost as _shared_estimate_cost
@@ -24,12 +24,19 @@ _PATCH_LOCK = threading.Lock()
 # Sentinel attribute name used for double-patch guard
 _PATCHED_ATTR = "_agentmetrics_patched"
 
+
+# mypy does not allow attributes on functions, so the markers are set through an Any parameter.
+def _mark_patched(wrapper: Any, original: Any) -> None:
+    wrapper._agentmetrics_patched = True
+    wrapper._agentmetrics_original = original
+
+
 logger = logging.getLogger("agentmetrics")
 
-_scrub_fn: Callable[[dict], dict] | None = None
+_scrub_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
-def _apply_scrub(payload: dict) -> dict:
+def _apply_scrub(payload: dict[str, Any]) -> dict[str, Any]:
     if _scrub_fn is not None:
         try:
             return _scrub_fn(dict(payload))
@@ -60,7 +67,7 @@ async def _wrap_async_stream(
         on_done(last)
 
 
-def _extract_stream_usage(chunk: Any) -> dict:
+def _extract_stream_usage(chunk: Any) -> dict[str, Any]:
     if chunk is None:
         return {}
     usage = getattr(chunk, "usage", None)
@@ -77,10 +84,16 @@ def _extract_stream_usage(chunk: Any) -> dict:
 
 _current_trace_id: ContextVar[str | None] = ContextVar("agentmetrics_trace_id", default=None)
 _current_agent_id: ContextVar[str | None] = ContextVar("agentmetrics_agent_id", default=None)
-_step_accumulator: ContextVar[list | None] = ContextVar("agentmetrics_steps", default=None)
-_tool_call_accumulator: ContextVar[list | None] = ContextVar("agentmetrics_tools", default=None)
-_llm_token_accumulator: ContextVar[dict | None] = ContextVar("agentmetrics_tokens", default=None)
-_score_accumulator: ContextVar[dict | None] = ContextVar("agentmetrics_scores", default=None)
+_step_accumulator: ContextVar[list[Any] | None] = ContextVar("agentmetrics_steps", default=None)
+_tool_call_accumulator: ContextVar[list[Any] | None] = ContextVar(
+    "agentmetrics_tools", default=None
+)
+_llm_token_accumulator: ContextVar[dict[str, Any] | None] = ContextVar(
+    "agentmetrics_tokens", default=None
+)
+_score_accumulator: ContextVar[dict[str, Any] | None] = ContextVar(
+    "agentmetrics_scores", default=None
+)
 
 
 class _BatchSender:
@@ -88,13 +101,13 @@ class _BatchSender:
         self._client = client
         self._max_size = max_size
         self._flush_interval = flush_interval
-        self._queue: list[dict] = []
+        self._queue: list[dict[str, Any]] = []
         self._lock = threading.Lock()
         self._timer: threading.Timer | None = None
         self._stopped = False
         self._start_timer()
 
-    def enqueue(self, payload: dict) -> None:
+    def enqueue(self, payload: dict[str, Any]) -> None:
         with self._lock:
             self._queue.append(payload)
             if len(self._queue) >= self._max_size:
@@ -137,7 +150,9 @@ class _BatchSender:
 
 
 class _StepContext:
-    def __init__(self, name: str, step_type: str = "custom", metadata: dict | None = None) -> None:
+    def __init__(
+        self, name: str, step_type: str = "custom", metadata: dict[str, Any] | None = None
+    ) -> None:
         self.name = name
         self.step_type = step_type
         self.metadata = metadata or {}
@@ -151,7 +166,7 @@ class _StepContext:
 
     def __exit__(
         self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any
-    ) -> bool:
+    ) -> Literal[False]:
         duration_ms = (time.monotonic() - self._start) * 1000
         if exc_type is not None:
             self.status = "failed"
@@ -182,7 +197,7 @@ class _StepContext:
 
 
 class _ToolContext:
-    def __init__(self, name: str, metadata: dict | None = None) -> None:
+    def __init__(self, name: str, metadata: dict[str, Any] | None = None) -> None:
         self.name = name
         self.metadata = metadata or {}
         self._start: float = 0.0
@@ -195,7 +210,7 @@ class _ToolContext:
 
     def __exit__(
         self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: Any
-    ) -> bool:
+    ) -> Literal[False]:
         duration_ms = (time.monotonic() - self._start) * 1000
         if exc_type is not None:
             self.status = "failed"
@@ -299,10 +314,8 @@ def _patch_litellm(
                     )
                 return resp
 
-            _pc._agentmetrics_patched = True
-            _pc._agentmetrics_original = _orig_c
-            _pa._agentmetrics_patched = True
-            _pa._agentmetrics_original = _orig_a
+            _mark_patched(_pc, _orig_c)
+            _mark_patched(_pa, _orig_a)
             litellm.completion = _pc
             litellm.acompletion = _pa
             return True
@@ -389,10 +402,8 @@ def _patch_anthropic(
                     return await _orig_async(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True
-            _p._agentmetrics_original = _orig_sync
-            _pa._agentmetrics_patched = True
-            _pa._agentmetrics_original = _orig_async
+            _mark_patched(_p, _orig_sync)
+            _mark_patched(_pa, _orig_async)
             Messages.create = _p
             AsyncMessages.create = _pa
             return True
@@ -476,10 +487,8 @@ def _patch_openai(
                     return await _orig_async(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True
-            _p._agentmetrics_original = _orig_sync
-            _pa._agentmetrics_patched = True
-            _pa._agentmetrics_original = _orig_async
+            _mark_patched(_p, _orig_sync)
+            _mark_patched(_pa, _orig_async)
             Completions.create = _p
             AsyncCompletions.create = _pa
             return True
@@ -521,8 +530,7 @@ def _patch_google(
                     return _orig(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True
-            _p._agentmetrics_original = _orig
+            _mark_patched(_p, _orig)
             genai.GenerativeModel.generate_content = _p
             return True
         except (ImportError, AttributeError) as exc:
@@ -564,8 +572,7 @@ def _patch_cohere(
                     return _orig(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True
-            _p._agentmetrics_original = _orig
+            _mark_patched(_p, _orig)
             cohere.Client.chat = _p
             return True
         except (ImportError, AttributeError) as exc:
@@ -604,8 +611,7 @@ def _patch_mistral(
                     return _orig(s, *a, **kw)
                 return resp
 
-            _p._agentmetrics_patched = True
-            _p._agentmetrics_original = _orig
+            _mark_patched(_p, _orig)
             MistralClient.chat = _p
             return True
         except (ImportError, AttributeError) as exc:
@@ -622,7 +628,7 @@ def _patch_langchain(
         try:
             from langchain_core.callbacks.base import BaseCallbackHandler
 
-            class _CB(BaseCallbackHandler):
+            class _CB(BaseCallbackHandler):  # type: ignore[misc]  # base is from an optional package
                 def on_llm_end(self, response: Any, **kwargs: Any) -> None:
                     try:
                         for gl in response.generations:
@@ -663,7 +669,7 @@ def _patch_llamaindex(
             from llama_index.core.callbacks.base_handler import BaseCallbackHandler as LIH
             from llama_index.core.callbacks.schema import CBEventType, EventPayload
 
-            class _CB(LIH):
+            class _CB(LIH):  # type: ignore[misc]  # base is from an optional package
                 event_starts_to_ignore: ClassVar[list[str]] = []
                 event_ends_to_ignore: ClassVar[list[str]] = []
 
@@ -713,7 +719,7 @@ def _patch_llamaindex(
             return False
 
 
-def _count_loops(tool_calls: list, threshold: int = _TOOL_LOOP_THRESHOLD) -> int:
+def _count_loops(tool_calls: list[Any], threshold: int = _TOOL_LOOP_THRESHOLD) -> int:
     if len(tool_calls) < threshold:
         return 0
     names = [t["name"] for t in tool_calls]
@@ -728,7 +734,9 @@ def _count_loops(tool_calls: list, threshold: int = _TOOL_LOOP_THRESHOLD) -> int
     return count
 
 
-def _step_payload(trace_id: str, agent_id: str, index: int, entry: dict, name: str) -> dict:
+def _step_payload(
+    trace_id: str, agent_id: str, index: int, entry: dict[str, Any], name: str
+) -> dict[str, Any]:
     started = entry.get("started_at_ms")
     duration = entry.get("duration_ms") or 0
     payload: dict[str, Any] = {
@@ -771,7 +779,7 @@ class Tracker:
         batch_size: int = 20,
         flush_interval: float = 2.0,
         compress: bool = False,
-        scrub_fn: Callable[[dict], dict] | None = None,
+        scrub_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
         allow_insecure: bool = False,
     ) -> None:
         global _scrub_fn
@@ -834,7 +842,7 @@ class Tracker:
             if cache_write:
                 tokens["cache_write_tokens"] = tokens.get("cache_write_tokens", 0) + cache_write
 
-    def track(self, agent_id: str, metadata: dict | None = None) -> Callable[[Any], Any]:
+    def track(self, agent_id: str, metadata: dict[str, Any] | None = None) -> Callable[[Any], Any]:
         def decorator(func: Any) -> Any:
             if asyncio.iscoroutinefunction(func):
 
@@ -866,11 +874,11 @@ class Tracker:
         return decorator
 
     def step(
-        self, name: str, step_type: str = "custom", metadata: dict | None = None
+        self, name: str, step_type: str = "custom", metadata: dict[str, Any] | None = None
     ) -> _StepContext:
         return _StepContext(name, step_type=step_type, metadata=metadata)
 
-    def tool(self, name: str, metadata: dict | None = None) -> _ToolContext:
+    def tool(self, name: str, metadata: dict[str, Any] | None = None) -> _ToolContext:
         return _ToolContext(name, metadata=metadata)
 
     def score(self, name: str, value: float) -> None:
@@ -883,7 +891,12 @@ class Tracker:
         scores[name] = value
 
     def _run_sync(
-        self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
+        self,
+        func: Any,
+        agent_id: str,
+        args: Any,
+        kwargs: Any,
+        extra_metadata: dict[str, Any] | None,
     ) -> Any:
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # Log when a run is sampled out so operators know it happened
@@ -898,10 +911,10 @@ class Tracker:
         trace_id = str(uuid.uuid4())
         t1 = _current_trace_id.set(trace_id)
         t2 = _current_agent_id.set(agent_id)
-        steps: list = []
-        tools: list = []
-        tok_acc: dict = {}
-        scores: dict = {}
+        steps: list[Any] = []
+        tools: list[Any] = []
+        tok_acc: dict[str, Any] = {}
+        scores: dict[str, Any] = {}
         t3 = _step_accumulator.set(steps)
         t4 = _tool_call_accumulator.set(tools)
         t5 = _llm_token_accumulator.set(tok_acc)
@@ -936,7 +949,12 @@ class Tracker:
             )
 
     async def _run_async(
-        self, func: Any, agent_id: str, args: Any, kwargs: Any, extra_metadata: dict | None
+        self,
+        func: Any,
+        agent_id: str,
+        args: Any,
+        kwargs: Any,
+        extra_metadata: dict[str, Any] | None,
     ) -> Any:
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # Log when a run is sampled out so operators know it happened
@@ -951,10 +969,10 @@ class Tracker:
         trace_id = str(uuid.uuid4())
         t1 = _current_trace_id.set(trace_id)
         t2 = _current_agent_id.set(agent_id)
-        steps: list = []
-        tools: list = []
-        tok_acc: dict = {}
-        scores: dict = {}
+        steps: list[Any] = []
+        tools: list[Any] = []
+        tok_acc: dict[str, Any] = {}
+        scores: dict[str, Any] = {}
         t3 = _step_accumulator.set(steps)
         t4 = _tool_call_accumulator.set(tools)
         t5 = _llm_token_accumulator.set(tok_acc)
@@ -995,12 +1013,12 @@ class Tracker:
         status: str,
         duration_ms: float,
         error_msg: str | None,
-        steps: list,
-        tool_calls: list,
-        tok_acc: dict,
-        extra_metadata: dict | None,
+        steps: list[Any],
+        tool_calls: list[Any],
+        tok_acc: dict[str, Any],
+        extra_metadata: dict[str, Any] | None,
         parent_trace_id: str | None = None,
-        scores: dict | None = None,
+        scores: dict[str, Any] | None = None,
     ) -> None:
         if not self._batch:
             return

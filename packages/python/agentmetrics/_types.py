@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass
@@ -13,8 +14,8 @@ class TokenUsage:
     cache_write_tokens: int | None = None
     total_tokens: int | None = None
 
-    def to_payload(self) -> dict:
-        d: dict = {
+    def to_payload(self) -> dict[str, Any]:
+        d: dict[str, Any] = {
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
         }
@@ -27,7 +28,7 @@ class TokenUsage:
         return d
 
     @classmethod
-    def from_openai(cls, usage) -> TokenUsage:
+    def from_openai(cls, usage: Any) -> TokenUsage:
         if isinstance(usage, dict):
             details = usage.get("prompt_tokens_details") or {}
             return cls(
@@ -46,7 +47,7 @@ class TokenUsage:
         )
 
     @classmethod
-    def from_anthropic(cls, usage) -> TokenUsage:
+    def from_anthropic(cls, usage: Any) -> TokenUsage:
         if isinstance(usage, dict):
             return cls(
                 input_tokens=usage.get("input_tokens", 0),

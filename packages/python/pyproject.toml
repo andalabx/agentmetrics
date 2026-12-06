@@ -33,6 +33,17 @@ agentmetrics = "agentmetrics.cli:main"
 where = ["."]
 include = ["agentmetrics*"]
 
+[tool.mypy]
+strict = true
+warn_return_any = true
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+# The SDK patches these model and framework libraries only when the user has them installed, so
+# they are optional and mypy may not find them, or find them without type information.
+module = ["litellm.*", "anthropic.*", "openai.*", "cohere.*", "mistralai.*", "google.*", "langchain_core.*", "llama_index.*"]
+ignore_missing_imports = true
+
 [tool.uv.sources]
 agentmetrics-shared = { workspace = true }
 
