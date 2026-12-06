@@ -4,7 +4,13 @@ Traces every OpenClaw run on your own AgentMetrics server: one run with its tota
 
 ## Install
 
-Install it from npm. `--force` confirms a source outside ClawHub, and `--accept-capabilities` accepts the hooks the plugin declares (the plugin is plain JavaScript: no build step, no dependencies):
+Install it from ClawHub. `--accept-capabilities` accepts the hooks the plugin declares (the plugin is plain JavaScript: no build step, no dependencies):
+
+```bash
+openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities
+```
+
+The same plugin is on npm as `agentmetrics-openclaw`. OpenClaw treats a source outside ClawHub as unreviewed, so that route also needs `--force`:
 
 ```bash
 openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities

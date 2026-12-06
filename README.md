@@ -159,8 +159,8 @@ Agent platforms report through a plugin. Frameworks report through OpenTelemetry
 
 | Source | How it connects |
 |--------|-----------------|
-| **Hermes** | `hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable` |
-| **OpenClaw** | `openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities` |
+| **Hermes** | `hermes plugins install agentmetrics --enable` |
+| **OpenClaw** | `openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities` |
 | **LangChain, OpenAI Agents, Anthropic, LlamaIndex, AutoGen, CrewAI** | [OpenTelemetry](docs/integrations/opentelemetry.md) |
 | **Any OpenTelemetry app** | [OpenTelemetry](docs/integrations/opentelemetry.md) |
 

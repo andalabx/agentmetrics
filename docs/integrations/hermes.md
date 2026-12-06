@@ -10,10 +10,18 @@ Turns every Hermes turn into a trace on your own [AgentMetrics](../../README.md)
 ## Install
 
 ```bash
+hermes plugins install agentmetrics --enable
+```
+
+`agentmetrics` is the plugin's name in the Hermes plugin catalog. Hermes installs it into `~/.hermes/plugins/agentmetrics` and turns it on.
+
+To install straight from this repository instead, for example before the catalog lists a release, name the repository and the subfolder:
+
+```bash
 hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable
 ```
 
-Hermes clones the repository, installs the plugin from its subfolder into `~/.hermes/plugins/agentmetrics` and turns it on. Pin a release with `--ref <40-character commit sha>`.
+Pin an exact release with `--ref <40-character commit sha>`.
 
 Point it at your server in `~/.hermes/config.yaml`:
 
