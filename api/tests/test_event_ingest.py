@@ -250,6 +250,45 @@ def test_oversized_gzip_body_is_rejected_before_decompression(client):
     assert r.status_code == 413
 
 
+def test_a_small_gzip_that_inflates_past_the_limit_is_refused_without_inflating_it(
+    client, monkeypatch
+):
+    import gzip
+
+    from app.config import settings
+
+    # 30 MB of zeros gzips to a few tens of KB, far under the body cap, but inflates past the limit.
+    bomb = gzip.compress(b"0" * (settings.MAX_REQUEST_BYTES * 3))
+    assert len(bomb) < settings.MAX_REQUEST_BYTES
+
+    def whole_body_inflate(*_args, **_kwargs):
+        raise AssertionError("the body was inflated in one piece")
+
+    monkeypatch.setattr(gzip, "decompress", whole_body_inflate)
+    r = client.post(
+        "/v1/events",
+        content=bomb,
+        headers={"Content-Encoding": "gzip", "Content-Type": "application/json"},
+    )
+    assert r.status_code == 413
+
+
+def test_gzip_bodies_still_work_and_bad_ones_are_a_400(client):
+    import gzip
+
+    event = b'{"trace_id": "gz-ok", "agent_id": "a", "status": "success"}'
+    headers = {"Content-Encoding": "gzip", "Content-Type": "application/json"}
+    ok = client.post("/v1/events", content=gzip.compress(event), headers=headers)
+    assert ok.status_code == 201
+    two_members = gzip.compress(event[:20]) + gzip.compress(event[20:])
+    assert client.post("/v1/events", content=two_members, headers=headers).status_code == 201
+    assert client.post("/v1/events", content=b"not gzip", headers=headers).status_code == 400
+    assert (
+        client.post("/v1/events", content=gzip.compress(event)[:-6], headers=headers).status_code
+        == 400
+    )
+
+
 def test_normal_events_still_pass_the_cap(client):
     assert (
         client.post(

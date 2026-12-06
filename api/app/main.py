@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import gzip
 import logging
 import os
 import pathlib
 import sys
 import time
+import zlib
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -46,6 +46,22 @@ logger = logging.getLogger("agentmetrics")
 _MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
+# Inflates gzip while never holding more than limit + 1 bytes of output, so a small body that
+# expands enormously (a decompression bomb) is refused instead of filling memory. Returns None
+# when the output would pass the limit.
+def _gunzip_bounded(raw: bytes, limit: int) -> bytes | None:
+    out = bytearray()
+    while raw:
+        inflater = zlib.decompressobj(wbits=zlib.MAX_WBITS | 16)
+        out += inflater.decompress(raw, limit + 1 - len(out))
+        if len(out) > limit:
+            return None
+        if not inflater.eof:
+            raise EOFError("truncated gzip body")
+        raw = inflater.unused_data
+    return bytes(out)
+
+
 class GzipRequestMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -63,14 +79,14 @@ class GzipRequestMiddleware:
                 raw = b"".join(chunks)
 
                 try:
-                    decompressed = gzip.decompress(raw)
-                except (gzip.BadGzipFile, OSError, EOFError):
+                    decompressed = _gunzip_bounded(raw, _MAX_DECOMPRESSED_BYTES)
+                except (zlib.error, EOFError):
                     from starlette.responses import Response as _Resp
 
                     err = _Resp("Invalid gzip body", status_code=400, media_type="text/plain")
                     await err(scope, receive, send)
                     return
-                if len(decompressed) > _MAX_DECOMPRESSED_BYTES:
+                if decompressed is None:
                     from starlette.responses import Response as _Resp
 
                     err = _Resp(
