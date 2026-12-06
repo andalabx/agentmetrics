@@ -7,6 +7,7 @@
 # A rule returns a Finding while the problem is there, a short note about how things look now
 # when it has cleared (shown on the Done tab), or None when it has nothing to say.
 
+import json
 import re
 import statistics
 from collections import Counter
@@ -57,9 +58,18 @@ class Finding:
         return (self.agent_id or "", self.type, self.subject)
 
 
-# What a rule says when it has nothing to flag now: a note for the Done tab, or nothing.
+# A problem that has cleared, for a rule that keeps one finding per tool, version or host.
+@dataclass
+class Cleared:
+    type: str
+    subject: str
+    note: str
+
+
+# What a rule says when it has nothing to flag now: a note for the Done tab, or nothing. A rule
+# that watches several things at once returns a list.
 Outcome = str | None
-Result = Finding | Outcome
+Result = Finding | Outcome | Cleared | list["Finding | Cleared"]
 
 
 @dataclass
@@ -75,6 +85,24 @@ class Run:
     cache_write: float | None
     secrets: int
     pii: int
+    error: str | None
+    ts: datetime
+    version: str | None = None
+    host: str | None = None
+    subagents: int = 0
+    subagent_errors: int = 0
+    loops: int = 0
+    compactions: int = 0
+    resets: int = 0
+
+
+# One step inside a run that called a tool.
+@dataclass
+class Span:
+    trace_id: str
+    tool: str
+    status: str
+    duration_ms: float | None
     error: str | None
     ts: datetime
 
@@ -150,6 +178,9 @@ class AgentWindows:
     week: Window
     prev: Window
     day: Window
+    spans_week: list[Span] = field(default_factory=list)
+    spans_prev: list[Span] = field(default_factory=list)
+    spans_day: list[Span] = field(default_factory=list)
 
 
 def _aware(value: datetime) -> datetime:
@@ -183,6 +214,13 @@ def load(db: Session, org_id: Any, now: datetime) -> dict[str, AgentWindows]:
             Event.pii_detected_count,
             func.substr(Event.error_message, 1, 120),
             Event.timestamp,
+            Event.version,
+            Event.host_id,
+            Event.subagents_spawned,
+            Event.subagent_errors,
+            Event.loop_count,
+            Event.compactions,
+            Event.resets,
         )
         .where(
             Event.org_id == org_id,
@@ -216,12 +254,64 @@ def load(db: Session, org_id: Any, now: datetime) -> dict[str, AgentWindows]:
             pii=int(r[13] or 0),
             error=r[14],
             ts=ts,
+            version=r[16],
+            host=r[17],
+            subagents=int(r[18] or 0),
+            subagent_errors=int(r[19] or 0),
+            loops=int(r[20] or 0),
+            compactions=int(r[21] or 0),
+            resets=int(r[22] or 0),
         )
         agent = agents.setdefault(r[0], AgentWindows(r[0], Window(), Window(), Window()))
         (agent.prev if ts < week_start else agent.week).runs_list.append(run)
         if ts >= day_start:
             agent.day.runs_list.append(run)
+    _load_spans(db, org_id, now, agents)
     return agents
+
+
+# The tool calls of the last 14 days, filed under the agent that made them.
+def _load_spans(db: Session, org_id: Any, now: datetime, agents: dict[str, AgentWindows]) -> None:
+    stmt = (
+        select(
+            Event.agent_id,
+            Event.trace_id,
+            Event.status,
+            Event.duration_ms,
+            func.substr(Event.error_message, 1, 120),
+            Event.timestamp,
+            json_extract_text(Event.run_metadata, "tool_names"),
+        )
+        .where(
+            Event.org_id == org_id,
+            Event.kind == "span",
+            Event.timestamp >= now - timedelta(days=14),
+        )
+        .order_by(Event.timestamp.desc())
+        .limit(_ROW_CAP)
+    )
+    week_start = now - timedelta(days=7)
+    day_start = now - timedelta(days=1)
+    for r in db.execute(stmt).all():
+        agent = agents.get(r[0])
+        tool = _first_tool(r[6])
+        if agent is None or tool is None:
+            continue
+        ts = _aware(r[5])
+        span = Span(r[1], tool, r[2], _number(r[3]), r[4], ts)
+        (agent.spans_prev if ts < week_start else agent.spans_week).append(span)
+        if ts >= day_start:
+            agent.spans_day.append(span)
+
+
+def _first_tool(text: Any) -> str | None:
+    try:
+        names = json.loads(text) if isinstance(text, str) else text
+    except ValueError:
+        return None
+    if isinstance(names, list) and names and isinstance(names[0], str) and names[0]:
+        return names[0]
+    return None
 
 
 # ---- wording helpers ----------------------------------------------------------------------
@@ -804,14 +894,22 @@ def typical_gap_minutes(runs: list[Run]) -> float | None:
 def evaluate(
     db: Session, org_id: Any, now: datetime | None = None
 ) -> tuple[list[Finding], dict[tuple[str, str, str], str]]:
+    from app.services import recommendation_rules_more as more
+
     now = now or datetime.now(UTC)
     agents = load(db, org_id, now)
+    types = {**_RULE_TYPES, **more.RULE_TYPES}
     findings: list[Finding] = []
     outcomes: dict[tuple[str, str, str], str] = {}
 
     def take(result: Result, agent: str | None, kinds: tuple[str, ...]) -> None:
-        if isinstance(result, Finding):
+        if isinstance(result, list):
+            for item in result:
+                take(item, agent, kinds)
+        elif isinstance(result, Finding):
             findings.append(result)
+        elif isinstance(result, Cleared):
+            outcomes[(agent or "", result.type, result.subject)] = result.note
         elif result:
             for kind in kinds:
                 outcomes[(agent or "", kind, "")] = result
@@ -826,8 +924,8 @@ def evaluate(
     for agent in agents.values():
         if agent.week.runs == 0:
             continue
-        for rule in _AGENT_RULES:
-            take(rule(agent, now), agent.agent_id, _RULE_TYPES[rule.__name__])
+        for rule in (*_AGENT_RULES, *more.RULES):
+            take(rule(agent, now), agent.agent_id, types[rule.__name__])
         take(quiet_alert_off(agent, now, watched), agent.agent_id, ("quiet_alert_off",))
 
     if any(a.week.runs for a in agents.values()):
@@ -867,4 +965,6 @@ def evaluate(
             )
         else:
             outcomes[("", "no_channel", "")] = "A notification channel is on."
+
+    take(more.retention(db, org_id), None, ("retention",))
     return findings, outcomes

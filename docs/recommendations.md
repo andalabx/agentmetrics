@@ -21,6 +21,10 @@ Open **Recommendations** in the sidebar. The three most important also show on t
 | Fix the new errors in *agent* | At least 3 runs failed, at least 10% of runs, and at least double last week's rate | Open the latest failed run |
 | Fix the repeated errors in *agent* | At least 20% of runs failed this week and last week | Open the latest failed run |
 | Stop the timeouts in *agent* | 3 or more runs timed out or were stopped | Open the slowest run |
+| Fix the *tool* tool in *agent* | At least 20% of at least 10 calls to one tool failed this week | Open a failed call |
+| Fix or roll back version *v* of *agent* | The newest version fails at least 20% of runs and at least double the earlier ones, over at least 8 runs each | Open the latest failed run |
+| Check the host *h* running *agent* | At least 5 failures, 70% or more on one host, which fails at least 20% of its runs while the others fail under 10% | Open the latest failed run |
+| Fix the failing subagents of *agent* | At least 25% of at least 10 subagents ended in error | Open a run with a failed subagent |
 
 **Cost**
 
@@ -31,6 +35,10 @@ Open **Recommendations** in the sidebar. The three most important also show on t
 | Start reading the prompt cache in *agent* | At least 10,000 tokens written and under 10% read back | How prompt caching works |
 | Turn on the prompt cache for *agent* | A Claude agent averaging at least 5,000 input tokens per run, with cache figures reported and none used | How prompt caching works |
 | Make the prompts of *agent* cacheable | An OpenAI agent averaging at least 2,000 input tokens per run, with cache figures reported and none used | How prompt caching works |
+| Stop *agent* repeating the same tool call | At least 3 runs and 20 repeats of the same call 3 times in a row | Open the worst run |
+| Keep the context of *agent* from filling up | An average of at least 2 compactions per run, or a reset in at least half of runs | Open a run that filled up |
+| Rein in the costliest runs of *agent* | The costliest runs make up at least 25% of spend, and the costliest is at least 5 times the median | Open the costliest run |
+| Find why each run of *agent* costs more | Cost per run is up at least 40% with at least 20% more input tokens, without the total rising enough for the spend recommendation | Open the costliest run |
 | Try *model* for *agent* | The same tokens would cost less on a cheaper model in the same family, and runs cost over $0.05 each | See its runs |
 
 **Speed**
@@ -38,12 +46,15 @@ Open **Recommendations** in the sidebar. The three most important also show on t
 | Recommendation | Appears when | First step |
 | --- | --- | --- |
 | Speed up *agent* | 95% of runs take at least 1.5 times as long as last week, and at least 10 seconds | Open the slowest run |
+| Find why some runs of *agent* take so long | 95% of runs take at least 3 times the median and at least 30 seconds | Open the slowest run |
+| Speed up the *tool* step in *agent* | One tool takes at least half of all run time, over at least 10 calls | Open the slowest call |
 
 **Safety**
 
 | Recommendation | Appears when | First step |
 | --- | --- | --- |
 | Keep secrets out of the run text of *agent* | The client removed secrets from run text in the last 24 hours | Open the runs |
+| Keep personal data out of the run text of *agent* | The client removed personal data from run text in the last 24 hours | Open the runs |
 
 **Setup**
 
@@ -52,8 +63,9 @@ Open **Recommendations** in the sidebar. The three most important also show on t
 | Add a notification channel | Agents have runs and no notification channel is on | Add a channel |
 | Turn on the quiet alert for *agent* | The agent ran on at least 5 of the last 7 days and has the quiet alert off | Turn on the quiet alert (one click) |
 | Record the cost of *agent* | 3 or more runs and $0 in total | Open the setup steps |
+| Set a retention period | The database holds over 500,000 events and nothing is deleted | Open the self-hosting guide |
 
-The cache recommendations only appear when your client reports cache figures. Without them AgentMetrics cannot tell "not using the cache" from "not measured", so it says nothing.
+The tool, version and host recommendations need your agent to send tool calls, a version and a host name. The subagent, repeat and context recommendations use figures that the Hermes and OpenClaw plugins and the SDKs send when they have them. The cache recommendations only appear when your client reports cache figures. Without them AgentMetrics cannot tell "not using the cache" from "not measured", so it says nothing.
 
 ## What each one shows
 

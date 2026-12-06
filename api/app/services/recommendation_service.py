@@ -41,7 +41,7 @@ _EVALUATED_KEY = "recommendations_evaluated_at"
 _VERSION_KEY = "recommendations_version"
 # Raise this when a rule or its wording changes, so saved items are rewritten at the next visit
 # instead of keeping the old text until the next hourly check.
-RULES_VERSION = 3
+RULES_VERSION = 4
 _NOTIFY_KEY = "recommendation_notify"
 
 
