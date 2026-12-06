@@ -3,6 +3,9 @@ import { getChannels, createChannel, updateChannel, deleteChannel, testChannel }
 import { useToast } from "../context/ToastContext";
 import { Card, Button, Dot, Empty, Skeleton } from "./ui";
 
+// The guide ships with the repository, so the link points at the copy on GitHub.
+const GUIDE_URL = "https://github.com/andalabx/agentmetrics/blob/main/docs/alerts.md";
+
 const input = "h-9 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 text-[13px] text-t1 placeholder:text-t3 focus:border-accent focus:outline-none";
 
 function MailIcon({ className }) {
@@ -282,6 +285,18 @@ export default function Channels() {
           </ul>
         )}
       </div>
+      <p className="border-t border-[var(--border)] px-4 py-3 text-xs text-t3">
+        Not sure where to start?{" "}
+        <a
+          href={GUIDE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-t2 underline decoration-dotted underline-offset-4 hover:text-t1"
+        >
+          Read how alerts and notifications work
+        </a>
+        .
+      </p>
     </Card>
   );
 }
