@@ -2,6 +2,7 @@ import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAgentRuns } from "../api/agents";
+import AgentMonitoring from "./AgentMonitoring";
 import {
   BarChart, Bar, XAxis, YAxis,
   Tooltip as RTooltip, ResponsiveContainer,
@@ -187,6 +188,8 @@ export default function AgentDetailPanel({ agentId, onClose }) {
                 </ResponsiveContainer>
               </div>
             )}
+
+            <AgentMonitoring agentId={agentId} />
 
             <div>
               <p className="mb-2 text-xs text-t3">Recent runs</p>

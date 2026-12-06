@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getAgents, deleteAgent, getAgentNames, renameAgent } from "../api/agents";
+import { getMonitoring } from "../api/monitoring";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
@@ -48,7 +49,7 @@ function IconButton({ title, onClick, danger, children }) {
   );
 }
 
-function AgentRow({ agent, namesMap, onOpen, onDelete, onRename }) {
+function AgentRow({ agent, namesMap, silent, onOpen, onDelete, onRename }) {
   const [renaming, setRenaming] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const tone = TONE[healthOf(agent.success_rate)];
@@ -88,6 +89,7 @@ function AgentRow({ agent, namesMap, onOpen, onDelete, onRename }) {
             <Dot tone={tone} />
             <span>{agentDisplayName(agent.agent_id, namesMap)}</span>
             {hasCustomName && <span className="font-mono text-[11px] text-t3">{agent.agent_id}</span>}
+            {silent && <span className="rounded border border-danger/40 px-1.5 text-[11px] text-danger">silent</span>}
           </span>
         )}
       </td>
@@ -126,6 +128,8 @@ export default function AgentsPage() {
 
   const [agents, setAgents] = useState([]);
   const [namesMap, setNamesMap] = useState({});
+  // Agents the server has found silent, by id. A failure to read it must not hide the list.
+  const [silent, setSilent] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
@@ -139,6 +143,9 @@ export default function AgentsPage() {
       setAgents(agentsRes.data);
       setNamesMap(namesRes.data);
       setError(null);
+      getMonitoring()
+        .then((res) => setSilent(new Set(res.data.agents.filter((m) => m.enabled && m.status === "silent").map((m) => m.agent_id))))
+        .catch(() => {});
     } catch (err) {
       if (err.response?.status === 401) setAgents([]);
       else setAgents((prev) => { if (prev.length) setError("Failed to refresh agents"); return prev; });
@@ -152,7 +159,7 @@ export default function AgentsPage() {
   const q = search.trim().toLowerCase();
   const filtered = sortAgents(
     agents.filter((a) => {
-      if (status === "idle" ? !isIdle(a) : status !== "all" && healthOf(a.success_rate) !== status) return false;
+      if (status === "silent" ? !silent.has(a.agent_id) : status === "idle" ? !isIdle(a) : status !== "all" && healthOf(a.success_rate) !== status) return false;
       return !q || a.agent_id.toLowerCase().includes(q) || agentDisplayName(a.agent_id, namesMap).toLowerCase().includes(q);
     }),
     sortKey,
@@ -165,6 +172,7 @@ export default function AgentsPage() {
     { id: "degraded", label: "Degraded", count: count((a) => healthOf(a.success_rate) === "degraded") },
     { id: "critical", label: "Critical", count: count((a) => healthOf(a.success_rate) === "critical") },
     { id: "idle", label: "Idle", count: count(isIdle) },
+    ...(silent.size ? [{ id: "silent", label: "Silent", count: count((a) => silent.has(a.agent_id)) }] : []),
   ];
 
   const close = () => navigate("/agents");
@@ -232,6 +240,7 @@ export default function AgentsPage() {
                       key={a.agent_id}
                       agent={a}
                       namesMap={namesMap}
+                      silent={silent.has(a.agent_id)}
                       onOpen={() => navigate(`/agents/${encodeURIComponent(a.agent_id)}`)}
                       onDelete={(id) => setAgents((prev) => prev.filter((x) => x.agent_id !== id))}
                       onRename={setNamesMap}
