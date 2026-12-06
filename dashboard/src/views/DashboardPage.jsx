@@ -74,7 +74,7 @@ function EmptyState() {
     {
       id: "openclaw", label: "OpenClaw",
       icon: <img src="/logos/openclaw.svg" className="h-3.5 w-3.5 shrink-0" alt="" />,
-      snippet: `openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities\n\n# ~/.openclaw/openclaw.json: plugins.entries.agentmetrics =\n#   { enabled: true, hooks: { allowConversationAccess: true },\n#     config: { endpoint: "http://localhost:8099", apiKey: "am_your_key" } }\n\nopenclaw gateway restart`,
+      snippet: `openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities\n\n# ~/.openclaw/openclaw.json: plugins.entries.agentmetrics =\n#   { enabled: true, hooks: { allowConversationAccess: true },\n#     config: { endpoint: "http://localhost:8099", apiKey: "am_your_key" } }\n\nopenclaw gateway restart`,
     },
     {
       id: "otel", label: "OpenTelemetry",

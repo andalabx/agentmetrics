@@ -77,7 +77,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
       ];
     case "openclaw":
       return [
-        { label: "1. Install plugin", code: "openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities" },
+        { label: "1. Install plugin", code: "openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities" },
         { label: "2. Enable and configure", code: `# ~/.openclaw/openclaw.json
 "plugins": { "entries": { "agentmetrics": {
   "enabled": true,
@@ -89,7 +89,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
       ];
     case "hermes":
       return [
-        { label: "1. Install the plugin", code: "hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable" },
+        { label: "1. Install the plugin", code: "hermes plugins install agentmetrics --enable" },
         { label: "2. Configure", code: `# ~/.hermes/config.yaml
 plugins:
   agentmetrics:

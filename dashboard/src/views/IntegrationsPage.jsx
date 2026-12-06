@@ -230,7 +230,7 @@ await myAgent(task);`;
 
 function OpenClawContent() {
   const install = `# from a checkout of the AgentMetrics repo
-openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities`;
+openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities`;
   const config = `// ~/.openclaw/openclaw.json (merge into your existing "plugins" block)
 {
   "plugins": {
@@ -272,7 +272,7 @@ openclaw plugins inspect agentmetrics`;
 }
 
 function HermesContent() {
-  const install = `hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable`;
+  const install = `hermes plugins install agentmetrics --enable`;
   const config = `# ~/.hermes/config.yaml
 plugins:
   agentmetrics:
