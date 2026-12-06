@@ -174,7 +174,7 @@ class TestChecker:
         assert ms.check_all(db, NOW) == 1
         assert ms.check_all(db, NOW + timedelta(minutes=1)) == 0
         assert len(sent) == 1 and sent[0].kind == "silent"
-        assert "a1" in sent[0].title and "silent for" in sent[0].value
+        assert "a1" in sent[0].title and "for 90 minutes" in sent[0].summary
 
     def test_off_by_default_never_notifies(self, db, org, sent):
         add_events(db, org, "a1", [900])
@@ -248,7 +248,7 @@ class TestChecker:
         monitored(db, org, "a1")
         monitored(db, org, "a2")
         ms.check_all(db, NOW)
-        assert [m.scope for m in sent] == ["a1"]
+        assert [m.title for m in sent] == ["a1 stopped reporting"]
 
     def test_delivery_reaches_a_channel(self, db, org, monkeypatch):
         # Through the real dispatcher, to the real Slack sender with the network stubbed out.

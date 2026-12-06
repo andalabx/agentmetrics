@@ -110,7 +110,7 @@ def test_slack_message_shape(client, http):
     assert url == SLACK and kwargs["follow_redirects"] is False
     kinds = [b["type"] for b in payload["blocks"]]
     assert kinds == ["header", "section", "context", "actions"]
-    assert "Test notification" in payload["text"]
+    assert "Test message" in payload["text"]
     ch = client.get("/v1/channels").json()["channels"][0]
     assert ch["last_status"] == "ok"
     assert ch["last_sent_at"].endswith("+00:00")  # marked UTC so browsers do not read it as local
@@ -121,7 +121,7 @@ def test_discord_embed_never_pings_everyone(client, http):
     assert client.post(f"/v1/channels/{cid}/test").json()["ok"] is True
     _, payload, _ = http.calls[0]
     assert payload["allowed_mentions"] == {"parse": []}
-    assert payload["embeds"][0]["fields"][1] == {"name": "Value", "value": "12.0%", "inline": True}
+    assert "If you can read it, this channel works." in payload["embeds"][0]["description"]
 
 
 def test_telegram_message_goes_to_the_bot_api_with_escaped_html(client, http):
@@ -146,7 +146,7 @@ def test_failures_are_reported_without_leaking_the_secret(client, monkeypatch):
 
     monkeypatch.setattr(httpx, "post", boom)
     r = client.post(f"/v1/channels/{cid}/test").json()
-    assert r["ok"] is False and "SECRET" not in r["error"] and "ConnectError" in r["error"]
+    assert r["ok"] is False and "SECRET" not in r["error"] and "Could not connect" in r["error"]
     ch = client.get("/v1/channels").json()["channels"][0]
     assert ch["last_status"] == "error" and ch["last_error"]
 
@@ -193,7 +193,7 @@ def test_email_delivery(client, monkeypatch):
     assert client.post(f"/v1/channels/{r.json()['id']}/test").json()["ok"] is True
     msg = FakeSMTP.sent[0]
     assert msg["To"] == "a@example.com, b@example.com"
-    assert msg["Subject"] == "[AgentMetrics] Test notification"
+    assert msg["Subject"] == "[AgentMetrics] Test message"
     assert FakeSMTP.tls and FakeSMTP.logins == [("mailer", "pw")]
     assert msg.get_body(("html",)) is not None
 
@@ -292,9 +292,11 @@ def test_slack_header_is_not_html_escaped_but_fallback_text_is(http):
     notifiers.send("slack", {"webhook_url": SLACK}, message)
     payload = http.calls[0][1]
     assert (
-        payload["blocks"][0]["text"]["text"] == "Alert: R&D <team>"
+        payload["blocks"][0]["text"]["text"] == "R&D <team> on all agents"
     )  # plain_text shows it as typed
-    assert payload["text"].startswith("Alert: R&amp;D &lt;team&gt;")  # mrkdwn needs it escaped
+    assert payload["text"].startswith(
+        "R&amp;D &lt;team&gt; on all agents"
+    )  # mrkdwn needs it escaped
 
 
 def test_longest_possible_messages_stay_inside_service_limits(http):
@@ -305,16 +307,11 @@ def test_longest_possible_messages_stay_inside_service_limits(http):
     notifiers.send("telegram", {"bot_token": TG_TOKEN, "chat_id": "1"}, message)
     slack, discord, telegram = (c[1] for c in http.calls)
     assert len(slack["blocks"][0]["text"]["text"]) <= 150
-    assert all(len(f["text"]) <= 2000 for f in slack["blocks"][1]["fields"])
+    assert len(slack["blocks"][1]["text"]["text"]) <= 3000
+    assert len(slack["blocks"][2]["elements"][0]["text"]) <= 2000
     embed = discord["embeds"][0]
-    assert len(embed["title"]) <= 256 and all(len(f["value"]) <= 1024 for f in embed["fields"])
-    assert (
-        sum(
-            len(embed["title"]) + sum(len(f["name"]) + len(f["value"]) for f in embed["fields"])
-            for _ in [0]
-        )
-        <= 6000
-    )
+    assert len(embed["title"]) <= 256 and len(embed["description"]) <= 4096
+    assert len(embed["title"]) + len(embed["description"]) <= 6000
     assert len(telegram["text"]) <= 4096
 
 

@@ -155,9 +155,31 @@ Check the spam folder the first time. If the Test fails, the channel shows the r
 
 ### Send a test
 
-Every channel has a **Test** button that sends a sample alert, titled "Test notification", and tells you straight away whether it was accepted. The channel keeps the result of its last send, including the error if it failed. You can press Test up to ten times a minute.
+Every channel has a **Test** button that sends a short test message, titled "Test message", and tells you straight away whether it was accepted. The channel keeps the result of its last send, including the error if it failed. You can press Test up to ten times a minute.
 
-Each message carries the rule name, the measured value and the threshold, which agent it covers (or "All agents"), the window, the time, and a link back to the dashboard. It never includes prompts, answers or any other run content. The link uses `APP_URL` when you set it, so set that if your team opens the dashboard on a different address than the server's own.
+### What a message says
+
+A message names the rule and the agent in its title, says in one sentence what was measured, says what the threshold is, and links back to the dashboard. For example:
+
+> **High error rate on aboki**
+>
+> 40% of runs failed in the last 60 minutes. The threshold is 10%.
+>
+> Agent: aboki  
+> Time: 2026-12-06 13:19 UTC
+
+How each metric is measured, over the window you set and for the agent in the rule (or all agents):
+
+| Message | Measured as |
+| --- | --- |
+| "*N*% of runs failed" | The share of whole runs whose status is failed. It needs at least 5 runs in the window. |
+| "95% of runs finished within *N* seconds" | The run time that 95 out of 100 runs stayed under, the 95th percentile. It needs at least 5 runs in the window. |
+| "You spent $*N*" | The total cost of every run in the window. |
+| "*N* runs started" | The number of runs that started in the window. |
+| "Agents repeated the same tool call 3 times in a row, *N* times" | A loop is the same tool called three times in a row inside one run. The message adds up the loops from every run in the window. |
+| "*N* secrets were removed from run text" | Before a run is sent, the client removes secrets such as API keys and counts them. The message adds up those counts. It is on in strict and moderate redaction, and off in debug. |
+
+A message never includes prompts, answers or any other run content. The link uses `APP_URL` when you set it, so set that if your team opens the dashboard on a different address than the server's own.
 
 ## Check that alerts reach you
 
@@ -181,14 +203,14 @@ A quick end-to-end check, once a channel is set up and its Test passes:
 
 The rules above watch what agents do. They cannot tell you an agent has **stopped**, because a dead agent produces no runs to measure. For that, switch on **Alert if this agent goes quiet** in the agent's detail panel (**Agents**, then click the agent). It is off for every agent until you switch it on.
 
-When an agent has been silent for longer than its limit, every enabled channel gets a message, "*agent* stopped reporting". When it is heard from again you get a second message, "*agent* is back". Each happens once, not once per check.
+When an agent has been silent for longer than its threshold, every enabled channel gets a message, "*agent* stopped reporting". It says how long it has been quiet, and that you can ignore it if you stopped the agent on purpose. When the agent is heard from again you get a second message, "*agent* is back", with how long it was silent. Each happens once, not once per check.
 
-**Setting the limit.** Choose one of two ways:
+**Setting the threshold.** Choose one of two ways:
 
-| Mode | The limit is | Good for |
+| Mode | The threshold is | Good for |
 | --- | --- | --- |
-| Fixed time | A number of minutes you pick, from 5 minutes to 7 days (60 by default) | An agent that should run on a known schedule |
-| Learn from history | Three times the longest normal gap between its runs (the 95th percentile over the last 14 days), and never under 15 minutes | An agent with an uneven rhythm. It needs about 20 runs first, and until then it shows "still learning" and never alerts |
+| I choose the time | A number of minutes you pick, from 5 minutes to 7 days (60 by default) | An agent that should run on a known schedule |
+| Work it out from past runs | Three times the longest normal gap between its runs (the 95th percentile over the last 14 days), and never under 15 minutes | An agent with an uneven rhythm. It needs about 20 runs first, and until then it shows "Not enough runs yet" and never alerts |
 
 **What counts as hearing from an agent.** Any run, step or heartbeat. A **heartbeat** is a small "I am alive" message that a client sends every 60 seconds. Without it, an agent that is healthy but waiting for work looks the same as one that crashed, so give those agents a heartbeat:
 
@@ -241,11 +263,11 @@ The `config` fields are `webhook_url` for Slack and Discord, `bot_token` and `ch
 
 | Error | Usually means |
 | --- | --- |
-| `Slack rejected the message (404): ...` | The webhook was deleted or mistyped. Create a new one. |
-| `Could not reach ... (...)` or `... did not answer within 10s` | The server cannot reach that service. Check its network access. |
-| `Email is not set up on this server (set AGENTMETRICS_SMTP_HOST)` | The SMTP variables are missing. |
+| `Slack refused the message (404). The webhook may have been deleted. Create a new one.` | The webhook was deleted or mistyped. Create a new one. |
+| `Could not connect to Slack. Check that this server can reach the internet.` or `Slack did not respond within 8 seconds. Try again.` | The server cannot reach that service. Check its network access. |
+| `Email is not set up. Add the SMTP settings to the server first.` | The SMTP variables are missing. |
 | `Mail server error: ...` | The mail server refused or could not be reached. Check host, port, user and password. |
-| `That does not look like a Telegram bot token` | Copy the whole token from @BotFather. |
+| `That is not a Telegram bot token. Copy the whole token from @BotFather.` | The token is incomplete or mistyped. |
 
 A failed channel never blocks the others, and a slow or dead service does not slow down your agents.
 

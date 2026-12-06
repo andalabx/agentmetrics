@@ -165,28 +165,28 @@ def describe(
     }
 
 
-def _message(agent_id: str, kind: str, silent_for: str, limit: int) -> notifiers.AlertMessage:
+def _message(agent_id: str, kind: str, minutes: float, limit: float) -> notifiers.AlertMessage:
     base = notifiers.dashboard_url()
+    if kind == "alert":
+        title = f"{agent_id} stopped reporting"
+        summary = (
+            f"Nothing has been heard from {agent_id} for {notifiers.span(minutes)}. "
+            f"The threshold is {notifiers.span(limit)}."
+        )
+        note = "It may have crashed or lost its connection. If you stopped it on purpose, you can ignore this."
+    else:
+        title = f"{agent_id} is back"
+        summary = f"{agent_id} reported again after {notifiers.span(minutes)} of silence."
+        note = ""
     return notifiers.AlertMessage(
-        title=f"{agent_id} stopped reporting" if kind == "alert" else f"{agent_id} is back",
-        metric="Agent status",
-        value=f"silent for {silent_for}" if kind == "alert" else "reporting again",
-        condition=f"over {_fmt_minutes(limit)} of silence",
-        scope=agent_id,
-        window=_fmt_minutes(limit),
+        title=title,
+        summary=summary,
+        note=note,
         fired_at=datetime.now(UTC),
         url=f"{base}/agents/{agent_id}",
+        link_text="Open the agent",
         kind="silent" if kind == "alert" else "recovered",
     )
-
-
-def _fmt_minutes(minutes: float) -> str:
-    minutes = int(minutes)
-    if minutes < 120:
-        return f"{minutes} min"
-    if minutes < 48 * 60:
-        return f"{minutes // 60} h"
-    return f"{minutes // 1440} d"
 
 
 # One pass over every monitored agent. Notifies on a change only: silent after being ok, and
@@ -202,17 +202,25 @@ def check_all(db: Session, now: datetime | None = None) -> int:
             old = row.status
             if new == "learning" or new == old:
                 continue
+            silent_since = row.status_since
             row.status = new
             row.status_since = now
             limit = info["limit_minutes"] or row.threshold_minutes
             if new == "silent":
                 last = info["last_activity_at"]
                 gap = (now - datetime.fromisoformat(last)).total_seconds() / 60 if last else limit
-                msg = _message(row.agent_id, "alert", _fmt_minutes(gap), limit)
-                sent += dispatch_message(db, row.org_id, msg)
-            elif new == "ok" and old == "silent":
                 sent += dispatch_message(
-                    db, row.org_id, _message(row.agent_id, "recovered", "", limit)
+                    db, row.org_id, _message(row.agent_id, "alert", gap, limit)
+                )
+            elif new == "ok" and old == "silent":
+                # The agent was silent from its last activity until it was heard again. The
+                # check ran a little after the limit passed, so count from when it was flagged.
+                came_back = info["last_activity_at"]
+                heard = datetime.fromisoformat(came_back) if came_back else now
+                started = _aware_or_none(silent_since)
+                quiet = (heard - started).total_seconds() / 60 + limit if started else limit
+                sent += dispatch_message(
+                    db, row.org_id, _message(row.agent_id, "recovered", max(quiet, limit), limit)
                 )
             db.commit()
         except Exception:
