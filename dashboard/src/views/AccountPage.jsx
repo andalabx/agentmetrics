@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { updateMe, rotateKey } from "../api/auth";
 import { setStoredKey } from "../api/client";
 import Seo from "../components/Seo";
+import ApiKeys from "../components/ApiKeys";
 import AppLayout from "../components/layout/AppLayout";
 import { useAuth } from "../context/AuthContext";
 import { PageHeader, Card, Button, Skeleton } from "../components/ui";
@@ -180,6 +181,7 @@ export default function AccountPage() {
         <PageHeader title="Account" />
         <Profile org={org} />
         <ApiKey />
+        <ApiKeys />
       </div>
     </AppLayout>
   );
