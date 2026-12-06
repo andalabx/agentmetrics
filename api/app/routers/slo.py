@@ -228,11 +228,8 @@ def get_slo(
 
         audit = None
         try:
-            recovered = (
-                "CAST(json_extract(run_metadata, '$.metadata.recovered_count') AS INTEGER)"
-                if IS_SQLITE
-                else "(run_metadata->'metadata'->>'recovered_count')::int"
-            )
+            # Ingest flattens an event's metadata into run_metadata, so the count sits at the top.
+            recovered = f"CAST({json_sql_extract('run_metadata', 'recovered_count')} AS INTEGER)"
             audit = db.execute(
                 text(f"""
                 SELECT
