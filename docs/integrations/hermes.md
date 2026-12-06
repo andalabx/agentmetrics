@@ -33,6 +33,7 @@ plugins:
     agent_id: my-agent        # optional, default "hermes"
     environment: production   # optional
     capture_content: false    # see below
+    heartbeat_interval: 60    # seconds between "I am alive" signals; 0 turns them off
 ```
 
 Restart the gateway or CLI session. `hermes plugins list` should show `agentmetrics` as enabled.
@@ -67,6 +68,8 @@ By default only metadata leaves the machine: names, ids, token counts, timings, 
 ## Delivery
 
 Events are queued in memory and sent in batches by a background thread, so a slow or unreachable server never slows the agent. Failed batches retry with backoff and are dropped after the last retry; a rejected API key drops without retrying. The queue holds 5,000 events and drops the newest beyond that. Event ids are stable, so the server ignores any repeat.
+
+The plugin also sends a heartbeat every 60 seconds (`heartbeat_interval`, `0` turns it off), and one more saying it stopped when Hermes exits cleanly. That is what lets AgentMetrics [tell a quiet agent from a dead one](../alerts.md#know-when-an-agent-goes-quiet).
 
 ## Development
 

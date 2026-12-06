@@ -23,6 +23,43 @@ export class Transport {
     this.dropped = 0;
     this.rejected = 0;
     this.stopped = false;
+    this.beating = new Set();
+    this.beatTimer = null;
+  }
+
+  // Start telling the server that this agent is alive: now, and then every heartbeatIntervalMs.
+  // Safe to call on every run; an agent already being reported is ignored.
+  heartbeat(agentId) {
+    const every = this.cfg.heartbeatIntervalMs ?? 0;
+    if (this.stopped || !every || !agentId || this.beating.has(agentId)) return;
+    this.beating.add(agentId);
+    void this.#beat(agentId, "running");
+    if (!this.beatTimer) {
+      this.beatTimer = setInterval(() => {
+        for (const id of this.beating) void this.#beat(id, "running");
+      }, every);
+      // A heartbeat alone must not keep a finished process alive.
+      this.beatTimer.unref?.();
+    }
+  }
+
+  // One attempt, never throws: the next beat follows soon enough.
+  async #beat(agentId, state) {
+    try {
+      await this.fetch(`${this.cfg.endpoint}/v1/heartbeat`, {
+        method: "POST",
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${this.cfg.apiKey}`,
+          "X-API-Key": this.cfg.apiKey,
+          "User-Agent": "agentmetrics-openclaw",
+        },
+        body: JSON.stringify({ agent_id: agentId, state }),
+      });
+    } catch {
+      this.log("heartbeat not delivered");
+    }
   }
 
   // Queue one event without ever blocking the caller.
@@ -147,8 +184,15 @@ export class Transport {
     if (this.queue.length) await this.flush();
   }
 
+  // A clean shutdown tells the server so, which is not an outage. A crash or kill never gets
+  // here, and the server notices the silence.
   async close() {
     await this.flush();
     this.stopped = true;
+    if (this.beatTimer) clearInterval(this.beatTimer);
+    this.beatTimer = null;
+    const ids = [...this.beating];
+    this.beating.clear();
+    await Promise.all(ids.map((id) => this.#beat(id, "stopped")));
   }
 }

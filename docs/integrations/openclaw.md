@@ -50,7 +50,10 @@ Restart the gateway (`openclaw gateway restart`), run an agent, and the run appe
 | `environment` | none | Optional label such as `production` |
 | `captureContent` | `false` | Also send prompts, answers and tool arguments or results (secrets scrubbed, cut to a few thousand characters) |
 | `flushIntervalSeconds`, `maxBatchSize`, `maxQueueSize` | 2, 50, 5000 | Delivery tuning |
+| `heartbeatIntervalSeconds` | 60 | Seconds between "I am alive" signals, which let you [alert when an agent goes quiet](../alerts.md#know-when-an-agent-goes-quiet). `0` turns them off |
 | `enabled` | `true` | Set `false` to stop sending without uninstalling |
+
+The plugin sends a heartbeat for each agent it sees (`heartbeatIntervalSeconds`), and a final one when the gateway stops cleanly, so AgentMetrics can [tell a quiet agent from a dead one](../alerts.md#know-when-an-agent-goes-quiet).
 
 `AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the config.
 

@@ -42,6 +42,8 @@ class Transport:
             return
         self._thread = threading.Thread(target=self._run, name="agentmetrics-sender", daemon=True)
         self._thread.start()
+        if self._cfg.heartbeat_interval > 0:
+            threading.Thread(target=self._beat, name="agentmetrics-heartbeat", daemon=True).start()
         atexit.register(self.close)
 
     # Queue one event without ever blocking the caller.
@@ -65,7 +67,39 @@ class Transport:
 
     def close(self) -> None:
         self.flush(timeout=5.0)
+        already = self._stop.is_set()
         self._stop.set()
+        # A clean shutdown says so, which is not an outage. A crash or kill never gets here,
+        # and the server notices the silence.
+        if not already and self._cfg.heartbeat_interval > 0:
+            self._heartbeat("stopped")
+
+    # Tell the server the agent is alive, now and then every heartbeat_interval seconds.
+    def _beat(self) -> None:
+        while not self._stop.is_set():
+            self._heartbeat("running")
+            if self._stop.wait(self._cfg.heartbeat_interval):
+                return
+
+    # One attempt, never raises: the next beat follows soon enough.
+    def _heartbeat(self, state: str) -> None:
+        body = json.dumps({"agent_id": self._cfg.agent_id, "state": state}).encode()
+        request = urllib.request.Request(
+            f"{self._cfg.endpoint}/v1/heartbeat",
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self._cfg.api_key}",
+                "X-API-Key": self._cfg.api_key,
+                "User-Agent": "agentmetrics-hermes",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5.0):  # the scheme is checked in Config
+                pass
+        except (urllib.error.URLError, OSError, TimeoutError):
+            logger.debug("agentmetrics: heartbeat not delivered")
 
     def _take_batch(self) -> list[dict[str, Any]]:
         batch: list[dict[str, Any]] = []

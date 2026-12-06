@@ -19,7 +19,7 @@ async function server(statuses = []) {
       requests.push({ url: req.url, headers: req.headers, body: parsed });
       const status = queue.length ? queue.shift() : 201;
       res.writeHead(status, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ status: "accepted", accepted: parsed.events.length, rejected: 0 }));
+      res.end(JSON.stringify({ status: "accepted", accepted: (parsed.events ?? []).length, rejected: 0 }));
     });
   });
   await new Promise((resolve) => httpd.listen(0, "127.0.0.1", resolve));
@@ -170,5 +170,59 @@ test("the manifest and package describe the same plugin", () => {
   assert.equal(manifest.id, plugin.id);
   assert.deepEqual(pkg.openclaw.extensions, ["./index.js"]);
   const schemaKeys = Object.keys(manifest.configSchema.properties).sort();
-  assert.deepEqual(schemaKeys, ["agentId", "apiKey", "captureContent", "enabled", "endpoint", "environment", "flushIntervalSeconds", "maxBatchSize", "maxQueueSize"]);
+  assert.deepEqual(schemaKeys, ["agentId", "apiKey", "captureContent", "enabled", "endpoint", "environment", "flushIntervalSeconds", "heartbeatIntervalSeconds", "maxBatchSize", "maxQueueSize"]);
+});
+
+const beats = (s, state) => s.requests.filter((r) => r.url === "/v1/heartbeat" && (!state || r.body.state === state)).map((r) => r.body);
+const waitFor = async (cond, ms = 2000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (cond()) return true;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return false;
+};
+
+test("heartbeat beats at once per agent, and a clean close says stopped", async () => {
+  const s = await server();
+  const t = transport(s.url, { heartbeatIntervalMs: 60_000 });
+  t.heartbeat("bot");
+  t.heartbeat("bot");
+  t.heartbeat("other");
+  assert.ok(await waitFor(() => beats(s, "running").length === 2));
+  assert.deepEqual(beats(s, "running").map((b) => b.agent_id).sort(), ["bot", "other"]);
+  await t.close();
+  assert.deepEqual(beats(s, "stopped").map((b) => b.agent_id).sort(), ["bot", "other"]);
+  await s.close();
+});
+
+test("heartbeat repeats on its interval", async () => {
+  const s = await server();
+  const t = transport(s.url, { heartbeatIntervalMs: 30 });
+  t.heartbeat("bot");
+  assert.ok(await waitFor(() => beats(s, "running").length >= 3));
+  await t.close();
+  await s.close();
+});
+
+test("heartbeat off sends nothing", async () => {
+  const s = await server();
+  const t = transport(s.url, { heartbeatIntervalMs: 0 });
+  t.heartbeat("bot");
+  await t.close();
+  assert.equal(beats(s).length, 0);
+  await s.close();
+});
+
+test("a dead server never breaks heartbeat or close", async () => {
+  const t = transport("http://127.0.0.1:9", { heartbeatIntervalMs: 60_000 });
+  t.heartbeat("bot");
+  await t.close();
+});
+
+test("heartbeat interval config", () => {
+  assert.equal(loadConfig({}, {}).heartbeatIntervalMs, 60_000);
+  assert.equal(loadConfig({ heartbeatIntervalSeconds: 0 }, {}).heartbeatIntervalMs, 0);
+  assert.equal(loadConfig({ heartbeatIntervalSeconds: 1 }, {}).heartbeatIntervalMs, 5000);
+  assert.equal(loadConfig({ heartbeatIntervalSeconds: "x" }, {}).heartbeatIntervalMs, 60_000);
 });

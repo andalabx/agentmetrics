@@ -28,6 +28,13 @@ function number(value, fallback, minimum) {
   return Number.isFinite(n) ? Math.max(minimum, n) : fallback;
 }
 
+function heartbeatMs(value) {
+  if (value === undefined || value === null) return 60_000;
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) return 60_000;
+  return seconds <= 0 ? 0 : Math.round(Math.max(5, seconds) * 1000);
+}
+
 /**
  * @param {Record<string, unknown> | undefined} raw  the plugin's config block
  * @param {Record<string, string | undefined>} [env]
@@ -48,5 +55,8 @@ export function loadConfig(raw, env = process.env, warn = () => {}) {
     flushIntervalMs: Math.round(number(cfg.flushIntervalSeconds, 2, 0.2) * 1000),
     batchSize: Math.round(number(cfg.maxBatchSize, 50, 1)),
     queueSize: Math.round(number(cfg.maxQueueSize, 5000, 100)),
+    // Seconds between "I am alive" signals, so a quiet but healthy agent is not reported as
+    // down. 0 turns them off; anything else is held to at least 5.
+    heartbeatIntervalMs: heartbeatMs(cfg.heartbeatIntervalSeconds),
   };
 }

@@ -114,6 +114,13 @@ export class Collector {
   }
 
 
+  // An agent seen in a run is one the server should hear heartbeats for. The transport ignores
+  // ids it already reports (and does nothing at all when heartbeats are off).
+  #reported(agentId) {
+    this.out.heartbeat?.(agentId);
+    return agentId;
+  }
+
   #run(event, ctx, create = true) {
     const sessionKey = String(ctx.sessionKey ?? event.sessionKey ?? "");
     let runId = String(event.runId ?? ctx.runId ?? "");
@@ -130,7 +137,7 @@ export class Collector {
         rootSpan: child ? child.span : spanId(runId, "root"),
         rollup: child ? child.parent : null,
         startedAt: this.clock(),
-        agentId: String(this.cfg.agentId || ctx.agentId || "openclaw").slice(0, 255),
+        agentId: this.#reported(String(this.cfg.agentId || ctx.agentId || "openclaw").slice(0, 255)),
         provider: "",
         model: "",
         input: 0,

@@ -32,6 +32,8 @@ export default {
     }
     const transport = new Transport(cfg, { log: warn });
     const handlers = new Collector(cfg, transport).handlers();
+    // A name set in the config is known up front; otherwise agents are reported as their runs appear.
+    if (cfg.agentId) transport.heartbeat(cfg.agentId);
     for (const name of HOOKS) api.on(name, handlers[name]);
     // Short-lived processes (the CLI) end without a gateway_stop; flush when the loop drains.
     process.once("beforeExit", () => transport.flush());

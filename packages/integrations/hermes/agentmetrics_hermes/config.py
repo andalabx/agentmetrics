@@ -32,6 +32,14 @@ def _endpoint(url: str) -> str:
     return url
 
 
+# Seconds between heartbeats. 0 or less turns them off; anything else is held to at least 5.
+def _heartbeat_interval(value: Any) -> float:
+    if value is None:
+        return 60.0
+    seconds = _number(value, 60.0, 0.0)
+    return 0.0 if seconds <= 0 else max(5.0, seconds)
+
+
 def _number(value: Any, default: float, minimum: float) -> float:
     try:
         return max(minimum, float(value))
@@ -51,6 +59,9 @@ class Config:
     flush_interval: float = 2.0
     batch_size: int = 50
     queue_size: int = 5000
+    # Seconds between "I am alive" signals, so a quiet but healthy agent is not reported as
+    # down. 0 turns them off.
+    heartbeat_interval: float = 60.0
 
     # Build the config from the `plugins.agentmetrics` mapping. Environment wins.
     @classmethod
@@ -74,6 +85,7 @@ class Config:
             flush_interval=_number(raw.get("flush_interval"), 2.0, 0.2),
             batch_size=int(_number(raw.get("batch_size"), 50, 1)),
             queue_size=int(_number(raw.get("queue_size"), 5000, 100)),
+            heartbeat_interval=_heartbeat_interval(raw.get("heartbeat_interval")),
         )
 
     # Read Hermes's own config; outside Hermes, use the environment alone.

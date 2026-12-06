@@ -15,7 +15,8 @@
       "captureContent": { "type": "boolean", "default": false, "description": "Also send prompts, answers and tool arguments or results (secrets scrubbed). Off by default." },
       "flushIntervalSeconds": { "type": "number", "default": 2, "description": "How often queued events are sent." },
       "maxBatchSize": { "type": "integer", "default": 50, "description": "Events per request." },
-      "maxQueueSize": { "type": "integer", "default": 5000, "description": "Events held in memory before the newest are dropped." }
+      "maxQueueSize": { "type": "integer", "default": 5000, "description": "Events held in memory before the newest are dropped." },
+      "heartbeatIntervalSeconds": { "type": "number", "default": 60, "description": "How often an \"I am alive\" signal is sent, so a quiet but healthy agent is not reported as down. 0 turns it off." }
     }
   }
 }

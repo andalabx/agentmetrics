@@ -29,7 +29,7 @@ class Server:
                 )
                 status = outer.statuses.pop(0) if outer.statuses else 201
                 reply = json.dumps(
-                    {"status": "accepted", "accepted": len(body["events"]), "rejected": 0}
+                    {"status": "accepted", "accepted": len(body.get("events", [])), "rejected": 0}
                 ).encode()
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(reply)))
@@ -56,6 +56,7 @@ def server(request):
 
 
 def make_transport(url: str, **changes: Any) -> Transport:
+    changes.setdefault("heartbeat_interval", 0.0)
     cfg = Config(api_key="am_test_key_1234567890", endpoint=url, flush_interval=0.2, **changes)
     t = Transport(cfg)
     t.start()
@@ -181,3 +182,49 @@ def test_the_manifest_lists_exactly_the_hooks_the_collector_handles():
     declared = set(re.findall(r"^\s+- (\w+)$", manifest, re.M))
     handled = set(Collector(Config(api_key="k"), Transport(Config(api_key="k"))).handlers())
     assert declared == handled
+
+
+def heartbeats(server, state=None):
+    return [
+        r["body"]
+        for r in server.requests
+        if r["path"] == "/v1/heartbeat" and (state is None or r["body"]["state"] == state)
+    ]
+
+
+def wait_for(cond, seconds=3.0):
+    import time
+
+    end = time.time() + seconds
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_heartbeat_starts_at_once_and_a_clean_close_says_stopped(server):
+    t = make_transport(server.url, agent_id="aboki", heartbeat_interval=60.0)
+    assert wait_for(lambda: heartbeats(server, "running"))
+    assert heartbeats(server, "running")[0] == {"agent_id": "aboki", "state": "running"}
+    t.close()
+    assert wait_for(lambda: heartbeats(server, "stopped"))
+    assert heartbeats(server, "stopped")[0]["agent_id"] == "aboki"
+
+
+def test_heartbeat_off_sends_nothing(server):
+    t = make_transport(server.url, heartbeat_interval=0.0)
+    t.close()
+    assert not wait_for(lambda: heartbeats(server), 0.5)
+
+
+def test_a_dead_server_never_breaks_close():
+    t = make_transport("http://127.0.0.1:9", heartbeat_interval=60.0)
+    t.close()
+
+
+def test_heartbeat_interval_config():
+    assert Config.from_mapping({}, {}).heartbeat_interval == 60.0
+    assert Config.from_mapping({"heartbeat_interval": 0}, {}).heartbeat_interval == 0.0
+    assert Config.from_mapping({"heartbeat_interval": 1}, {}).heartbeat_interval == 5.0
+    assert Config.from_mapping({"heartbeat_interval": "x"}, {}).heartbeat_interval == 60.0
