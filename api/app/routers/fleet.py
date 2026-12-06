@@ -1,6 +1,7 @@
 # Health score and daily briefing endpoints.
 
 import logging
+import math
 from datetime import UTC, datetime
 from typing import Any
 
@@ -31,7 +32,8 @@ def _compute_fleet_score(
     if not agents:
         return {"score": 100, "breakdown": {"success": 40, "cost": 30, "alerts": 20, "latency": 10}}
 
-    avg_sr = sum(a["success_rate"] for a in agents) / len(agents)
+    # PostgreSQL hands back ROUND() as a Decimal, which cannot be added to the floats below.
+    avg_sr = sum(float(a["success_rate"] or 0) for a in agents) / len(agents)
     success_component = (avg_sr / 100) * 40
 
     if cost_delta_pct is None or cost_delta_pct <= 0:
@@ -119,13 +121,43 @@ def get_fleet_health(
                 .scalar()
                 or 0
             )
-            cost_delta_pct = None
+            prev_cost = float(
+                db.query(func.coalesce(func.sum(Event.cost_usd), 0))
+                .filter(
+                    Event.org_id == org_uuid,
+                    Event.timestamp >= cutoff_7d - timedelta(days=7),
+                    Event.timestamp < cutoff_7d,
+                    Event.kind == "run",
+                )
+                .scalar()
+                or 0
+            )
+            cost_delta_pct = ((cur_cost - prev_cost) / prev_cost) * 100 if prev_cost > 0 else None
             alert_count_24h = _count_or_zero(
                 db,
                 f"SELECT COUNT(*) FROM alert_events WHERE org_id = :org_id AND fired_at >= {_briefing_sql_parts()[0]}",
                 {"org_id": org_uuid.hex},
             )
-            latency_cv: float | None = 0.0
+            # SQLite has no STDDEV, so take the sample deviation from the count, sum and sum of squares.
+            n, total, squares = (
+                db.query(
+                    func.count(Event.duration_ms),
+                    func.coalesce(func.sum(Event.duration_ms), 0),
+                    func.coalesce(func.sum(Event.duration_ms * Event.duration_ms), 0),
+                )
+                .filter(
+                    Event.org_id == org_uuid,
+                    Event.timestamp >= cutoff_7d,
+                    Event.kind == "run",
+                    Event.duration_ms.isnot(None),
+                )
+                .one()
+            )
+            latency_cv: float | None = None
+            if n > 1 and total > 0:
+                mean = total / n
+                variance = max((squares - total * mean) / (n - 1), 0.0)
+                latency_cv = math.sqrt(variance) / mean
         else:
             agent_mappings = (
                 db.execute(
