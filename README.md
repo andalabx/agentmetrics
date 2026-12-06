@@ -173,7 +173,7 @@ See [`docs/integrations/`](docs/integrations/) for setup guides.
 | **Agent detail** | Hourly timeline, run history, cost breakdown |
 | **Live** | Real-time agent activity, polling every 5 seconds |
 | **Cost** | Cost breakdown by model, performance radar, optimization tips |
-| **Alerts** | Configurable threshold rules and firing history |
+| **Alerts** | Configurable threshold rules, notification channels and firing history ([guide](docs/alerts.md)) |
 | **Integrations** | SDK setup guide for all supported frameworks |
 
 ---

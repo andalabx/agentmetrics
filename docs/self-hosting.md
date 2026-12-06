@@ -123,6 +123,8 @@ On PostgreSQL, Alembic migrations run automatically on startup. SQLite creates i
 
 ## Alert notifications
 
+New to alerts? The [Alerts and notifications guide](alerts.md) explains rules, channels, testing and troubleshooting. This section covers what the server needs.
+
 Fired alerts are delivered to **notification channels**, added on the Alerts page (Notifications > Add channel). Each channel has a **Test** button that sends a sample alert, and shows whether the last delivery worked. Every enabled channel receives every alert.
 
 | Channel | You need |
