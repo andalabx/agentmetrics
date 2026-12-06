@@ -7,7 +7,7 @@ import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import { agentDisplayName, fmtDur, fmtRunCost, parseTime, shortId, timeSince } from "../lib/helpers";
 import { METRIC_CONFIG, OP_SYMBOL, fmtValue } from "../lib/alerts";
-import { PageHeader, Card, Dot, Stat, StatStrip, Tabs, Empty, Skeleton, th } from "../components/ui";
+import { PageHeader, Card, Dot, Meta, Stat, StatStrip, Tabs, Empty, Skeleton, th } from "../components/ui";
 
 const when = (d) => d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -15,7 +15,7 @@ const when = (d) => d.toLocaleString("en-US", { month: "short", day: "numeric", 
 function explain(e) {
   const label = (METRIC_CONFIG[e.metric]?.label ?? e.metric).toLowerCase();
   const rel = { gt: "above", gte: "at or above", lt: "below", lte: "at or below" }[e.operator] ?? "past";
-  return `${label} was ${fmtValue(e.metric, e.value)}, ${rel} the limit of ${fmtValue(e.metric, e.threshold)}, over the ${e.window_minutes} minutes before it fired.`;
+  return `${label} was ${fmtValue(e.metric, e.value)}, ${rel} the threshold of ${fmtValue(e.metric, e.threshold)}, over the ${e.window_minutes} minutes before it fired.`;
 }
 
 export default function AlertDetailPage() {
@@ -81,13 +81,13 @@ export default function AlertDetailPage() {
 
             <StatStrip>
               <Stat label="Value" value={fmtValue(alert.metric, alert.value)} tone="bad" />
-              <Stat label="Limit" value={`${OP_SYMBOL[alert.operator] ?? ""} ${fmtValue(alert.metric, alert.threshold)}`} />
+              <Stat label="Threshold" value={`${OP_SYMBOL[alert.operator] ?? ""} ${fmtValue(alert.metric, alert.threshold)}`} />
               <Stat
                 label="Agent"
                 value={alert.agent_id ? agentDisplayName(alert.agent_id, names) : "All agents"}
                 to={alert.agent_id ? `/agents/${encodeURIComponent(alert.agent_id)}` : undefined}
               />
-              <Stat label="Fired" value={timeSince(alert.fired_at)} delta={`${when(fired)} · ${alert.notified ? "channels notified" : "no channel notified"}`} />
+              <Stat label="Fired" value={timeSince(alert.fired_at)} delta={<Meta items={[when(fired), alert.notified ? "channels notified" : "no channel notified"]} />} />
             </StatStrip>
 
             <Card

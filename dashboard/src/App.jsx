@@ -10,6 +10,8 @@ const TracesPage         = lazy(() => import("./views/TracesPage"));
 const InsightsPage       = lazy(() => import("./views/InsightsPage"));
 const AlertsPage         = lazy(() => import("./views/AlertsPage"));
 const AlertDetailPage    = lazy(() => import("./views/AlertDetailPage"));
+const RecommendationsPage = lazy(() => import("./views/RecommendationsPage"));
+const RecommendationPage = lazy(() => import("./views/RecommendationPage"));
 const IntegrationsPage   = lazy(() => import("./views/IntegrationsPage"));
 const AccountPage        = lazy(() => import("./views/AccountPage"));
 const SetupPage          = lazy(() => import("./views/SetupPage"));
@@ -84,6 +86,8 @@ export default function App() {
               <Route path="/activity"             element={<Navigate to="/traces" replace />} />
               <Route path="/live"                 element={<Navigate to="/traces" replace />} />
               <Route path="/cost"                 element={<RequireKey><InsightsPage /></RequireKey>} />
+              <Route path="/recommendations"      element={<RequireKey><RecommendationsPage /></RequireKey>} />
+              <Route path="/recommendations/:recId" element={<RequireKey><RecommendationPage /></RequireKey>} />
               <Route path="/alerts"               element={<RequireKey><AlertsPage /></RequireKey>} />
               <Route path="/alerts/:eventId"      element={<RequireKey><AlertDetailPage /></RequireKey>} />
               <Route path="/connect"              element={<RequireKey><IntegrationsPage /></RequireKey>} />
@@ -94,7 +98,6 @@ export default function App() {
               <Route path="/slo"                  element={<Navigate to="/dashboard" replace />} />
               <Route path="/analytics"            element={<Navigate to="/cost" replace />} />
               <Route path="/cost-analysis"        element={<Navigate to="/cost" replace />} />
-              <Route path="/recommendations"      element={<Navigate to="/cost" replace />} />
               <Route path="/settings"             element={<Navigate to="/account" replace />} />
 
               <Route path="*"                     element={<Navigate to="/dashboard" replace />} />

@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAgentRuns } from "../api/agents";
 import AgentMonitoring from "./AgentMonitoring";
+import AgentRecommendations from "./AgentRecommendations";
 import {
   BarChart, Bar, XAxis, YAxis,
   Tooltip as RTooltip, ResponsiveContainer,
 } from "recharts";
 import { useAgentData, useAgentRename } from "../hooks/useAgentData";
-import { Dot, Button, Empty, Skeleton, th } from "./ui";
+import { Dot, Button, Empty, Meta, Skeleton, th } from "./ui";
 import { fmtMs, fmtDur, fmtRunCost, timeSince, agentDisplayName, healthOf, shortId } from "../lib/helpers";
 
 const TONE = { healthy: "ok", degraded: "warn", critical: "bad" };
@@ -129,10 +130,13 @@ export default function AgentDetailPanel({ agentId, onClose }) {
               <Button onClick={() => saveRename()} disabled={savingName} className="h-7">{savingName ? "…" : "Save"}</Button>
             </div>
           )}
-          <p className="mt-0.5 font-mono text-[11px] text-t3">
-            {namesMap[agentId] && !renaming ? `${agentId} · ` : ""}
-            {agent?.last_seen ? `seen ${timeSince(agent.last_seen)}` : ""}
-          </p>
+          <Meta
+            className="mt-0.5 font-mono text-[11px] text-t3"
+            items={[
+              namesMap[agentId] && !renaming && agentId,
+              agent?.last_seen && `seen ${timeSince(agent.last_seen)}`,
+            ]}
+          />
         </div>
         <button onClick={onClose} title="Close" aria-label="Close" className="rounded-md p-1.5 text-t3 hover:bg-[var(--surface-2)] hover:text-t1">
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -190,6 +194,8 @@ export default function AgentDetailPanel({ agentId, onClose }) {
             )}
 
             <AgentMonitoring agentId={agentId} />
+
+            <AgentRecommendations agentId={agentId} />
 
             <div>
               <p className="mb-2 text-xs text-t3">Recent runs</p>

@@ -12,21 +12,22 @@ export function PageHeader({ title, children }) {
 }
 PageHeader.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node };
 
-export function Card({ title, action, children, className = "", pad = true }) {
+export function Card({ title, action, children, footer, className = "", pad = true }) {
   return (
     <section className={`rounded-xl border border-[var(--border)] bg-surface ${className}`}>
       {(title || action) && (
-        <header className="flex items-center justify-between px-4 pt-3.5">
+        <header className="flex items-center justify-between gap-3 px-4 pt-3.5">
           <h2 className="text-[13px] font-medium text-t2">{title}</h2>
           {action}
         </header>
       )}
       <div className={pad ? "p-4" : ""}>{children}</div>
+      {footer && <footer className="flex justify-end border-t border-[var(--border)] px-4 py-2.5">{footer}</footer>}
     </section>
   );
 }
 Card.propTypes = {
-  title: PropTypes.string, action: PropTypes.node, children: PropTypes.node,
+  title: PropTypes.string, action: PropTypes.node, children: PropTypes.node, footer: PropTypes.node,
   className: PropTypes.string, pad: PropTypes.bool,
 };
 
@@ -97,6 +98,64 @@ export function Button({ variant = "ghost", className = "", ...props }) {
   );
 }
 Button.propTypes = { variant: PropTypes.string, className: PropTypes.string };
+
+// Facts about one thing in a single line, set apart by a thin rule instead of a dot.
+export function Meta({ items, className = "" }) {
+  const shown = items.filter(Boolean);
+  return (
+    <span className={`flex flex-wrap items-center gap-y-1 ${className}`}>
+      {shown.map((item, i) => (
+        <span
+          key={i}
+          className={`inline-flex items-center ${i > 0 ? "ml-3 border-l border-[var(--border-strong)] pl-3" : ""}`}
+        >
+          {item}
+        </span>
+      ))}
+    </span>
+  );
+}
+Meta.propTypes = { items: PropTypes.array.isRequired, className: PropTypes.string };
+
+// A small label that sets one fact apart, such as an area.
+export function Tag({ children }) {
+  return (
+    <span className="inline-flex h-5 items-center rounded-md border border-[var(--border)] px-1.5 text-[11px] font-medium text-t2">
+      {children}
+    </span>
+  );
+}
+Tag.propTypes = { children: PropTypes.node };
+
+// The button at the foot of a card that opens the full list, after the part you can read here.
+export function ViewAll({ to, label }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex h-7 items-center rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium text-t1 no-underline transition-colors hover:bg-[var(--surface-2)]"
+    >
+      {label}
+    </Link>
+  );
+}
+ViewAll.propTypes = { to: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
+
+// An on/off switch. Colour is the accent only; the label says what it does.
+export function Switch({ checked, onChange, label, disabled = false }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-[var(--border-strong)]"}`}
+    >
+      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${checked ? "left-[18px]" : "left-0.5"}`} />
+    </button>
+  );
+}
+Switch.propTypes = { checked: PropTypes.bool, onChange: PropTypes.func, label: PropTypes.string, disabled: PropTypes.bool };
 
 export function Tabs({ value, onChange, items }) {
   return (

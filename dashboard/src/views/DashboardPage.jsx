@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { getAgents, getRecommendations, updateRecommendation, getAgentNames, getMonthlyStats, getWeekComparison } from "../api/agents";
+import { getAgents, getRecommendations, getAgentNames, getMonthlyStats, getWeekComparison } from "../api/agents";
 import { getAlertHistory } from "../api/alerts";
 import { getRuns } from "../api/runs";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
 import OnboardingOverlay from "../components/OnboardingOverlay";
-import { RecAction, RecEvidence } from "../components/RecParts";
-import { PageHeader, Card, Dot, Stat, StatStrip, Spend, Button, Tabs, Empty, Skeleton, th } from "../components/ui";
+import RecommendationsCard from "../components/RecommendationsCard";
+import { PageHeader, Card, Dot, Stat, StatStrip, Spend, Button, Tabs, Empty, Skeleton, ViewAll, th } from "../components/ui";
 import { fmtDur, fmtRunCost, timeSince, parseTime, shortId } from "../lib/helpers";
 
 function healthOf(a) {
@@ -180,7 +180,7 @@ function RecentRuns({ runs, namesMap }) {
 
 function RecentAlerts({ alerts }) {
   return (
-    <Card title="Recent alerts" action={<Link to="/alerts" className="text-xs text-t2 hover:text-t1">Rules</Link>} pad={false}>
+    <Card title="Recent alerts" footer={<ViewAll to="/alerts" label="View all alerts" />} pad={false}>
       {alerts.length === 0 ? (
         <Empty>No alerts fired</Empty>
       ) : (
@@ -201,35 +201,6 @@ function RecentAlerts({ alerts }) {
           ))}
         </ul>
       )}
-    </Card>
-  );
-}
-
-// The primary button goes to where the problem can be seen or fixed; dismissing is the quiet
-// alternative. A recommendation is never "resolved" by hand: it clears when the data improves.
-function Recommendation({ rec, onChange }) {
-  const [busy, setBusy] = useState(false);
-
-  const move = async (status) => {
-    setBusy(true);
-    try { await onChange(rec, status); } finally { setBusy(false); }
-  };
-
-  return (
-    <Card
-      title={rec.status === "in_progress" ? "In progress" : "Recommended action"}
-      action={<Link to="/cost?tab=optimize" className="text-xs text-t2 hover:text-t1">All</Link>}
-    >
-      <p className="text-sm font-medium text-t1">{rec.title}</p>
-      <p className="mt-1 line-clamp-3 text-[13px] text-t2">{rec.description}</p>
-      <RecEvidence rec={rec} />
-      {rec.estimated_savings_usd > 0 && (
-        <p className="mt-3 font-mono text-sm text-t1">{fmtCost(rec.estimated_savings_usd)}<span className="text-t3"> on spend so far</span></p>
-      )}
-      <div className="mt-3 flex items-center gap-2">
-        <RecAction rec={rec} onFollow={(r) => r.id && move("in_progress")} />
-        {rec.id && <Button onClick={() => move("dismissed")} disabled={busy}>Dismiss</Button>}
-      </div>
     </Card>
   );
 }
@@ -278,12 +249,6 @@ export default function DashboardPage() {
   const success = totalRuns > 0 ? ((totalRuns - totalFailed) / totalRuns) * 100 : 100;
   const attention = agents.filter((a) => healthOf(a) !== "healthy").length;
 
-  // The API returns every status (the Insights tabs need them); the Overview shows only active ones.
-  const topRec = recommendations.find((r) => r.status === "open" || r.status === "in_progress") ?? null;
-  const changeRec = async (rec, status) => {
-    await updateRecommendation(rec.id, status);
-    setRecs((rs) => rs.map((r) => (r.id === rec.id ? { ...r, status } : r)));
-  };
 
   const fleet = useFleetActivity(agents.length > 0);
   const rows = [...agents].sort((a, b) => (parseTime(b.last_seen)?.getTime() ?? 0) - (parseTime(a.last_seen)?.getTime() ?? 0));
@@ -347,7 +312,7 @@ export default function DashboardPage() {
 
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
               <div className="flex min-w-0 flex-col gap-4">
-              <Card title="Agents" pad={false} action={<Link to="/agents" className="text-xs text-t2 hover:text-t1">View all</Link>}>
+              <Card title="Agents" pad={false} footer={<ViewAll to="/agents" label="View all agents" />}>
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full">
                     <thead>
@@ -385,19 +350,17 @@ export default function DashboardPage() {
                 </div>
               </Card>
 
-                <Card title="Recent runs" pad={false} action={<Link to="/traces" className="text-xs text-t2 hover:text-t1">View all</Link>}>
+                <Card title="Recent runs" pad={false} footer={<ViewAll to="/traces" label="View all runs" />}>
                   <div className="mt-2">
                     <RecentRuns runs={fleet.runs} namesMap={namesMap} />
                   </div>
                 </Card>
               </div>
 
-              {/* What needs a decision comes first: alerts, then the top recommendation. */}
+              {/* What needs a decision comes first: alerts, then the top recommendations. */}
               <div className="flex flex-col gap-4">
                 <RecentAlerts alerts={fleet.alerts} />
-                {topRec ? <Recommendation rec={topRec} onChange={changeRec} /> : (
-                  <Card title="Recommendations"><Empty>Nothing to act on</Empty></Card>
-                )}
+                <RecommendationsCard recs={recommendations} />
               </div>
             </div>
           </>

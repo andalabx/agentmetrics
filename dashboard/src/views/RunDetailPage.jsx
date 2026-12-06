@@ -5,7 +5,7 @@ import { getAgentNames } from "../api/agents";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import { agentDisplayName, fmtDur, fmtRunCost, fmtTokens, parseTime, timeSince, shortId } from "../lib/helpers";
-import { PageHeader, Card, Dot, Stat, StatStrip, Empty, Skeleton, th } from "../components/ui";
+import { PageHeader, Card, Dot, Meta, Stat, StatStrip, Empty, Skeleton, th } from "../components/ui";
 
 const STEP_LABELS = {
   llm_input: "LLM request",
@@ -181,16 +181,17 @@ export default function RunDetailPage() {
                                 {s.tool_names?.length > 0 && <span className="font-mono text-[11px] text-t3">{s.tool_names.join(", ")}</span>}
                               </span>
                               {Object.keys(s.details || {}).length > 0 && (
-                                <p className="mt-0.5 font-mono text-[11px] text-t3">
-                                  {[
+                                <Meta
+                                  className="mt-0.5 font-mono text-[11px] text-t3"
+                                  items={[
                                     s.details.finish_reason,
                                     s.details.first_chunk_ms != null && `first token ${fmtDur(s.details.first_chunk_ms)}`,
                                     s.details.aux_task && `aux: ${s.details.aux_task}`,
                                     s.details.status_code && `HTTP ${s.details.status_code}`,
                                     s.details.outcome && s.details.outcome !== "ok" && s.details.outcome,
                                     s.details.child_role,
-                                  ].filter(Boolean).join(" · ")}
-                                </p>
+                                  ]}
+                                />
                               )}
                               {s.error_message && <p className="mt-1 font-mono text-[11px] text-danger">{s.error_message}</p>}
                             </td>

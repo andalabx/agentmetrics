@@ -6,8 +6,19 @@ export const getAgent = (agentId) => client.get(`/agents/${encodeURIComponent(ag
 
 export const getRecommendations = () => client.get("/recommendations");
 
-export const updateRecommendation = (id, status) =>
-  client.patch(`/recommendations/${id}`, { status });
+export const getRecommendation = (id) => client.get(`/recommendations/${encodeURIComponent(id)}`);
+
+export const getAgentRecommendations = (agentId) =>
+  client.get("/recommendations", { params: { agent_id: agentId } });
+
+export const updateRecommendation = (id, status, snoozeDays) =>
+  client.patch(`/recommendations/${encodeURIComponent(id)}`, { status, ...(snoozeDays ? { snooze_days: snoozeDays } : {}) });
+
+export const applyRecommendation = (id) => client.post(`/recommendations/${encodeURIComponent(id)}/apply`);
+
+export const getRecommendationSettings = () => client.get("/recommendations/settings");
+
+export const updateRecommendationSettings = (notify) => client.patch("/recommendations/settings", { notify });
 
 export const deleteAgent = (agentId) =>
   client.delete(`/agents/${encodeURIComponent(agentId)}`);

@@ -5,7 +5,7 @@ import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
 import { timeSince, parseTime } from "../lib/helpers";
-import { PageHeader, Card, Dot } from "../components/ui";
+import { PageHeader, Card, Dot, Meta } from "../components/ui";
 
 function CopyButton({ text, className = "" }) {
   const [state, setState] = useState("idle");
@@ -373,7 +373,7 @@ function ConnectCard({ agents, loaded }) {
             <>
               <Dot tone={agents.length ? "ok" : "idle"} />
               {agents.length
-                ? `${agents.length} agent${agents.length === 1 ? "" : "s"} reporting · last run ${timeSince(new Date(latest).toISOString())}`
+                ? <Meta items={[`${agents.length} agent${agents.length === 1 ? "" : "s"} reporting`, `last run ${timeSince(new Date(latest).toISOString())}`]} />
                 : "Waiting for the first run"}
             </>
           )}

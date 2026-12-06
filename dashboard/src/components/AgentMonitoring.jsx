@@ -82,7 +82,7 @@ export default function AgentMonitoring({ agentId }) {
             <select
               value={info.mode}
               onChange={(e) => save({ mode: e.target.value })}
-              aria-label="How the limit is set"
+              aria-label="How the threshold is set"
               className="h-8 rounded-lg border border-[var(--border)] bg-surface pl-2 pr-6 text-[13px] text-t1 focus:border-accent focus:outline-none"
             >
               {MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

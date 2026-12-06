@@ -9,7 +9,7 @@ const STATIC_PAGES = [
   { id: "alerts",      label: "Alerts",          sub: "Rules & alert history",        href: "/alerts",            icon: "M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" },
   { id: "connect",     label: "Integrations",    sub: "SDK setup & API keys",         href: "/connect",           icon: "M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" },
   { id: "account",     label: "Account",         sub: "Profile & settings",           href: "/account",           icon: "M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z" },
-  { id: "optimize",    label: "Optimize",        sub: "Recommendations & savings",    href: "/cost?tab=optimize", icon: "M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" },
+  { id: "recommendations", label: "Recommendations", sub: "What to fix and save",     href: "/recommendations", icon: "M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" },
   { id: "credentials", label: "API credentials", sub: "Keys & webhooks",             href: "/account?tab=credentials", icon: "M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" },
 ];
 
@@ -45,7 +45,7 @@ export default function CommandPalette({ agents = [], namesMap = {}, isOpen, onC
   const agentItems = agents.slice(0, 20).map((a) => ({
     id:   `agent:${a.agent_id}`,
     label: namesMap[a.agent_id] || a.agent_id,
-    sub:  `${a.total_calls} runs · ${a.success_rate?.toFixed(1)}% success`,
+    sub:  `${a.total_calls} runs, ${a.success_rate?.toFixed(1)}% success`,
     href:  `/agents/${encodeURIComponent(a.agent_id)}`,
     type:  "agent",
   }));
