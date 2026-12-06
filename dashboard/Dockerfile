@@ -5,6 +5,10 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
+# Empty means same-origin: nginx forwards /v1 to the API. Set it to point the dashboard at an API
+# on another host without editing the tree.
+ARG VITE_API_URL=
+ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
 FROM nginx:alpine AS runner
