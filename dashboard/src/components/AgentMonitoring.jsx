@@ -4,16 +4,19 @@ import { getAgentMonitoring, updateAgentMonitoring } from "../api/monitoring";
 import { timeSince } from "../lib/helpers";
 
 const MODES = [
-  ["fixed", "Fixed time"],
-  ["learned", "Learn from history"],
+  ["fixed", "I choose the time"],
+  ["learned", "Work it out from past runs"],
 ];
 
 const fmtMinutes = (m) => (m < 120 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`);
 
 function statusLine(info) {
-  if (info.status === "silent") return { text: "Silent: nothing heard within the limit", tone: "text-danger" };
-  if (info.status === "stopped") return { text: "Stopped on purpose", tone: "text-t2" };
-  if (info.status === "learning") return { text: "Still learning this agent's rhythm (needs about 20 runs)", tone: "text-t2" };
+  if (info.status === "silent") {
+    const quiet = info.last_activity_at ? `Nothing heard for ${fmtMinutes(Math.max(1, Math.round((Date.now() - Date.parse(info.last_activity_at)) / 60000)))}, over your threshold of ${fmtMinutes(info.limit_minutes)}.` : "Nothing heard yet.";
+    return { text: `Silent. ${quiet}`, tone: "text-danger" };
+  }
+  if (info.status === "stopped") return { text: "Stopped. It shut down cleanly.", tone: "text-t2" };
+  if (info.status === "learning") return { text: "Not enough runs yet. It needs 20 runs to work out a threshold.", tone: "text-t2" };
   return { text: "Reporting normally", tone: "text-t2" };
 }
 
@@ -45,7 +48,7 @@ export default function AgentMonitoring({ agentId }) {
       setMinutes(String(data.threshold_minutes));
     } catch (err) {
       const detail = err.response?.data?.detail;
-      setError(typeof detail === "string" ? detail : "Between 5 minutes and 7 days");
+      setError(typeof detail === "string" ? detail : "Enter a time from 5 minutes to 7 days.");
     } finally {
       setSaving(false);
     }
@@ -59,7 +62,7 @@ export default function AgentMonitoring({ agentId }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[13px] font-medium text-t1">Alert if this agent goes quiet</p>
-          <p className="mt-0.5 text-xs text-t3">Sent to your notification channels, and again when it is back.</p>
+          <p className="mt-0.5 text-xs text-t3">Tells your notification channels when this agent stops reporting, and when it is back.</p>
         </div>
         <button
           role="switch"
@@ -86,7 +89,7 @@ export default function AgentMonitoring({ agentId }) {
             </select>
             {info.mode === "fixed" ? (
               <label className="flex items-center gap-2 text-[13px] text-t2">
-                Quiet for more than
+                Alert after
                 <input
                   type="number"
                   min={5}
@@ -97,21 +100,21 @@ export default function AgentMonitoring({ agentId }) {
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                   className="h-8 w-20 rounded-lg border border-[var(--border)] bg-transparent px-2 font-mono text-[13px] text-t1 focus:border-accent focus:outline-none"
                 />
-                min
+                minutes of silence
               </label>
             ) : (
               <p className="text-[13px] text-t2">
                 {info.learned_minutes
-                  ? `Limit learned from its own history: ${fmtMinutes(info.learned_minutes)}`
-                  : "Not enough history yet"}
+                  ? `Threshold worked out from past runs: ${fmtMinutes(info.learned_minutes)}`
+                  : "Needs 20 runs first"}
               </p>
             )}
           </div>
           <p className={`text-[13px] ${status.tone}`}>{status.text}</p>
-          <p className="font-mono text-[11px] text-t3">
-            {info.last_activity_at ? `last heard ${timeSince(info.last_activity_at)}` : "never heard"}
-            {info.heartbeat_state ? ` · heartbeat ${info.heartbeat_state}` : " · no heartbeat (runs only)"}
-          </p>
+          <div className="font-mono text-[11px] text-t3">
+            <p>{info.last_activity_at ? `Last heard ${timeSince(info.last_activity_at)}` : "Never heard"}</p>
+            <p>{info.heartbeat_state ? `Heartbeat ${info.heartbeat_state}` : "No heartbeat set up"}</p>
+          </div>
         </div>
       )}
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}

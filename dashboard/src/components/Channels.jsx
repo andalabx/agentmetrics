@@ -180,7 +180,7 @@ function AddForm({ available, onCreate, onCancel }) {
 
       {emailOff ? (
         <p className="mt-3 text-[13px] text-t2">
-          Email needs an SMTP server. Set <code className="font-mono text-xs">AGENTMETRICS_SMTP_HOST</code> and restart.
+          Email is not set up on this server. Set <code className="font-mono text-xs">AGENTMETRICS_SMTP_HOST</code>, then restart.
         </p>
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
