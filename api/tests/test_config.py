@@ -45,3 +45,15 @@ def test_server_and_service_agree_on_the_data_directory():
     ):
         assert fragment in daemon_src
         assert fragment in Path(config.__file__).read_text()
+
+
+def test_a_plain_postgres_url_names_the_driver_that_is_shipped():
+    from app.config import Settings
+
+    for given in ("postgresql://u:p@db.example.com:5432/m", "postgres://u:p@db.example.com:5432/m"):
+        assert Settings(DATABASE_URL=given).DATABASE_URL == (
+            "postgresql+psycopg2://u:p@db.example.com:5432/m"
+        )
+    explicit = "postgresql+psycopg://u:p@db.example.com/m"
+    assert Settings(DATABASE_URL=explicit).DATABASE_URL == explicit
+    assert Settings(DATABASE_URL="sqlite:///x.db").DATABASE_URL == "sqlite:///x.db"

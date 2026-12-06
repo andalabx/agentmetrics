@@ -2,7 +2,7 @@ import os
 import platform
 from pathlib import Path as _Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -43,6 +43,16 @@ class Settings(BaseSettings):
     # Port 465 always uses implicit TLS; otherwise STARTTLS is used unless turned off.
     SMTP_STARTTLS: bool = Field(default=True, validation_alias="AGENTMETRICS_SMTP_STARTTLS")
     RETENTION_DAYS: int = Field(default=0, ge=0, validation_alias="AGENTMETRICS_RETENTION_DAYS")
+
+    # SQLAlchemy 2.1 made psycopg 3 the driver for a plain postgresql:// URL, but this package
+    # ships psycopg2, so name it. Some hosts hand out the postgres:// spelling instead.
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _use_the_shipped_postgres_driver(cls, url: str) -> str:
+        for plain in ("postgresql://", "postgres://"):
+            if url.startswith(plain):
+                return "postgresql+psycopg2://" + url[len(plain) :]
+        return url
 
     class Config:
         env_file = (".env.local", ".env")
