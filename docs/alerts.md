@@ -48,29 +48,110 @@ Add your own, change a threshold, or switch a rule off on the **Alerts** page. C
 
 ## Set up a notification channel
 
-On the Alerts page open **Notifications** and choose **Add channel**. You can add up to 20. Every fired alert goes to every enabled channel, and you can switch a channel off without deleting it.
+A channel is a place alerts are sent to. Set one up once and every fired alert, and every "agent stopped reporting" message, goes there. You can add up to 20, every enabled channel gets every message, and you can switch a channel off without deleting it.
+
+You do the same three things for each kind:
+
+1. Create the destination in the other service (a webhook, a bot, or a mail account) and copy what it gives you.
+2. In AgentMetrics open **Alerts**, then **Notifications**, then **Add channel**. Choose the type, give it a name, and paste what you copied.
+3. Save, then press **Test** and check that the message arrived.
+
+Keep webhook URLs, bot tokens and mail passwords private. Anyone who has one can post as you. AgentMetrics stores them, shows them masked, and never writes them to its logs.
 
 ### Slack
 
-1. Create an [incoming webhook](https://api.slack.com/messaging/webhooks) for the channel you want.
-2. Copy its URL, which starts with `https://hooks.slack.com/services/`.
-3. Paste it into the channel's **Webhook URL** field.
+You need permission to add apps to your Slack workspace.
+
+1. Go to [api.slack.com/apps](https://api.slack.com/apps) and click **Create New App**, then **From scratch**.
+2. Name it, for example "AgentMetrics", pick your workspace, and click **Create App**.
+3. In the left menu open **Incoming Webhooks** and switch **Activate Incoming Webhooks** on.
+4. Scroll down and click **Add New Webhook to Workspace**. Pick the channel that should get the alerts (create a channel such as `#alerts` first if you want a separate one) and click **Allow**.
+5. Click **Copy** next to the new webhook. The URL starts with `https://hooks.slack.com/services/`.
+6. In AgentMetrics choose **Slack**, paste it into **Webhook URL**, save, and press **Test**.
+
+The test message appears in the channel you picked in step 4. A webhook posts to that one channel only, so make another webhook for another channel.
 
 ### Discord
 
-1. In the Discord channel, open **Edit Channel**, then **Integrations**, then **Webhooks**, and create a webhook.
-2. Copy its URL, which starts with `https://discord.com/api/webhooks/`.
-3. Paste it into the **Webhook URL** field. Messages never ping `@everyone`.
+You need a Discord server where you can manage webhooks, which is any server you own.
+
+1. Create a place for the alerts if you do not have one. To make a server, click the **+** at the bottom of your server list, then **Create My Own**. To add a channel to an existing server, right-click the server name, choose **Create Channel**, pick **Text**, and name it, for example `alerts`.
+2. Hover over the channel and click the gear icon (**Edit Channel**).
+3. Open **Integrations**, then **Webhooks**, then **New Webhook**.
+4. Name it, for example "AgentMetrics", and check that the right channel is selected.
+5. Click **Copy Webhook URL**. It starts with `https://discord.com/api/webhooks/`.
+6. In AgentMetrics choose **Discord**, paste it into **Webhook URL**, save, and press **Test**.
+
+Messages never ping `@everyone`. If you only joined a server and cannot see **Webhooks**, you do not have the Manage Webhooks permission there. Use a server you own.
 
 ### Telegram
 
-1. Message [@BotFather](https://t.me/BotFather), send `/newbot`, and copy the bot token it gives you (it looks like `123456:ABC...`).
-2. Add the bot to the chat or channel that should get the alerts. For a channel, make the bot an administrator.
-3. Enter the token and the chat ID. A group or private chat uses a number (groups are negative, for example `-1001234567890`). A public channel can use its name, such as `@myalerts`.
+Telegram needs two values: a **bot token** and a **chat ID**.
+
+**Create the bot**
+
+1. In Telegram, search for **@BotFather** (the one with the blue tick) and open it.
+2. Send `/newbot`.
+3. Send a display name, for example "AgentMetrics".
+4. Send a username that ends in `bot`, for example `my_agentmetrics_bot`. It has to be unique, so you may need to try a few.
+5. BotFather replies with a token that looks like `123456789:ABC...`. That is the bot token.
+
+**Start a chat with the bot**
+
+6. Open the bot using the link in BotFather's reply and press **Start**, or send it any message. A bot cannot message you until you have written to it first.
+
+**Find the chat ID**
+
+7. In a browser open `https://api.telegram.org/bot<TOKEN>/getUpdates`, with your token in place of `<TOKEN>`. Do not share this page, because the address contains your token.
+8. Look for `"chat":{"id":` followed by a number. That number is the chat ID.
+9. If the result is `"result":[]`, send the bot another message and reload the page.
+
+A private chat has a positive ID, for example `123456789`. A group has a negative one, for example `-1001234567890`; copy the minus sign too. A public channel can use its name instead, such as `@myalerts`.
+
+**Send to a group or channel instead**
+
+To post into a group, add the bot to it, send a message in the group, and use `getUpdates` as above to read the group's ID. To post into a channel, add the bot as an **administrator** of the channel.
+
+**Add it**
+
+10. In AgentMetrics choose **Telegram**, paste the token into **Bot token** and the number into **Chat ID**, save, and press **Test**.
 
 ### Email
 
-Email needs the server to know how to send mail. Set the `AGENTMETRICS_SMTP_*` variables from the [self-hosting guide](self-hosting.md#email-smtp) first, and the Email option becomes available. Then enter one to five recipient addresses.
+Email is the only channel that needs setup on the server first. The server has to know how to send mail, so until you do the first part the **Email** option is not available.
+
+**Part 1: tell the server how to send mail**
+
+1. Pick the mail account the alerts will be sent from, and find its SMTP settings: a host, a port, a username and a password. With Gmail:
+   - Turn on 2-Step Verification for the account.
+   - Create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Your normal password will not work. Google shows the app password once, so copy it.
+   - The host is `smtp.gmail.com`, the port is `587`, and the username is your full address.
+2. Set these variables where the server runs:
+
+   ```bash
+   AGENTMETRICS_SMTP_HOST=smtp.gmail.com
+   AGENTMETRICS_SMTP_PORT=587
+   AGENTMETRICS_SMTP_USER=you@gmail.com
+   AGENTMETRICS_SMTP_PASSWORD=your-app-password
+   AGENTMETRICS_SMTP_FROM=you@gmail.com
+   ```
+
+   Port 465 uses implicit TLS, and other ports use STARTTLS. `AGENTMETRICS_SMTP_FROM` defaults to the username.
+
+   | How you run the server | Where the variables go |
+   | --- | --- |
+   | Docker Compose | In the `.env` file next to `docker-compose.yml`, then `docker compose up -d` |
+   | systemd service | In a file such as `/etc/agentmetrics/smtp.env` with permissions `600`, referenced from the unit with `EnvironmentFile=`, then `systemctl daemon-reload` and restart the service |
+   | Started by hand | `export` them in the same shell before running `agentmetrics-server` |
+
+3. Restart the server so it reads them. Reload the dashboard.
+
+**Part 2: add the channel**
+
+4. On the **Alerts** page open **Notifications**, then **Add channel**, and choose **Email**.
+5. Enter one to five recipient addresses, save, and press **Test**.
+
+Check the spam folder the first time. If the Test fails, the channel shows the reason; see [When something is wrong](#when-something-is-wrong) for what each error means.
 
 ### Send a test
 

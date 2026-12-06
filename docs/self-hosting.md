@@ -138,7 +138,7 @@ Webhook hosts are fixed per channel type, so a channel cannot be pointed at an i
 
 ### Email (SMTP)
 
-Email channels stay unavailable until the server knows how to send mail:
+Email channels stay unavailable until the server knows how to send mail. The [step-by-step email setup](alerts.md#email), including a Gmail app password and where the variables go for Docker, systemd or a manual run, is in the alerts guide. The variables are:
 
 ```bash
 AGENTMETRICS_SMTP_HOST=smtp.example.com
