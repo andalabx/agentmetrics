@@ -125,6 +125,9 @@ def test_retention_is_off_by_default_and_opt_in(client, db, monkeypatch):
     monkeypatch.setattr(settings, "RETENTION_DAYS", 7)
     worker._job_retention()
     assert db.query(Event).count() == 0
+    # The count above leaves a read transaction open on this shared session; on PostgreSQL the
+    # table cleanup after the test would wait for it forever.
+    db.rollback()
 
 
 def test_input_limits(client):
