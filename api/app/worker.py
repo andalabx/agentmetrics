@@ -5,12 +5,14 @@
 #   evaluate_alerts    every hour at :10  — evaluate alert rules
 #   monthly_aggregate  daily   at 03:00   — upsert monthly_usage (full-month scan,
 #                                           no need to run every hour)
+#   agent_monitoring   every minute        - agent-down check
 #   data_retention     daily   at 03:30   — delete events older than AGENTMETRICS_RETENTION_DAYS (off by default)
 
 import logging
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 
 from app.database import SessionLocal
 from app.db_compat import rowcount
@@ -40,6 +42,19 @@ def _job_alerts() -> None:
     db = SessionLocal()
     try:
         evaluate_alerts(db)
+    finally:
+        db.close()
+
+
+# Look for monitored agents that have gone quiet, or come back. Runs every minute.
+def _job_monitoring() -> None:
+    from app.services.monitoring_service import check_all
+
+    db = SessionLocal()
+    try:
+        check_all(db)
+    except Exception:
+        logger.exception("[monitor] check failed; will retry next minute")
     finally:
         db.close()
 
@@ -112,6 +127,17 @@ def start_worker() -> None:
         coalesce=True,
     )
 
+    # Agent-down check: the limits are in minutes, so once a minute is fine enough.
+    _scheduler.add_job(
+        _job_monitoring,
+        IntervalTrigger(minutes=1),
+        id="agent_monitoring",
+        replace_existing=True,
+        misfire_grace_time=60,
+        coalesce=True,
+        max_instances=1,
+    )
+
     _scheduler.add_job(
         _job_retention,
         CronTrigger(hour=3, minute=30),
@@ -122,7 +148,7 @@ def start_worker() -> None:
     )
 
     _scheduler.start()
-    logger.info("[worker] Background scheduler started (4 jobs)")
+    logger.info("[worker] Background scheduler started (5 jobs)")
 
 
 def stop_worker() -> None:

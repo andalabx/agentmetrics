@@ -32,6 +32,7 @@ from app.routers import (
     events,
     fleet,
     infra,
+    monitoring,
     otlp,
     recommendations,
     runs,
@@ -444,6 +445,7 @@ app.include_router(slo.router, prefix="/v1")
 app.include_router(audit.router, prefix="/v1")
 app.include_router(audit_log.router, prefix="/v1")
 app.include_router(channels.router, prefix="/v1")
+app.include_router(monitoring.router, prefix="/v1")
 app.include_router(infra.router, prefix="/v1")
 
 

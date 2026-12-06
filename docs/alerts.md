@@ -96,6 +96,35 @@ A quick end-to-end check, once a channel is set up and its Test passes:
 3. Within about 15 seconds the alert appears in the history and the message arrives in every enabled channel.
 4. Delete the rule, or raise its threshold, so it does not fire again.
 
+## Know when an agent goes quiet
+
+The rules above watch what agents do. They cannot tell you an agent has **stopped**, because a dead agent produces no runs to measure. For that, switch on **Alert if this agent goes quiet** in the agent's detail panel (**Agents**, then click the agent). It is off for every agent until you switch it on.
+
+When an agent has been silent for longer than its limit, every enabled channel gets a message, "*agent* stopped reporting". When it is heard from again you get a second message, "*agent* is back". Each happens once, not once per check.
+
+**Setting the limit.** Choose one of two ways:
+
+| Mode | The limit is | Good for |
+| --- | --- | --- |
+| Fixed time | A number of minutes you pick, from 5 minutes to 7 days (60 by default) | An agent that should run on a known schedule |
+| Learn from history | Three times the longest normal gap between its runs (the 95th percentile over the last 14 days), and never under 15 minutes | An agent with an uneven rhythm. It needs about 20 runs first, and until then it shows "still learning" and never alerts |
+
+**What counts as hearing from an agent.** Any run, step or heartbeat. A **heartbeat** is a small "I am alive" message that a client sends every 60 seconds. Without it, an agent that is healthy but waiting for work looks the same as one that crashed, so give those agents a heartbeat:
+
+| Client | How |
+| --- | --- |
+| Python SDK | `agentmetrics.heartbeat("my-agent")` once at startup |
+| JavaScript SDK | `agentmetrics.heartbeat("my-agent")` once at startup |
+| Hermes plugin | Automatic. `heartbeat_interval` in the plugin settings, `0` turns it off |
+| OpenClaw plugin | Automatic. `heartbeatIntervalSeconds` in the plugin settings, `0` turns it off |
+| Anything else | `POST /v1/heartbeat` with `{"agent_id": "my-agent"}` every minute or so |
+
+**Stopping on purpose is not an outage.** When an agent exits cleanly it sends a final heartbeat that says it stopped, and the agent shows **Stopped** instead of **Silent**, with no alert. A crash, `kill -9` or a lost machine sends nothing, so it is reported as silent. If a program is ended by `SIGTERM` or `SIGINT`, the language does not run its exit code for you: call `stop_heartbeat()` (Python) or `stopHeartbeat()` (JavaScript) in your own shutdown handler, or it will be reported as silent.
+
+**Where you see it.** Silent agents are marked **silent** in the Agents list, and a **Silent** filter appears when there are any. These alerts go to your channels but are not added to the alert history, which lists rule alerts only.
+
+**An agent with no runs at all** is not reported, since there is nothing to compare against. It starts being watched with its first run or heartbeat.
+
 ## Use the API
 
 Everything on the Alerts page is also an API. Send your key in the `X-API-Key` header.
@@ -106,6 +135,10 @@ Everything on the Alerts page is also an API. Send your key in the `X-API-Key` h
 | `POST /v1/alerts` | Create a rule: `name`, `metric`, `operator` (`gt`, `gte`, `lt`, `lte`), `threshold`, `window_minutes`, optional `agent_id` |
 | `PATCH /v1/alerts/{id}` | Change `name`, `threshold`, `window_minutes` or `enabled` |
 | `DELETE /v1/alerts/{id}` | Delete a rule |
+| `GET /v1/agents/{id}/monitoring` | The agent's quiet-alert settings and live status (`ok`, `silent`, `stopped` or `learning`) |
+| `PATCH /v1/agents/{id}/monitoring` | Change `enabled`, `mode` (`fixed` or `learned`) or `threshold_minutes` |
+| `GET /v1/monitoring` | The same for every agent that has settings or has sent a heartbeat |
+| `POST /v1/heartbeat` | `{"agent_id": "...", "state": "running"}`; use `"stopped"` when shutting down on purpose |
 | `GET /v1/alerts/history` | Fired alerts, newest first, with `notified` showing whether any channel accepted the message |
 | `GET /v1/channels` | List channels, with secrets masked |
 | `POST /v1/channels` | Add a channel: `type` (`slack`, `discord`, `telegram`, `email`), `name`, `config` |
@@ -136,6 +169,8 @@ The `config` fields are `webhook_url` for Slack and Discord, `bot_token` and `ch
 A failed channel never blocks the others, and a slow or dead service does not slow down your agents.
 
 **A rule never fires.** Check that: the scope names the agent exactly as it appears in the dashboard; the threshold uses the metric's unit (error rate is `0.1`, not `10`); for error rate and latency the window holds at least 5 runs; and the rule is switched on.
+
+**An agent crashed and nobody was told.** Rules cannot see a dead agent. Switch on [the quiet-agent alert](#know-when-an-agent-goes-quiet) for it.
 
 **It fired once and then went quiet.** That is the one-alert-per-window behavior. It fires again after the window passes, if the condition still holds.
 

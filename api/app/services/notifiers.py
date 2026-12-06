@@ -71,6 +71,8 @@ class AlertMessage:
     fired_at: datetime
     url: str
     is_test: bool = False
+    # "alert" (a rule fired), "silent" (an agent went quiet) or "recovered" (it is back).
+    kind: str = "alert"
 
 
 # Base address for links in messages. APP_URL wins when it was set explicitly; otherwise the
@@ -108,6 +110,12 @@ def test_message() -> AlertMessage:
         url=f"{dashboard_url()}/alerts",
         is_test=True,
     )
+
+
+def _head(m: AlertMessage, escape: Callable[[str], str] = lambda t: t) -> str:
+    if m.is_test:
+        return "Test notification"
+    return escape(m.title) if m.kind == "recovered" else f"Alert: {escape(m.title)}"
 
 
 def _stamp(m: AlertMessage) -> str:
@@ -204,7 +212,7 @@ def _slack_escape(text: str) -> str:
 
 
 def _send_slack(config: dict[str, Any], m: AlertMessage) -> None:
-    head = "Test notification" if m.is_test else f"Alert: {m.title}"
+    head = _head(m)
     fields = [
         ("Metric", m.metric),
         ("Value", m.value),
@@ -239,9 +247,9 @@ def _send_slack(config: dict[str, Any], m: AlertMessage) -> None:
 
 def _send_discord(config: dict[str, Any], m: AlertMessage) -> None:
     embed = {
-        "title": ("Test notification" if m.is_test else f"Alert: {m.title}")[:256],
+        "title": _head(m)[:256],
         "url": m.url,
-        "color": 0x71717A if m.is_test else 0xDC2626,
+        "color": 0x71717A if m.is_test else 0x5B5BD6 if m.kind == "recovered" else 0xDC2626,
         "fields": [
             {"name": "Metric", "value": m.metric, "inline": True},
             {"name": "Value", "value": m.value, "inline": True},
@@ -262,7 +270,7 @@ def _send_discord(config: dict[str, Any], m: AlertMessage) -> None:
 
 def _send_telegram(config: dict[str, Any], m: AlertMessage) -> None:
     esc = html.escape
-    head = "Test notification" if m.is_test else f"Alert: {esc(m.title)}"
+    head = _head(m, esc)
     lines = [
         f"<b>{head}</b>",
         f"{esc(m.metric)}: <b>{esc(m.value)}</b> (threshold {esc(m.condition)})",
@@ -288,7 +296,12 @@ def _send_email(config: dict[str, Any], m: AlertMessage) -> None:
     if not host:
         raise NotifyError("Email is not set up on this server (set AGENTMETRICS_SMTP_HOST)")
     sender = settings.SMTP_FROM or settings.SMTP_USER or f"agentmetrics@{host}"
-    subject = "[AgentMetrics] Test notification" if m.is_test else f"[AgentMetrics] {m.title} fired"
+    if m.is_test:
+        subject = "[AgentMetrics] Test notification"
+    elif m.kind == "alert":
+        subject = f"[AgentMetrics] {m.title} fired"
+    else:
+        subject = f"[AgentMetrics] {m.title}"
     msg = EmailMessage()
     # Header values must be single-line or a rule name could inject extra headers.
     msg["Subject"] = " ".join(subject.split())

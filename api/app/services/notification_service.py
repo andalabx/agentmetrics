@@ -78,6 +78,12 @@ def deliver(db: Session, channel: NotificationChannel, message: AlertMessage) ->
 def dispatch_alert(
     db: Session, org_id: uuid.UUID | str, rule: dict[str, Any], actual: float, threshold: float
 ) -> int:
+    return dispatch_message(db, org_id, notifiers.build_message(rule, actual, threshold))
+
+
+# Send an already-built message to every enabled channel of the org. Returns how many accepted
+# it. The caller commits.
+def dispatch_message(db: Session, org_id: uuid.UUID | str, message: AlertMessage) -> int:
     channels = db.scalars(
         select(NotificationChannel).where(
             NotificationChannel.org_id == uuid.UUID(str(org_id)),
@@ -86,7 +92,6 @@ def dispatch_alert(
     ).all()
     if not channels:
         return 0
-    message = notifiers.build_message(rule, actual, threshold)
     # Plain values go to the worker threads; the ORM objects stay in this thread.
     jobs = [(c.type, dict(c.config)) for c in channels]
     with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as pool:
