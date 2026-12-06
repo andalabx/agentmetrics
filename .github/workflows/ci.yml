@@ -241,13 +241,15 @@ jobs:
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5
         with:
           python-version: "3.12"
-      - run: pip install -r api/requirements-dev.txt -e packages/shared/python -e packages/integrations/hermes mypy==2.4.1
+      - run: pip install -r api/requirements-dev.txt -e packages/shared/python -e packages/python -e packages/integrations/hermes mypy==2.4.1 types-requests
       - working-directory: api
         run: mypy app
       - working-directory: packages/shared/python
         run: mypy agentmetrics_shared
       - working-directory: packages/integrations/hermes
         run: mypy agentmetrics_hermes
+      - working-directory: packages/python
+        run: mypy agentmetrics
 
 
   docker:
