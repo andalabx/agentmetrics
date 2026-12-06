@@ -9,4 +9,13 @@ regexes = [
     '''https://hooks\.slack\.com/services/T00/B00/xxx''',
     '''am_[xX]{3,}''',
     '''am_R4Z5nE\.\.\.''',
+    # Keys the tests make up, and the placeholder the docs use for a rotated key.
+    '''am_test_\w+''',
+    '''am_old_key''',
+]
+# Files whose purpose is to hold secret-shaped samples: a redaction test, and the redaction demo
+# an earlier version of the Hermes plugin shipped (the file is gone but stays in history).
+paths = [
+    '''packages/integrations/hermes/tests/test_redact\.py''',
+    '''packages/integrations/hermes/agentmetrics_hermes/cli\.py''',
 ]
