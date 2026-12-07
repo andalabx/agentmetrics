@@ -6,7 +6,7 @@ It only reads. A connected agent cannot change a rule, delete an agent, send an 
 
 Hermes and OpenClaw already live in Slack, Telegram and Discord, so once one of them is connected you can ask it "How are my agents doing?" or "Why did spend go up?" in those apps. It also works with Claude Desktop, Cursor and any other agent that speaks MCP.
 
-**Shortcut:** `agentmetrics setup --mcp` does steps 1 and 2 for you. It makes a read-only key, wires Hermes by URL (the key goes in Hermes's `.env`) or prints the settings for Cursor and other agents, and checks that `/mcp` lists the tools. See [Set up AgentMetrics](setup.md).
+**Shortcut:** `agentmetrics setup --mcp` does steps 1 and 2 for you. It makes a read-only key, wires Hermes by URL (the key goes in Hermes's `.env`) and OpenClaw with `openclaw mcp add`, or prints the settings for Cursor and other agents, and checks that `/mcp` lists the tools. See [Set up AgentMetrics](setup.md).
 
 ## 1. Make a read-only access key
 

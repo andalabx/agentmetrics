@@ -43,7 +43,7 @@ Setup saves the address and key in a private file (mode 600): `~/.config/agentme
 | 4 | Server elsewhere | `--url` and `--key`. Connects only. No server is installed |
 | 5 | Hermes | Installs the plugin if missing, sets its endpoint and a send-only key, asks you to restart it |
 | 6 | OpenClaw | Installs the plugin if missing, merges its entry into `openclaw.json`, restarts the gateway |
-| 7 | MCP | Makes a read-only key. Hermes is wired by URL, with the key in its `.env`. Otherwise the settings are printed for Cursor and others |
+| 7 | MCP | Makes a read-only key. Hermes is wired by URL, with the key in its `.env`. OpenClaw is wired with `openclaw mcp add`. Otherwise the settings are printed for Cursor and others |
 | 8 | Docker | `docker compose up -d` when Python is too old and a compose file is here (or `--docker`) |
 | 9 | Run it again | Compares what is saved with what is true and skips what is right |
 | 10 | No terminal (CI, scripts) | Needs `--yes` or flags; it never waits for an answer that cannot come |
@@ -63,7 +63,7 @@ Setup saves the address and key in a private file (mode 600): `~/.config/agentme
 | `--no-service` | Run in the background instead of as a service |
 | `--docker` / `--no-docker` | Force or refuse Docker Compose |
 | `--project-dir` | The agent project (default: here) |
-| `--server-spec`, `--sdk-spec`, `--npm-spec`, `--hermes-src` | What to install, for pre-releases and local copies |
+| `--server-spec`, `--sdk-spec`, `--npm-spec`, `--hermes-src`, `--openclaw-src` | What to install, for pre-releases and local copies (a folder or `.tgz` for the plugins) |
 
 `npx agentmetrics setup --node-only` skips the hand-over and uses the Node-only path.
 
@@ -83,6 +83,8 @@ Setup fixes what belongs to setup itself and only suggests the rest.
 - **A key the server does not know.** Pass `--key`.
 - **A config file that is not valid JSON.** It is left alone.
 - **`hermes` or `openclaw` missing from your PATH.** Add it and run setup again.
+- **The OpenClaw plugin is not on ClawHub.** Pass a local copy with `--openclaw-src`.
+- **Docker refuses your user** (Linux). It says to run `sudo usermod -aG docker $USER`, log in again and run setup again.
 - **Python download fails and there is no Docker.** Install Docker, or use `--url` for a server that already runs.
 
 It never installs Docker, Hermes or OpenClaw, and never stops another program.
