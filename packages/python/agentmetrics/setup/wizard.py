@@ -29,6 +29,7 @@ KEY_PATTERN = re.compile(r"am_[A-Za-z0-9_\-]{20,}")
 HERMES_SOURCE = "andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes"
 OPENCLAW_SOURCE = "clawhub:@andalabx/agentmetrics"
 TEST_AGENT = "agentmetrics-setup"
+DEFAULT_PORT = 8099
 
 
 @dataclass
@@ -40,7 +41,7 @@ class Options:
     mcp: bool | None = None
     url: str | None = None
     key: str | None = None
-    port: int = 8099
+    port: int = DEFAULT_PORT
     service: bool = True
     docker: bool | None = None
     server_spec: str = "agentmetrics-server"
@@ -252,9 +253,18 @@ def _send_test_run(ctx: Ctx, key: str) -> HttpResult:
 
 def _step_docker(ctx: Ctx) -> str | None:
     root = ctx.facts.compose_file.parent if ctx.facts.compose_file else ctx.system.cwd
-    done = ctx.system.run(["docker", "compose", "up", "-d"], timeout=900, cwd=root)
+    # The compose file reads API_PORT, so --port must reach it or setup would wait on the wrong port.
+    env = {"API_PORT": str(ctx.options.port)} if ctx.options.port != DEFAULT_PORT else None
+    done = ctx.system.run(["docker", "compose", "up", "-d"], timeout=900, cwd=root, env=env)
     if done.code != 0:
-        raise SetupError(f"docker compose up failed: {_why(done)}")
+        why = _why(done)
+        hint = (
+            " Your user may not be allowed to use Docker. On Linux, run"
+            " `sudo usermod -aG docker $USER`, log in again, then run setup again."
+            if "permission denied" in why.lower()
+            else ""
+        )
+        raise SetupError(f"docker compose up failed: {why}{hint}")
     if not _wait_for_server(ctx, 90):
         raise SetupError(
             "The containers started but the server did not answer. Check `docker compose logs api`."
@@ -281,6 +291,25 @@ def _no_python_message(ctx: Ctx) -> str:
 PRIVATE_PYTHON = "3.12"
 
 
+def _make_venv(system: System, python: str, venv: Path) -> RunResult | None:
+    """Make a virtual environment, or reuse one that works. None means there is a working one.
+
+    A failed attempt can leave a half-made folder behind (no pip). Keeping it would make every
+    later run fail the same way even after the cause is fixed, so it is removed.
+    """
+    folder = venv / ("Scripts" if system.platform == "win32" else "bin")
+    exe = folder / ("python.exe" if system.platform == "win32" else "python")
+    if exe.exists():
+        if system.run([str(exe), "-m", "pip", "--version"], timeout=60).code == 0:
+            return None
+        shutil.rmtree(venv, ignore_errors=True)
+    made = system.run([python, "-m", "venv", str(venv)], timeout=180)
+    if made.code != 0:
+        shutil.rmtree(venv, ignore_errors=True)
+        return made
+    return None
+
+
 def _step_get_python(ctx: Ctx) -> str | None:
     """A Python of our own for the server, in the data folder, so nothing else on the machine changes."""
     system = ctx.system
@@ -289,15 +318,14 @@ def _step_get_python(ctx: Ctx) -> str | None:
     uv = system.which("uv")
     if not uv:
         tool = root / "uv-venv"
-        if not (tool / ("Scripts" if windows else "bin")).exists():
-            made = system.run([system.python_exe, "-m", "venv", str(tool)], timeout=180)
-            if made.code != 0:
-                hint = (
-                    " On Debian or Ubuntu, `sudo apt install python3-venv` fixes this."
-                    if not windows
-                    else ""
-                )
-                raise SetupError(f"Could not set up the Python downloader: {_why(made)}.{hint}")
+        made = _make_venv(system, system.python_exe, tool)
+        if made is not None:
+            hint = (
+                " On Debian or Ubuntu, `sudo apt install python3-venv` fixes this."
+                if not windows
+                else ""
+            )
+            raise SetupError(f"Could not set up the Python downloader: {_why(made)}.{hint}")
         folder = tool / ("Scripts" if windows else "bin")
         installed = system.run(
             [
@@ -351,10 +379,14 @@ def _step_install_server(ctx: Ctx) -> str | None:
     if ctx.bin("agentmetrics-server").exists() and not _local_spec(ctx.options.server_spec):
         return "the server is already installed"
     venv.parent.mkdir(parents=True, exist_ok=True)
-    if not ctx.bin("python").exists():
-        made = ctx.system.run([python, "-m", "venv", str(venv)], timeout=180)
-        if made.code != 0:
-            raise SetupError(f"Could not make a Python environment: {_why(made)}")
+    made = _make_venv(ctx.system, python, venv)
+    if made is not None:
+        hint = (
+            " On Debian or Ubuntu, `sudo apt install python3-venv` fixes this."
+            if ctx.system.platform != "win32"
+            else ""
+        )
+        raise SetupError(f"Could not make a Python environment: {_why(made)}.{hint}")
     spec = ctx.options.server_spec
     installed = ctx.system.run(
         [str(ctx.bin("python")), "-m", "pip", "install", "--quiet", spec], timeout=900
@@ -579,7 +611,14 @@ def _step_openclaw(ctx: Ctx) -> str | None:
             timeout=300,
         )
         if done.code != 0:
-            raise SetupError("Installing the OpenClaw plugin failed: " + _why(done))
+            why = _why(done)
+            hint = (
+                " The plugin is not on ClawHub yet. If you have a copy of it (a folder or a .tgz),"
+                " run setup again with --openclaw-src <path>."
+                if "not found on clawhub" in why.lower() and not ctx.options.openclaw_src
+                else ""
+            )
+            raise SetupError("Installing the OpenClaw plugin failed: " + why + hint)
         _record(ctx, "OpenClaw plugin installed")
     config = o.config or ctx.system.home / ".openclaw" / "openclaw.json"
     data: dict[str, dict[str, dict[str, dict[str, object]]]] = {}
@@ -634,11 +673,23 @@ def save_connection_text(path: Path, text: str) -> None:
         pass
 
 
+def _openclaw_has_mcp(ctx: Ctx) -> bool:
+    listed = ctx.system.run(["openclaw", "mcp", "list"], timeout=60)
+    return listed.code == 0 and "agentmetrics" in (listed.out or "")
+
+
 def _step_mcp(ctx: Ctx) -> str | None:
     h = ctx.facts.hermes
+    oc = ctx.facts.openclaw
     wire_hermes = bool(h.cli) and (h.present or "hermes" in ctx.goals.agents)
-    if wire_hermes and h.mcp_configured:
-        return "Hermes can already read AgentMetrics through MCP"
+    wire_openclaw = bool(oc.cli) and (oc.present or "openclaw" in ctx.goals.agents)
+    openclaw_has = wire_openclaw and _openclaw_has_mcp(ctx)
+    if (wire_hermes or wire_openclaw) and (not wire_hermes or h.mcp_configured):
+        if not wire_openclaw or openclaw_has:
+            names = [n for n, on in (("Hermes", wire_hermes), ("OpenClaw", wire_openclaw)) if on]
+            return f"{' and '.join(names)} can already read AgentMetrics through MCP"
+    wire_hermes = wire_hermes and not h.mcp_configured
+    wire_openclaw = wire_openclaw and not openclaw_has
     # Without Hermes the key is kept in a private file, so running again reuses it.
     kept = connection_file(ctx.system).with_name("mcp_read_key")
     key = ""
@@ -670,7 +721,29 @@ def _step_mcp(ctx: Ctx) -> str | None:
         )
         _record(ctx, f"Hermes MCP settings in {config} (key in {env_file})")
         ctx.notes.append("Restart the Hermes gateway so it loads the AgentMetrics tools.")
-    else:
+    if wire_openclaw:
+        if oc.config and oc.config.is_file():
+            _backup(ctx, oc.config)  # OpenClaw rewrites this file itself
+        added = ctx.system.run(
+            [
+                "openclaw",
+                "mcp",
+                "add",
+                "agentmetrics",
+                "--url",
+                ctx.url + "/mcp",
+                "--transport",
+                "streamable-http",
+                "--header",
+                f"Authorization=Bearer {key}",
+            ],
+            timeout=120,
+        )
+        if added.code != 0:
+            raise SetupError("Adding AgentMetrics to OpenClaw's MCP servers failed: " + _why(added))
+        _record(ctx, f"OpenClaw MCP server added (key in {oc.config or 'openclaw.json'})")
+        ctx.notes.append("Restart the OpenClaw gateway so it loads the AgentMetrics tools.")
+    if not wire_hermes and not wire_openclaw:
         ctx.notes.append(
             "Add this to your agent's MCP settings (Cursor, for example):\n"
             f'      {{ "mcpServers": {{ "agentmetrics": {{ "url": "{ctx.url}/mcp",\n'
@@ -933,7 +1006,10 @@ def build_plan(ctx: Ctx) -> list[Step]:
         plan.append(
             Step(
                 "Let agents read AgentMetrics (MCP)",
-                ["make a key that can only read", "add it to Hermes, or show the settings"],
+                [
+                    "make a key that can only read",
+                    "add it to Hermes or OpenClaw, or show the settings",
+                ],
                 _step_mcp,
             )
         )

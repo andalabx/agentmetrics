@@ -34,6 +34,7 @@ class FakeSystem(System):
         self.answers: list[Any] = list(answers)
         self.said: list[str] = []
         self.runs: list[list[str]] = []
+        self.envs: list[dict[str, str]] = []  # the extra environment of each run, same order
         self.fail: dict[str, RunResult] = {}  # first words of a command -> result
         self.services_ok = True
         # the server
@@ -44,6 +45,7 @@ class FakeSystem(System):
         self.events: list[dict[str, Any]] = []
         self.other_service_on_port = False
         self.hermes: dict[str, str] = {}
+        self.openclaw_mcp = False
         self.hermes_plugin = False
         self.hermes_enabled = False
         self.requests: list[tuple[str, str]] = []
@@ -74,6 +76,7 @@ class FakeSystem(System):
     ) -> RunResult:
         args = [str(a) for a in argv]
         self.runs.append(args)
+        self.envs.append(env or {})
         for prefix, result in self.fail.items():
             if " ".join(args).startswith(prefix):
                 return result
@@ -99,6 +102,11 @@ class FakeSystem(System):
             return RunResult()
         if args[0] == "openclaw" and args[1:3] == ["plugins", "list"]:
             return RunResult(out="")
+        if args[0] == "openclaw" and args[1:3] == ["mcp", "list"]:
+            return RunResult(out="agentmetrics  streamable-http\n" if self.openclaw_mcp else "")
+        if args[0] == "openclaw" and args[1:3] == ["mcp", "add"]:
+            self.openclaw_mcp = True
+            return RunResult()
         return RunResult()
 
     def port_free(self, port: int) -> bool:

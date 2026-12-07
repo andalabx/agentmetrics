@@ -61,6 +61,26 @@ def test_private_python_uses_uv_from_the_path_when_there(tmp_path):
     assert not [r for r in s.runs if r[1:4] == ["-m", "pip", "install"] and r[-1] == "uv"]
 
 
+def test_half_made_downloader_folder_from_a_failed_run_is_replaced(tmp_path):
+    # A failed `python -m venv` (no python3-venv) leaves a folder with no pip. After the person
+    # installs python3-venv, running again must not trip over it.
+    s = FakeSystem(tmp_path, python=(3, 9))
+    broken = tmp_path / ".local" / "share" / "agentmetrics" / "uv-venv" / "bin"
+    broken.mkdir(parents=True)
+    (broken / "python").write_text("", encoding="utf-8")
+    s.fail[f"{broken / 'python'} -m pip --version"] = RunResult(1, "", "No module named pip")
+    assert run(Options(yes=True, agents=["none"], server=True), s) == 0
+    assert s.private_python_installed and s.server_up
+
+
+def test_failed_venv_leaves_nothing_behind_and_says_how_to_fix_it(tmp_path):
+    s = FakeSystem(tmp_path, python=(3, 9))
+    s.fail[f"{s.python_exe} -m venv"] = RunResult(1, "", "ensurepip is not available")
+    assert run(Options(yes=True, agents=["none"], server=True), s) == 2
+    assert "python3-venv" in s.text()
+    assert not (tmp_path / ".local" / "share" / "agentmetrics" / "uv-venv").exists()
+
+
 def test_dry_run_shows_the_private_python_step(tmp_path):
     s = FakeSystem(tmp_path, python=(3, 9))
     assert run(Options(yes=True, dry_run=True, agents=["none"], server=True), s) == 0
@@ -185,6 +205,39 @@ def test_mcp_wires_hermes_with_a_read_key_and_checks_it(tmp_path):
     assert "27 tools" in s.text()
 
 
+def test_mcp_wires_openclaw_and_a_second_run_changes_nothing(tmp_path):
+    s = FakeSystem(tmp_path, programs=["openclaw"])
+    s.start_server()
+    options = Options(yes=True, url=URL, agents=["none"], mcp=True, server=False)
+    assert run(options, s) == 0
+    add = next(r for r in s.runs if r[:3] == ["openclaw", "mcp", "add"])
+    assert URL + "/mcp" in add and any(a.startswith("Authorization=Bearer am_read_") for a in add)
+    assert "Restart the OpenClaw gateway" in s.text() and '"mcpServers"' not in s.text()
+    adds = [r for r in s.runs if r[:3] == ["openclaw", "mcp", "add"]]
+    assert run(options, s) == 0
+    assert [r for r in s.runs if r[:3] == ["openclaw", "mcp", "add"]] == adds
+    assert scopes(s) == ["read"]
+
+
+def test_mcp_openclaw_backs_up_its_config_first(tmp_path):
+    s = FakeSystem(tmp_path, programs=["openclaw"])
+    s.start_server()
+    config = tmp_path / ".openclaw" / "openclaw.json"
+    config.parent.mkdir()
+    config.write_text('{"keep": true}', encoding="utf-8")
+    assert run(Options(yes=True, url=URL, agents=["none"], mcp=True, server=False), s) == 0
+    backups = list(config.parent.glob("openclaw.json.agentmetrics-bak-*"))
+    assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == '{"keep": true}'
+
+
+def test_mcp_openclaw_failure_is_one_clean_line(tmp_path):
+    s = FakeSystem(tmp_path, programs=["openclaw"])
+    s.start_server()
+    s.fail["openclaw mcp add"] = RunResult(1, "", "probe failed: connection refused")
+    assert run(Options(yes=True, url=URL, agents=["none"], mcp=True, server=False), s) == 2
+    assert "probe failed: connection refused" in s.text()
+
+
 def test_mcp_without_hermes_prints_a_snippet(tmp_path):
     s = FakeSystem(tmp_path)
     s.start_server()
@@ -216,6 +269,24 @@ def test_docker_compose_when_python_is_too_old(tmp_path):
     assert run(Options(yes=True, agents=["python"]), s) == 0
     assert ["docker", "compose", "up", "-d"] in s.runs
     assert connection(tmp_path)["api_key"] != MAIN_KEY
+
+
+def test_docker_permission_denied_says_how_to_fix_it(tmp_path):
+    s = FakeSystem(tmp_path, programs=["docker"], python=(3, 9))
+    (s.cwd / "docker-compose.yml").write_text("services: {}\n")
+    s.fail["docker compose up"] = RunResult(
+        1, "", "permission denied while trying to connect to the docker API"
+    )
+    assert run(Options(yes=True, agents=["python"]), s) == 2
+    assert "usermod -aG docker" in s.text()
+
+
+def test_docker_compose_gets_the_chosen_port(tmp_path):
+    s = FakeSystem(tmp_path, programs=["docker"], python=(3, 9))
+    (s.cwd / "docker-compose.yml").write_text("services: {}\n")
+    assert run(Options(yes=True, agents=["python"], port=9100), s) == 0
+    up = s.runs.index(["docker", "compose", "up", "-d"])
+    assert s.envs[up] == {"API_PORT": "9100"}
 
 
 # 9: running again changes nothing
@@ -257,6 +328,7 @@ def test_errors_show_one_clean_line(tmp_path):
     s.fail["openclaw plugins install"] = RunResult(1, "", noise)
     assert run(Options(yes=True, url=URL, agents=["openclaw"], server=False), s) == 2
     assert "Package not found on ClawHub." in s.text() and "SQLite" not in s.text()
+    assert "--openclaw-src" in s.text()
 
 
 def test_openclaw_local_package_is_used(tmp_path):
