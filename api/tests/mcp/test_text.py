@@ -1,9 +1,8 @@
 from datetime import UTC, datetime
 
 import pytest
+from app.mcp_server import text
 from mcp.server.mcpserver.exceptions import ToolError
-
-from agentmetrics_mcp import text
 
 AT = datetime(2026, 12, 6, 15, 30, tzinfo=UTC)
 

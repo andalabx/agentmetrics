@@ -20,6 +20,8 @@ dependencies = [
     "APScheduler==3.10.4",
     "opentelemetry-proto>=1.30.0",
     "agentmetrics-shared>=0.3.0",
+    # The MCP server at /mcp
+    "mcp>=2.3,<3",
     # PostgreSQL (optional - not needed for SQLite)
     # "psycopg2-binary>=2.9.9",
 ]
@@ -28,6 +30,8 @@ dependencies = [
 postgres = ["psycopg2-binary>=2.9.9"]
 [project.scripts]
 agentmetrics-server = "cli:serve"
+# The same MCP server as a local program, for agents that cannot take a URL
+agentmetrics-mcp = "app.mcp_server.cli:main"
 
 [tool.uv]
 exclude-newer = "7 days"

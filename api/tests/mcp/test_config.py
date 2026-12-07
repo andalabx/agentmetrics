@@ -1,6 +1,5 @@
 import pytest
-
-from agentmetrics_mcp.config import ConfigError, load
+from app.mcp_server.config import ConfigError, load
 
 
 def test_defaults():

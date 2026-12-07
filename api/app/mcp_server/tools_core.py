@@ -6,10 +6,10 @@ from typing import Any
 
 from mcp.server import MCPServer
 
-from agentmetrics_mcp.client import seg
-from agentmetrics_mcp.context import Context, agent_item, read_tool, run_item
-from agentmetrics_mcp.errors import fail
-from agentmetrics_mcp.text import (
+from app.mcp_server.client import seg
+from app.mcp_server.context import Context, agent_item, read_tool, run_item
+from app.mcp_server.errors import fail
+from app.mcp_server.text import (
     as_of,
     clean,
     duration,

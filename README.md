@@ -176,7 +176,7 @@ See [`docs/integrations/`](docs/integrations/) for setup guides.
 | **Alerts** | Configurable threshold rules, notification channels and firing history ([guide](docs/alerts.md)) |
 | **Recommendations** | What to fix and what to save, found from your last 7 days of runs, each with a first step ([guide](docs/recommendations.md)) |
 | **Integrations** | SDK setup guide for all supported frameworks |
-| **Connect agents (MCP)** | A read-only MCP server and access keys, so agents such as Hermes, OpenClaw, Claude Desktop or Cursor can read your AgentMetrics data ([guide](docs/mcp.md)) |
+| **Connect agents (MCP)** | A read-only MCP server at `/mcp` and access keys, so agents such as Hermes, OpenClaw, Claude Desktop or Cursor can read your AgentMetrics data ([guide](docs/mcp.md)) |
 
 ---
 

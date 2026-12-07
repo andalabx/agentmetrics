@@ -74,3 +74,27 @@ def load(env: Mapping[str, str] | None = None, **overrides: object) -> Settings:
         or _truthy(env.get("AGENTMETRICS_MCP_INCLUDE_CONTENT")),
         allow_write_key=bool(overrides.get("allow_write_key")),
     )
+
+
+# Settings for serving over HTTP, where each request brings its own key. The audit group is not
+# offered there: it needs a key that can write, and a URL should only ever take read-only keys.
+def load_for_http(env: Mapping[str, str] | None = None, **overrides: object) -> Settings:
+    env = dict(os.environ if env is None else env)
+    rows_text = str(overrides.get("max_rows") or env.get("AGENTMETRICS_MCP_MAX_ROWS") or "")
+    try:
+        rows = int(rows_text) if rows_text else DEFAULT_MAX_ROWS
+    except ValueError:
+        raise ConfigError("AGENTMETRICS_MCP_MAX_ROWS must be a number.") from None
+    toolsets = parse_toolsets(
+        str(overrides.get("toolsets") or env.get("AGENTMETRICS_MCP_TOOLSETS") or "") or None
+    )
+    if "audit" in toolsets:
+        raise ConfigError("The audit toolset needs an admin key, so it is not served over HTTP.")
+    return Settings(
+        api_key="",
+        url=str(overrides.get("url") or ""),
+        toolsets=toolsets,
+        max_rows=max(1, min(rows, HARD_MAX_ROWS)),
+        include_content=bool(overrides.get("include_content"))
+        or _truthy(env.get("AGENTMETRICS_MCP_INCLUDE_CONTENT")),
+    )

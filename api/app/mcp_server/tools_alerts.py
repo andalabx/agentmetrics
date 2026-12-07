@@ -5,10 +5,10 @@ from typing import Any
 
 from mcp.server import MCPServer
 
-from agentmetrics_mcp.client import seg
-from agentmetrics_mcp.context import Context, read_tool, run_item
-from agentmetrics_mcp.errors import fail
-from agentmetrics_mcp.text import as_of, clean, fit, iso, page, parse_time, utc
+from app.mcp_server.client import seg
+from app.mcp_server.context import Context, read_tool, run_item
+from app.mcp_server.errors import fail
+from app.mcp_server.text import as_of, clean, fit, iso, page, parse_time, utc
 
 _OPERATORS = {"gt": "above", "gte": "at or above", "lt": "below", "lte": "at or below"}
 _STATUSES = ("open", "in_progress", "snoozed", "dismissed", "done")

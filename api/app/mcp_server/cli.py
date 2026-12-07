@@ -2,11 +2,11 @@ import argparse
 import logging
 import sys
 
-from agentmetrics_mcp import __version__
-from agentmetrics_mcp.client import Client
-from agentmetrics_mcp.config import ALL_TOOLSETS, ConfigError, load
-from agentmetrics_mcp.errors import CODES
-from agentmetrics_mcp.server import build_server, check_key
+from app.mcp_server import __version__
+from app.mcp_server.client import Client
+from app.mcp_server.config import ALL_TOOLSETS, DEFAULT_URL, ConfigError, load, load_for_http
+from app.mcp_server.errors import CODES
+from app.mcp_server.server import build_server, check_key
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -30,12 +30,22 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--check", action="store_true", help="test the connection and the key, then exit"
     )
+    p.add_argument(
+        "--transport",
+        choices=("stdio", "streamable-http"),
+        default="stdio",
+        help="stdio (default), or streamable-http to serve at a URL on its own",
+    )
+    p.add_argument("--host", default="127.0.0.1", help="with streamable-http: address to listen on")
+    p.add_argument("--port", type=int, default=8200, help="with streamable-http: port to listen on")
     p.add_argument("--version", action="version", version=f"agentmetrics-mcp {__version__}")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.transport == "streamable-http":
+        return _serve_http(args)
     # Logs record what ran, not what was asked, so the HTTP library stays quiet.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
@@ -70,3 +80,29 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# Serve at a URL on its own. Most people do not need this: AgentMetrics serves the same thing at
+# /mcp on its own address.
+def _serve_http(args: argparse.Namespace) -> int:
+    import os
+
+    import uvicorn
+
+    from app.mcp_server.http import McpHttp, standalone_app
+
+    try:
+        settings = load_for_http(
+            toolsets=args.toolsets, max_rows=args.max_rows, include_content=args.include_content
+        )
+    except ConfigError as exc:
+        print(f"agentmetrics-mcp: {exc}", file=sys.stderr)
+        return 2
+    base = (args.url or os.environ.get("AGENTMETRICS_URL") or DEFAULT_URL).rstrip("/")
+    app = standalone_app(McpHttp(settings, base_url=base))
+    print(
+        f"Serving MCP at http://{args.host}:{args.port}/mcp for {base}. Send a read-only access key in an Authorization: Bearer header.",
+        file=sys.stderr,
+    )
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0

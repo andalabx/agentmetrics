@@ -5,9 +5,9 @@ from typing import Any
 
 from mcp.server import MCPServer
 
-from agentmetrics_mcp.context import Context, read_tool
-from agentmetrics_mcp.errors import fail
-from agentmetrics_mcp.text import as_of, clean, fit, page, percent, utc
+from app.mcp_server.context import Context, read_tool
+from app.mcp_server.errors import fail
+from app.mcp_server.text import as_of, clean, fit, page, percent, utc
 
 
 def register(mcp: MCPServer, ctx: Context) -> None:

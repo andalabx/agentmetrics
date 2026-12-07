@@ -4,12 +4,12 @@
 import re
 import threading
 import time
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import quote
 
 import httpx
 
-from agentmetrics_mcp.errors import fail
+from app.mcp_server.errors import fail
 
 _SEG = r"[^/]+"
 _ALLOWED = tuple(
@@ -44,6 +44,12 @@ _MAX_CONCURRENT = 4
 _MAX_PER_MINUTE = 120
 
 _REFUSED = "This key was refused. Create a read-only key in the dashboard under Account."
+
+
+class Reader(Protocol):
+    """Anything that can read from AgentMetrics. Tools only ever ask this."""
+
+    def get(self, path: str, params: dict[str, Any] | None = None) -> Any: ...
 
 
 def seg(value: str) -> str:

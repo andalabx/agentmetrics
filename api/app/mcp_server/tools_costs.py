@@ -4,9 +4,9 @@ from typing import Any
 
 from mcp.server import MCPServer
 
-from agentmetrics_mcp.context import Context, read_tool
-from agentmetrics_mcp.errors import fail
-from agentmetrics_mcp.text import as_of, clean, duration, fit, money, percent
+from app.mcp_server.context import Context, read_tool
+from app.mcp_server.errors import fail
+from app.mcp_server.text import as_of, clean, duration, fit, money, percent
 
 _DIMENSIONS = ("workflow", "skill", "toolset", "host")
 _TOP_AGENTS = 10
@@ -114,7 +114,7 @@ def register(mcp: MCPServer, ctx: Context) -> None:
             raise fail("invalid_argument", f"agents must be from 1 to {_TOP_AGENTS}.")
         listed = ctx.client.get("/v1/agents", {"limit": 500})
         top = sorted(listed, key=lambda a: a.get("total_cost") or 0, reverse=True)[:agents]
-        from agentmetrics_mcp.client import seg
+        from app.mcp_server.client import seg
 
         totals: dict[str, dict[str, Any]] = {}
         for a in top:

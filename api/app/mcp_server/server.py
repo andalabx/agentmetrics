@@ -1,6 +1,6 @@
 from mcp.server import MCPServer
 
-from agentmetrics_mcp import (
+from app.mcp_server import (
     __version__,
     prompts,
     tools_alerts,
@@ -10,10 +10,10 @@ from agentmetrics_mcp import (
     tools_docs,
     tools_infra,
 )
-from agentmetrics_mcp.client import Client
-from agentmetrics_mcp.config import ConfigError, Settings
-from agentmetrics_mcp.context import Context
-from agentmetrics_mcp.docs_store import DocsStore
+from app.mcp_server.client import Client, Reader
+from app.mcp_server.config import ConfigError, Settings
+from app.mcp_server.context import Context
+from app.mcp_server.docs_store import DocsStore
 
 INSTRUCTIONS = (
     "Read-only access to AgentMetrics, which watches AI agents: their runs, cost, speed, failures, "
@@ -50,7 +50,7 @@ def check_key(client: Client, settings: Settings) -> str:
 
 
 def build_server(
-    settings: Settings, client: Client | None = None, docs: DocsStore | None = None
+    settings: Settings, client: Reader | None = None, docs: DocsStore | None = None
 ) -> MCPServer:
     client = client or Client(settings.url, settings.api_key)
     ctx = Context(client=client, settings=settings, docs=docs or DocsStore())

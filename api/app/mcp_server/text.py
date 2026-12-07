@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from agentmetrics_mcp.errors import fail
+from app.mcp_server.errors import fail
 
 # Text that comes from monitored agents (errors, ids, tool names) can be written by anyone who
 # can talk to them. It is cut short, stripped of control characters and returned only in named

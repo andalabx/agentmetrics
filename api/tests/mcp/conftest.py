@@ -5,12 +5,11 @@ from typing import Any
 
 import httpx
 import pytest
+from app.mcp_server.client import Client as ApiClient
+from app.mcp_server.config import Settings
+from app.mcp_server.docs_store import DocsStore
+from app.mcp_server.server import build_server
 from mcp import Client
-
-from agentmetrics_mcp.client import Client as ApiClient
-from agentmetrics_mcp.config import Settings
-from agentmetrics_mcp.docs_store import DocsStore
-from agentmetrics_mcp.server import build_server
 
 FIXTURES = Path(__file__).parent / "fixtures"
 KEY = "am_read_SECRETKEYVALUE1234567890"
@@ -65,10 +64,18 @@ class FakeApi:
         self.requests: list[httpx.Request] = []
         self.override: dict[str, Any] = {}
         self.status: dict[str, int] = {}
+        # When set, only these keys are known, each with its scope.
+        self.keys: dict[str, str] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         path = request.url.path
+        if self.keys:
+            sent = request.headers.get("x-api-key", "")
+            if sent not in self.keys:
+                return httpx.Response(401, json={"detail": "Invalid API key"})
+            if path == "/v1/auth/me":
+                return httpx.Response(200, json={**load("v1_auth_me"), "scope": self.keys[sent]})
         if path in self.status:
             return httpx.Response(self.status[path], json={"detail": "x"})
         if path in self.override:

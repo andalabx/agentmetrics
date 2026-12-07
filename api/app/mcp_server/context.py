@@ -6,10 +6,10 @@ from typing import Any, TypeVar
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
-from agentmetrics_mcp.client import Client
-from agentmetrics_mcp.config import Settings
-from agentmetrics_mcp.docs_store import DocsStore
-from agentmetrics_mcp.text import clean, duration, money, percent, utc
+from app.mcp_server.client import Reader
+from app.mcp_server.config import Settings
+from app.mcp_server.docs_store import DocsStore
+from app.mcp_server.text import clean, duration, money, percent, utc
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -38,7 +38,7 @@ def read_tool(mcp: MCPServer, untrusted: bool = True) -> Callable[[F], F]:
 
 @dataclass
 class Context:
-    client: Client
+    client: Reader
     settings: Settings
     docs: DocsStore
     _names: tuple[float, dict[str, str]] | None = field(default=None, repr=False)

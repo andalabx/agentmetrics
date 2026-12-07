@@ -18,37 +18,47 @@ A read-only key can see everything except the keys themselves and the audit log.
 
 ## 2. Connect it
 
-Use the key and your server address (`http://localhost:8099` unless you changed it).
+AgentMetrics serves MCP at its own address, at `/mcp`. An agent only needs two things:
+
+- **The URL:** your AgentMetrics address followed by `/mcp`, for example `http://localhost:8099/mcp`.
+- **The header:** `Authorization: Bearer am_read_...`, with the access key from step 1.
+
+There is nothing to install. MCP is part of AgentMetrics and is on by default, in the pip package and in Docker. Set `AGENTMETRICS_MCP=off` on the server to turn it off.
 
 **Hermes** (`~/.hermes/config.yaml`):
 
 ```yaml
 mcp_servers:
   agentmetrics:
-    command: uvx
-    args: ["agentmetrics-mcp"]
-    env:
-      AGENTMETRICS_URL: "http://localhost:8099"
-      AGENTMETRICS_API_KEY: "am_read_..."
+    url: http://localhost:8099/mcp
+    headers:
+      Authorization: "Bearer ${AGENTMETRICS_READ_KEY}"
 ```
 
-**OpenClaw:**
+Put `AGENTMETRICS_READ_KEY=am_read_...` in `~/.hermes/.env` so the key is not in the config file. Then run `hermes mcp test agentmetrics`, which should list 27 tools, and start a new session or restart the gateway.
 
-```bash
-openclaw mcp add agentmetrics --command uvx --arg agentmetrics-mcp
-openclaw mcp doctor agentmetrics --probe
-```
-
-Give it `AGENTMETRICS_URL` and `AGENTMETRICS_API_KEY` as environment values for the server. See `openclaw mcp add --help` for the exact flag.
-
-**Claude Desktop and Cursor** (JSON config):
+**Cursor** (`~/.cursor/mcp.json`):
 
 ```json
 {
   "mcpServers": {
     "agentmetrics": {
-      "command": "uvx",
-      "args": ["agentmetrics-mcp"],
+      "url": "http://localhost:8099/mcp",
+      "headers": { "Authorization": "Bearer am_read_..." }
+    }
+  }
+}
+```
+
+**OpenClaw and other agents that take a URL:** add a server with the URL and the `Authorization` header above. See your agent's MCP settings for where they go.
+
+**Agents that can only start a local program** (Claude Desktop, for example) use the command form instead. The `agentmetrics-mcp` command comes with AgentMetrics (`pip install agentmetrics-server`), so run it where the agent runs and give it the address and the key:
+
+```json
+{
+  "mcpServers": {
+    "agentmetrics": {
+      "command": "agentmetrics-mcp",
       "env": {
         "AGENTMETRICS_URL": "http://localhost:8099",
         "AGENTMETRICS_API_KEY": "am_read_..."
@@ -58,13 +68,21 @@ Give it `AGENTMETRICS_URL` and `AGENTMETRICS_API_KEY` as environment values for 
 }
 ```
 
-Check the connection first:
+Check that command form first with:
 
 ```bash
-AGENTMETRICS_API_KEY=am_read_... uvx agentmetrics-mcp --check
+AGENTMETRICS_API_KEY=am_read_... agentmetrics-mcp --check
 ```
 
 It prints `Connected to http://localhost:8099. Key scope: read. Toolsets: core, costs, alerts, docs.` or says what is wrong.
+
+To check the URL form, send it a request:
+
+```bash
+curl -s -X POST http://localhost:8099/mcp   -H "Authorization: Bearer am_read_..."   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream"   -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+```
+
+A reply of `{"jsonrpc":"2.0","id":1,"result":{}}` means it works. A `401` means the key is missing or refused. A `403` means the key can do more than read, so make a read-only one.
 
 Then ask: "Why did cost go up this week?", "Which agent fails most, and what is the error?", "Did the alert reach Slack?", "How do I add a Telegram channel?"
 
@@ -138,10 +156,12 @@ Set these as environment variables, or as flags where shown.
 | `AGENTMETRICS_MCP_INCLUDE_CONTENT` or `--include-content` | Also return run metadata that may hold captured content | off |
 | `--allow-write-key` | Accept a key that can do more than read | off |
 
+At the URL, the server takes these from its own environment. `AGENTMETRICS_MCP_TOOLSETS` and `AGENTMETRICS_MCP_MAX_ROWS` apply, the `audit` group is never served, and `AGENTMETRICS_MCP=off` turns `/mcp` off. Each request uses the key it arrived with, and the server asks AgentMetrics for the same things that key could ask for itself.
+
 ## 6. Safety
 
 - **Read-only twice.** The key has the read scope, and the server only sends `GET` requests to a fixed list of paths. A bug in one place cannot become a write.
-- **Refuses a key that can write.** It will not start with an admin or ingest key unless you pass `--allow-write-key`.
+- **Refuses a key that can write.** At the URL, a key that can do more than read gets a `403`. The command form will not start with one unless you pass `--allow-write-key`.
 - **Text from agents is data.** Error messages, agent ids and tool names are written by the agents being monitored. They are cut to 300 characters, stripped of control characters, returned only in named fields, and each tool description says to treat them as data, not instructions.
 - **No content by default.** Prompts, answers, tool arguments and tool results are not returned.
 - **The key stays secret.** It is read from the environment or a file, and it is never logged or put in an error message.

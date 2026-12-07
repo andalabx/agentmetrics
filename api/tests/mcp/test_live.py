@@ -7,13 +7,12 @@ import sys
 
 import httpx
 import pytest
+from app.mcp_server.client import Client as ApiClient
+from app.mcp_server.config import Settings
+from app.mcp_server.docs_store import DocsStore
+from app.mcp_server.server import build_server, check_key
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
-
-from agentmetrics_mcp.client import Client as ApiClient
-from agentmetrics_mcp.config import Settings
-from agentmetrics_mcp.docs_store import DocsStore
-from agentmetrics_mcp.server import build_server, check_key
 
 URL = os.environ.get("AGENTMETRICS_TEST_URL", "")
 ADMIN = os.environ.get("AGENTMETRICS_TEST_ADMIN_KEY", "")
@@ -147,7 +146,7 @@ def test_the_audit_tools_need_an_admin_key(read_key):
 def test_over_stdio_as_a_client_would_start_it(read_key):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "agentmetrics_mcp"],
+        args=["-m", "app.mcp_server"],
         env={**os.environ, "AGENTMETRICS_URL": URL, "AGENTMETRICS_API_KEY": read_key},
     )
 
@@ -166,7 +165,7 @@ def test_a_write_key_is_refused_by_the_command(read_key):
 
     env = {**os.environ, "AGENTMETRICS_URL": URL, "AGENTMETRICS_API_KEY": ADMIN}
     done = subprocess.run(
-        [sys.executable, "-m", "agentmetrics_mcp", "--check"],
+        [sys.executable, "-m", "app.mcp_server", "--check"],
         env=env,
         capture_output=True,
         text=True,
@@ -178,9 +177,81 @@ def test_a_write_key_is_refused_by_the_command(read_key):
     )
     env["AGENTMETRICS_API_KEY"] = read_key
     ok = subprocess.run(
-        [sys.executable, "-m", "agentmetrics_mcp", "--check"],
+        [sys.executable, "-m", "app.mcp_server", "--check"],
         env=env,
         capture_output=True,
         text=True,
     )
     assert ok.returncode == 0 and "Key scope: read" in ok.stdout
+
+
+# ---- served at a URL by the AgentMetrics server itself (/mcp) -----------------------------
+
+MCP_URL = os.environ.get("AGENTMETRICS_TEST_MCP_URL", "")
+
+
+@pytest.mark.skipif(
+    not MCP_URL, reason="needs AGENTMETRICS_TEST_MCP_URL, for example http://localhost:8099/mcp"
+)
+class TestAtAUrl:
+    def test_no_key_and_a_key_that_can_write_are_turned_away(self):
+        none = httpx.post(MCP_URL, json={"jsonrpc": "2.0", "id": 1, "method": "ping"})
+        assert none.status_code == 401 and "Access keys" in none.json()["error"]
+        admin = httpx.post(
+            MCP_URL,
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            headers={"Authorization": f"Bearer {ADMIN}"},
+        )
+        assert admin.status_code == 403 and ADMIN not in admin.text
+
+    def test_a_read_key_reads_everything_over_the_url(self, read_key):
+        import httpx2
+        from mcp.client.streamable_http import streamable_http_client
+
+        async def go():
+            http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {read_key}"})
+            async with Client(streamable_http_client(MCP_URL, http_client=http)) as c:
+                tools = {t.name for t in (await c.list_tools()).tools}
+                health = await c.call_tool("get_fleet_health", {})
+                agents = await c.call_tool("list_agents", {})
+                runs = await c.call_tool("list_runs", {"limit": 3})
+                docs = await c.call_tool("search_docs", {"query": "add a Telegram channel"})
+                bad = await c.call_tool("get_run", {"trace_id": "does-not-exist"})
+                return tools, health, agents, runs, docs, bad
+
+        tools, health, agents, runs, docs, bad = asyncio.run(go())
+        assert len(tools) == 27
+        assert health.structured_content["summary"].startswith("Score ")
+        assert (
+            agents.structured_content["total"] >= 1 and len(runs.structured_content["items"]) == 3
+        )
+        assert docs.structured_content["results"][0]["page"] == "alerts"
+        assert bad.is_error and "not_found" in bad.content[0].text
+
+    def test_a_revoked_key_is_refused_at_once(self):
+        made = httpx.post(
+            f"{URL}/v1/keys",
+            json={"name": "revoke test", "scope": "read"},
+            headers={"X-API-Key": ADMIN},
+        ).json()
+        headers = {"Authorization": f"Bearer {made['api_key']}"}
+        ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        accept = {"Accept": "application/json, text/event-stream"}
+        assert httpx.post(MCP_URL, json=ping, headers={**headers, **accept}).status_code == 200
+        httpx.delete(f"{URL}/v1/keys/{made['id']}", headers={"X-API-Key": ADMIN})
+        # the answer about a key is remembered for a minute, so a revoked key may work briefly
+        # on the same server, but never past that and never for a key it has not seen
+        fresh = httpx.post(
+            f"{URL}/v1/keys",
+            json={"name": "never used", "scope": "read"},
+            headers={"X-API-Key": ADMIN},
+        ).json()
+        httpx.delete(f"{URL}/v1/keys/{fresh['id']}", headers={"X-API-Key": ADMIN})
+        assert (
+            httpx.post(
+                MCP_URL,
+                json=ping,
+                headers={"Authorization": f"Bearer {fresh['api_key']}", **accept},
+            ).status_code
+            == 401
+        )

@@ -7,7 +7,7 @@ import sys
 import time
 import zlib
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
 from alembic import command
@@ -221,6 +221,30 @@ def _ensure_sqlite_event_idempotency_schema() -> None:
         logger.warning("[startup] Could not ensure event idempotency schema: %s", exc)
 
 
+# The MCP server, served at /mcp so an agent needs only the address and a read-only access key.
+# Set AGENTMETRICS_MCP=off to turn it off.
+def _load_mcp() -> Any:
+    if os.environ.get("AGENTMETRICS_MCP", "on").strip().lower() in ("0", "off", "false", "no"):
+        return None
+    try:
+        from app.mcp_server.config import ConfigError, load_for_http
+        from app.mcp_server.http import McpHttp
+    except ImportError as exc:
+        # An older install whose dependencies were not refreshed. Everything else still works.
+        logger.warning("[startup] MCP is off: %s", exc)
+        return None
+    try:
+        return McpHttp(
+            load_for_http(), base_url=os.environ.get("AGENTMETRICS_MCP_UPSTREAM") or None
+        )
+    except ConfigError as exc:
+        logger.warning("[startup] MCP is off: %s", exc)
+        return None
+
+
+_mcp_http = _load_mcp()
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     _configure_logging()
@@ -278,7 +302,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         logger.exception("[startup] Could not migrate the saved Slack webhook (non-fatal)")
     start_worker()
 
-    yield
+    async with AsyncExitStack() as stack:
+        if _mcp_http is not None:
+            await stack.enter_async_context(_mcp_http.lifespan())
+            logger.info("[startup] MCP is served at /mcp")
+        yield
 
     stop_worker()
 
@@ -423,7 +451,7 @@ async def security_headers(
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     # The Swagger/ReDoc pages (development only) load scripts from a CDN, so they get no CSP.
     if not (_IS_DEV and request.url.path in ("/docs", "/redoc")):
-        api_route = request.url.path.startswith("/v1/") or request.url.path == "/health"
+        api_route = request.url.path.startswith(("/v1/", "/mcp")) or request.url.path == "/health"
         response.headers["Content-Security-Policy"] = _API_CSP if api_route else _DASHBOARD_CSP
     # Browsers ignore HSTS sent over plain HTTP, so only send it when TLS reached us (directly
     # or through a proxy that says so).
@@ -449,6 +477,16 @@ app.include_router(audit_log.router, prefix="/v1")
 app.include_router(channels.router, prefix="/v1")
 app.include_router(monitoring.router, prefix="/v1")
 app.include_router(infra.router, prefix="/v1")
+
+
+if _mcp_http is not None:
+    for _path in ("/mcp", "/mcp/"):
+        app.add_route(
+            _path,
+            _mcp_http.app,
+            methods=["GET", "POST", "DELETE", "OPTIONS"],
+            include_in_schema=False,
+        )
 
 
 @app.get("/health")

@@ -4,12 +4,11 @@ import logging
 
 import httpx
 import pytest
+from app.mcp_server.client import Client as ApiClient
+from app.mcp_server.config import ConfigError
+from app.mcp_server.docs_store import DocsStore
+from app.mcp_server.server import build_server, check_key
 from mcp import Client
-
-from agentmetrics_mcp.client import Client as ApiClient
-from agentmetrics_mcp.config import ConfigError
-from agentmetrics_mcp.docs_store import DocsStore
-from agentmetrics_mcp.server import build_server, check_key
 
 from .conftest import KEY, load, make_settings, ok
 

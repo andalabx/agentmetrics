@@ -1,8 +1,7 @@
 import httpx
 import pytest
+from app.mcp_server.client import Client, seg
 from mcp.server.mcpserver.exceptions import ToolError
-
-from agentmetrics_mcp.client import Client, seg
 
 from .conftest import KEY, FakeApi
 

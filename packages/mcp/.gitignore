@@ -1,5 +1,0 @@
-# Copied from the repository docs by scripts/bundle_docs.py before a build.
-agentmetrics_mcp/docs/
-build/
-dist/
-*.egg-info/
