@@ -30,7 +30,17 @@ Everything runs on your own machine or server and nothing ever leaves your infra
 
 ## Quick start
 
-### Docker (recommended)
+### Guided setup
+
+```bash
+pip install agentmetrics && agentmetrics setup     # or: npx agentmetrics setup
+```
+
+It finds what is on your machine, asks only what it must, shows its plan, runs the server, connects Hermes, OpenClaw or your own Python and JavaScript agents with keys that can only send runs, and can give agents read access through MCP. It never edits your code and backs up every file it changes. Add `--dry-run` to see the plan first. All scenarios and flags: [Set up AgentMetrics](docs/setup.md).
+
+The manual routes follow.
+
+### Docker
 
 ```bash
 git clone https://github.com/andalabx/agentmetrics
