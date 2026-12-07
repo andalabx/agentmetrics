@@ -99,6 +99,8 @@ function cmdService(subcmd) {
 function cmdHelp() {
   console.log(
     "AgentMetrics CLI\n\n" +
+    "Get started:\n" +
+    "  agentmetrics setup                Set up the server, connect agents, wire MCP\n\n" +
     "Server commands:\n" +
     "  agentmetrics dashboard            Start the server and open the dashboard\n\n" +
     "Service management (keeps server running 24/7):\n" +
@@ -116,7 +118,11 @@ function cmdHelp() {
 }
 
 
-switch (command) {
+if (command === "setup") {
+  require("./setup")
+    .main(process.argv.slice(3))
+    .then((code) => process.exit(code));
+} else switch (command) {
   case "dashboard":
   case "start":
     cmdDashboard();
