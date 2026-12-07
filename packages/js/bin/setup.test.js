@@ -2,7 +2,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 
 const { main, parseArgs, detectManager, connectionFile } = createRequire(import.meta.url)("./setup.js");
@@ -76,6 +78,23 @@ describe("arguments", () => {
     expect(connectionFile({ APPDATA: "C:\\A" }, "win32", "C:\\H")).toContain("agentmetrics");
     expect(connectionFile({}, "linux", "/h")).toBe(path.join("/h", ".config", "agentmetrics", "connection.json"));
     expect(connectionFile({ AGENTMETRICS_CONNECTION_FILE: "/x.json" }, "linux", "/h")).toBe("/x.json");
+  });
+  it("expands ~ and treats an empty variable as unset, like the Python SDK", () => {
+    expect(connectionFile({ AGENTMETRICS_CONNECTION_FILE: "~/am.json" }, "linux", "/h")).toBe(path.join("/h", "am.json"));
+    expect(connectionFile({ XDG_CONFIG_HOME: "" }, "linux", "/h")).toBe(path.join("/h", ".config", "agentmetrics", "connection.json"));
+  });
+});
+
+describe("the launcher never calls itself", () => {
+  const launcher = fileURLToPath(new URL("./agentmetrics.js", import.meta.url));
+  it("answers a marked probe with a failure instead of starting setup", () => {
+    const r = spawnSync(process.execPath, [launcher, "setup", "--help"], {
+      env: { ...process.env, AGENTMETRICS_SETUP_PROBE: "1" },
+      encoding: "utf8",
+      timeout: 15000,
+    });
+    expect(r.status).toBe(3);
+    expect(r.stdout).toBe("");
   });
 });
 

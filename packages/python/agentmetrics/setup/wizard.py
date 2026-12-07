@@ -73,7 +73,12 @@ class Ctx:
         self.options = options
         self.facts = facts
         self.goals = goals
-        self.url = facts.server.url
+        # A server made here listens on --port, whatever address an old saved connection names.
+        self.url = (
+            f"http://localhost:{options.port}"
+            if goals.server and options.url is None
+            else facts.server.url
+        )
         self.admin_key: str | None = None
         self.can_mint = False
         self.keys: dict[str, str] = {}
@@ -236,7 +241,8 @@ def _key_works(ctx: Ctx, key: str | None) -> bool:
 
 
 def _send_test_run(ctx: Ctx, key: str) -> HttpResult:
-    day = datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
+    # datetime.UTC needs Python 3.11, and this wizard also runs on 3.9 and 3.10 (UP017 is wrong here).
+    day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")  # noqa: UP017
     body = {
         "trace_id": f"{TEST_AGENT}-{day}",
         "event_id": f"{TEST_AGENT}-{day}",

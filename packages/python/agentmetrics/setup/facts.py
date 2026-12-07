@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from agentmetrics.connection import DEFAULT_URL, connection_path, load_connection
 from agentmetrics.setup.system import System
@@ -88,7 +89,10 @@ class Facts:
 
 
 def is_local(url: str) -> bool:
-    host = re.sub(r"^https?://", "", url).split("/")[0].split(":")[0].lower().strip("[]")
+    try:
+        host = (urlparse(url if "//" in url else "//" + url).hostname or "").lower()
+    except ValueError:
+        return False
     return host in ("localhost", "127.0.0.1", "::1", "0.0.0.0")
 
 

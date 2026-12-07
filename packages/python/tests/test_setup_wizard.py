@@ -289,6 +289,31 @@ def test_docker_compose_gets_the_chosen_port(tmp_path):
     assert s.envs[up] == {"API_PORT": "9100"}
 
 
+def test_is_local_reads_ipv6_and_ignores_credentials_tricks():
+    from agentmetrics.setup.facts import is_local
+
+    assert is_local("http://[::1]:8099") and is_local("localhost:8099")
+    assert is_local("http://127.0.0.1/") and not is_local("https://metrics.example.com")
+    assert not is_local("http://localhost.evil.com") and not is_local(
+        "http://localhost:80@evil.com"
+    )
+
+
+def test_a_server_made_here_uses_the_port_not_an_old_saved_address(tmp_path):
+    s = FakeSystem(tmp_path)
+    cfg = tmp_path / ".config" / "agentmetrics"
+    cfg.mkdir(parents=True)
+    (cfg / "connection.json").write_text('{"url": "http://localhost:9000", "api_key": "x"}')
+    assert run(Options(yes=True, agents=["python"], port=8123), s) == 0
+    assert connection(tmp_path)["url"] == "http://localhost:8123" and s.server_up
+
+
+def test_python_dash_m_agentmetrics_works():
+    import runpy
+
+    assert runpy.run_module("agentmetrics.__main__", run_name="not_main")["main"]
+
+
 # 9: running again changes nothing
 def test_second_run_is_idempotent(tmp_path):
     s = FakeSystem(tmp_path, programs=["hermes"])

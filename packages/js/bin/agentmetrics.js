@@ -46,13 +46,12 @@ function ensureServer(py) {
 function cmdDashboard() {
   console.log("AgentMetrics\n");
 
-  if (hasDockerCompose()) {
+  // Only inside a checkout of the repository: an npm install has no compose file next to it.
+  const repo = path.resolve(__dirname, "../../..");
+  if (hasDockerCompose() && require("fs").existsSync(path.join(repo, "docker-compose.yml"))) {
     console.log("Starting with Docker Compose...");
-    const result = spawnSync("docker", ["compose", "up"], {
-      stdio: "inherit",
-      cwd: path.resolve(__dirname, "../../.."),
-    });
-    process.exit(result.status ?? 0);
+    const result = spawnSync("docker", ["compose", "up"], { stdio: "inherit", cwd: repo });
+    process.exit(result.status ?? 1);
   }
 
   const py = pythonBin();
@@ -72,7 +71,7 @@ function cmdDashboard() {
   console.log("  Dashboard: http://localhost:8099  (if bundled)");
   console.log("  Press Ctrl+C to stop\n");
   const result = spawnSync("agentmetrics-server", ["--open"], { stdio: "inherit" });
-  process.exit(result.status ?? 0);
+  process.exit(result.status ?? 1);
 }
 
 // Service management commands delegate to the Python agentmetrics CLI,
@@ -86,14 +85,17 @@ function cmdService(subcmd) {
 
   const extraArgs = process.argv.slice(3);
 
+  // The `agentmetrics` on the PATH can be this JavaScript launcher, which would start itself again
+  // for ever. The marked probe makes it answer no, so only the Python command is used.
+  let pythonCommand = false;
   try {
-    execSync("agentmetrics --help", { stdio: "ignore" });
-    const result = spawnSync("agentmetrics", [subcmd, ...extraArgs], { stdio: "inherit" });
-    process.exit(result.status ?? 0);
-  } catch { /* fall through to python -m */ }
-
-  const result = spawnSync(py, ["-m", "agentmetrics", subcmd, ...extraArgs], { stdio: "inherit" });
-  process.exit(result.status ?? 0);
+    execSync("agentmetrics --help", { stdio: "ignore", env: { ...process.env, AGENTMETRICS_SETUP_PROBE: "1" } });
+    pythonCommand = true;
+  } catch { /* not the Python command: use python -m */ }
+  const result = pythonCommand
+    ? spawnSync("agentmetrics", [subcmd, ...extraArgs], { stdio: "inherit" })
+    : spawnSync(py, ["-m", "agentmetrics", subcmd, ...extraArgs], { stdio: "inherit" });
+  process.exit(result.status ?? 1);
 }
 
 function cmdHelp() {
@@ -118,7 +120,11 @@ function cmdHelp() {
 }
 
 
-if (command === "setup") {
+if (process.env.AGENTMETRICS_SETUP_PROBE) {
+  // Another launcher is checking whether the `agentmetrics` on its PATH is the Python command.
+  // This is the JavaScript one, so say no instead of starting anything.
+  process.exit(3);
+} else if (command === "setup") {
   require("./setup")
     .main(process.argv.slice(3))
     .then((code) => process.exit(code));

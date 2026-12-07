@@ -34,13 +34,18 @@ function node(): Node | null {
 
 export function connectionPath(n: Node | null = node()): string | null {
   if (!n) return null;
+  // Same rules as the Python SDK: an empty variable counts as unset, and a leading ~ is the home.
   const override = n.env["AGENTMETRICS_CONNECTION_FILE"];
-  if (override) return override;
+  if (override) {
+    return override === "~" || override.startsWith("~/") || override.startsWith("~\\")
+      ? n.path.join(n.os.homedir(), override.slice(1))
+      : override;
+  }
   if (n.os.platform() === "win32") {
-    const base = n.env["APPDATA"] ?? n.path.join(n.os.homedir(), "AppData", "Roaming");
+    const base = n.env["APPDATA"] || n.path.join(n.os.homedir(), "AppData", "Roaming");
     return n.path.join(base, "agentmetrics", "connection.json");
   }
-  const base = n.env["XDG_CONFIG_HOME"] ?? n.path.join(n.os.homedir(), ".config");
+  const base = n.env["XDG_CONFIG_HOME"] || n.path.join(n.os.homedir(), ".config");
   return n.path.join(base, "agentmetrics", "connection.json");
 }
 

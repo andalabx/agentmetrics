@@ -1,5 +1,5 @@
 import { mkdtempSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
+import { homedir, tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentMetrics } from "./tracker.js";
@@ -28,6 +28,16 @@ describe("the connection", () => {
     vi.stubEnv("XDG_CONFIG_HOME", dir);
     vi.stubEnv("APPDATA", dir);
     expect(connectionPath()).toBe(join(dir, "agentmetrics", "connection.json"));
+  });
+
+  it("expands ~ and treats an empty variable as unset, like the Python SDK", () => {
+    vi.stubEnv("AGENTMETRICS_CONNECTION_FILE", "~/am.json");
+    expect(connectionPath()).toBe(join(homedir(), "am.json"));
+    vi.stubEnv("AGENTMETRICS_CONNECTION_FILE", "");
+    vi.stubEnv("XDG_CONFIG_HOME", "");
+    vi.stubEnv("APPDATA", "");
+    const base = process.platform === "win32" ? join(homedir(), "AppData", "Roaming") : join(homedir(), ".config");
+    expect(connectionPath()).toBe(join(base, "agentmetrics", "connection.json"));
   });
 
   it("is empty when the file is missing, broken or odd", () => {

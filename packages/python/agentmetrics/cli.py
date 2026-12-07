@@ -1,5 +1,7 @@
 # agentmetrics CLI
 
+from __future__ import annotations
+
 import shutil
 import subprocess
 import sys
@@ -107,13 +109,13 @@ def main() -> None:
         status(port=args.port)
 
 
-def _run_setup(args: "argparse.Namespace") -> int:
+def _run_setup(args: argparse.Namespace) -> int:
     import os
 
     from agentmetrics.setup.system import System
     from agentmetrics.setup.wizard import Options, run
 
-    def pick(value: "str | None", env: str, default: str) -> str:
+    def pick(value: str | None, env: str, default: str) -> str:
         return value or os.environ.get(env) or default
 
     options = Options(

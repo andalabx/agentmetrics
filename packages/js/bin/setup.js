@@ -9,6 +9,7 @@ const nodeOs = require("os");
 const nodePath = require("path");
 const childProcess = require("child_process");
 const readline = require("readline");
+const { Writable } = require("stream");
 
 const DEFAULT_URL = "http://localhost:8099";
 
@@ -28,7 +29,11 @@ function parseArgs(argv) {
 }
 
 function connectionFile(env, platform, home) {
-  if (env.AGENTMETRICS_CONNECTION_FILE) return env.AGENTMETRICS_CONNECTION_FILE;
+  const file = env.AGENTMETRICS_CONNECTION_FILE;
+  if (file) {
+    // Same rule as the SDKs: a leading ~ is the home folder.
+    return file === "~" || file.startsWith("~/") || file.startsWith("~\\") ? nodePath.join(home, file.slice(1)) : file;
+  }
   if (platform === "win32") {
     return nodePath.join(env.APPDATA || nodePath.join(home, "AppData", "Roaming"), "agentmetrics", "connection.json");
   }
@@ -57,15 +62,32 @@ function defaultDeps() {
     interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
     log: (text = "") => process.stdout.write(text + "\n"),
     // A program is run with the person's terminal. `capture` returns what it printed instead.
-    run: (cmd, args, { capture = false, cwd } = {}) => {
-      const done = childProcess.spawnSync(cmd, args, { stdio: capture ? "pipe" : "inherit", encoding: "utf8", cwd });
+    run: (cmd, args, { capture = false, cwd, env } = {}) => {
+      // On Windows npm, pnpm, yarn and bun are .cmd files, which Node can only start through a shell.
+      // The arguments then have to be plain words, so nothing can reach the shell as syntax.
+      const shim = process.platform === "win32" && ["npm", "pnpm", "yarn", "bun"].includes(cmd);
+      if (shim && !args.every((a) => /^[\w@./:~=+,-]+$/.test(a))) return { code: 2, out: "" };
+      const done = childProcess.spawnSync(cmd, args, {
+        stdio: capture ? "pipe" : "inherit",
+        encoding: "utf8",
+        cwd,
+        env: env ? { ...process.env, ...env } : process.env,
+        shell: shim,
+      });
       return { code: done.status === null ? 127 : done.status, out: done.stdout || "" };
     },
     ask: (question, { secret = false } = {}) =>
       new Promise((resolve) => {
-        const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-        if (secret) rl._writeToOutput = () => {};
-        rl.question(question + " ", (answer) => {
+        // A secret is typed into a stream that shows nothing, so it is not echoed. The question is
+        // written to the real terminal first, so it is still seen.
+        const hidden = new Writable({ write: (_chunk, _enc, done) => done() });
+        const rl = readline.createInterface({
+          input: process.stdin,
+          output: secret ? hidden : process.stdout,
+          terminal: true,
+        });
+        if (secret) process.stdout.write(question + " ");
+        rl.question(secret ? "" : question + " ", (answer) => {
           rl.close();
           if (secret) process.stdout.write("\n");
           resolve(answer.trim());
@@ -102,23 +124,35 @@ function findPython(deps) {
 
 // The ways to reach the Python wizard, from least to most to install.
 function delegate(deps, args) {
-  const has = (cmd, probe) => deps.run(cmd, probe, { capture: true }).code === 0;
-  if (has("agentmetrics", ["setup", "--help"])) return deps.run("agentmetrics", ["setup", ...args]).code;
+  const has = (cmd, probe, env) => deps.run(cmd, probe, { capture: true, env }).code === 0;
+  // Under npx the `agentmetrics` on the PATH can be this very launcher. It answers a probe
+  // marked like this with a failure, so only the Python command passes.
+  if (has("agentmetrics", ["setup", "--help"], { AGENTMETRICS_SETUP_PROBE: "1" })) {
+    return deps.run("agentmetrics", ["setup", ...args]).code;
+  }
   if (has("uvx", ["--version"])) return deps.run("uvx", ["agentmetrics", "setup", ...args]).code;
   if (has("pipx", ["--version"])) return deps.run("pipx", ["run", "agentmetrics", "setup", ...args]).code;
   const py = findPython(deps);
   if (!py) return null;
-  const dir = nodePath.join(deps.tmp, `agentmetrics-setup-${process.pid}`);
+  let dir;
+  try {
+    // A fresh private folder, so nobody else can have prepared it.
+    dir = deps.fs.mkdtempSync(nodePath.join(deps.tmp, "agentmetrics-setup-"));
+  } catch {
+    return null;
+  }
   const bin = nodePath.join(dir, deps.platform === "win32" ? "Scripts" : "bin");
-  deps.log("Getting the setup program (one moment)...");
-  if (deps.run(py, ["-m", "venv", dir], { capture: true }).code !== 0) return null;
-  const exe = nodePath.join(bin, deps.platform === "win32" ? "python.exe" : "python");
-  const sdk = deps.env.AGENTMETRICS_SETUP_SDK_SPEC_INSTALL || "agentmetrics";
-  const installed = deps.run(exe, ["-m", "pip", "install", "--quiet", sdk], { capture: true });
-  if (installed.code !== 0) return null;
-  const code = deps.run(exe, ["-m", "agentmetrics", "setup", ...args]).code;
-  try { deps.fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp folder, harmless */ }
-  return code;
+  try {
+    deps.log("Getting the setup program (one moment)...");
+    if (deps.run(py, ["-m", "venv", dir], { capture: true }).code !== 0) return null;
+    const exe = nodePath.join(bin, deps.platform === "win32" ? "python.exe" : "python");
+    const sdk = deps.env.AGENTMETRICS_SETUP_SDK_SPEC_INSTALL || "agentmetrics";
+    const installed = deps.run(exe, ["-m", "pip", "install", "--quiet", sdk], { capture: true });
+    if (installed.code !== 0) return null;
+    return deps.run(exe, ["-m", "agentmetrics", "setup", ...args]).code;
+  } finally {
+    try { deps.fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp folder, harmless */ }
+  }
 }
 
 async function nodeOnly(deps, opts) {
