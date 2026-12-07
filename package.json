@@ -10,7 +10,12 @@
     "generate-types": "npx openapi-typescript http://localhost:8099/openapi.json -o dashboard/src/types/api.ts"
   },
   "devDependencies": {
-    "openapi-typescript": "^7.0.0"
+    "openapi-typescript": "^7.13.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "esbuild@>=0.27.3 <0.28.1": "^0.28.1"
+    }
   },
   "version": ""
 }
