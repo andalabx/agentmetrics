@@ -14,7 +14,7 @@ AgentMetrics Python SDK. Add `@agentmetrics.track` to any agent function and eve
 pip install agentmetrics
 ```
 
-Requires Python 3.9 or later.
+Requires Python 3.9 or later. This is the SDK and the `agentmetrics` command. To also install and connect a server, run `agentmetrics setup` (see [Set up AgentMetrics](../../docs/setup.md)).
 
 ---
 
@@ -34,13 +34,15 @@ def run(task: str) -> str:
 
 Every call to `run()` reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed.
 
+After `agentmetrics setup`, leave the arguments out: `agentmetrics.configure()` reads the address and key setup saved in `~/.config/agentmetrics/connection.json` (`%APPDATA%\agentmetrics\` on Windows).
+
 ---
 
 ## API
 
 ### `agentmetrics.configure()`
 
-Call once at startup before any `@track` decorators execute.
+Call once at startup before any `@track` decorators execute. Every argument is optional. What you leave out comes from `AGENTMETRICS_URL` and `AGENTMETRICS_API_KEY`, then from the file `agentmetrics setup` saved (override its path with `AGENTMETRICS_CONNECTION_FILE`).
 
 ```python
 agentmetrics.configure(

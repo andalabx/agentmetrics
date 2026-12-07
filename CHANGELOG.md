@@ -4,6 +4,13 @@ All notable changes to AgentMetrics are documented here.
 
 ---
 
+## Unreleased
+
+- **`agentmetrics setup`** (and `npx agentmetrics setup`) — one guided command that starts a server, connects Hermes, OpenClaw and Python or JavaScript projects with limited keys, optionally wires MCP, and checks that a test run arrives. Safe to run again; backs up every file it changes. See [docs/setup.md](docs/setup.md).
+- **Shared connection file** — both SDKs read the address and key from `~/.config/agentmetrics/connection.json` (`%APPDATA%\agentmetrics\` on Windows), so `configure()` needs no arguments after setup.
+
+---
+
 ## June 20, 2026 — v0.2.0: Shared pricing, infra metrics, Hermes Python rewrite
 
 ### New packages

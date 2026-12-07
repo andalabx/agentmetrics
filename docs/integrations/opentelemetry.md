@@ -4,7 +4,7 @@ AgentMetrics accepts OpenTelemetry traces, so LangChain, OpenAI Agents, Anthropi
 
 ## Connect
 
-Install the exporter, then point it at your server:
+`agentmetrics setup --agent otel` makes a send-only key and prints the endpoint and header to use. See [Set up AgentMetrics](../setup.md). By hand, install the exporter, then point it at your server:
 
 ```bash
 pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http

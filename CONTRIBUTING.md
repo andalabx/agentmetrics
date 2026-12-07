@@ -62,6 +62,10 @@ To run the suite against PostgreSQL, as CI's PostgreSQL job does, point `DATABAS
 AGENTMETRICS_TEST_DB_RESET=1 DATABASE_URL=postgresql://user:pass@localhost:5432/amtest pytest tests/
 ```
 
+The setup wizard has its own tests, which need no real install: they run it against a pretend machine (`packages/python/tests/fake_system.py`). Run `pytest tests/test_setup_wizard.py` in `packages/python`, and `npm test` in `packages/js` for the `npx` launcher. When you change what setup does, add a scenario to the fake and update [docs/setup.md](docs/setup.md).
+
+After changing any page in `docs/`, run `python api/scripts/sync_mcp_docs.py`; a test fails when the copies inside the server drift.
+
 ---
 
 ## Releases

@@ -4,6 +4,8 @@ Traces every OpenClaw run on your own AgentMetrics server: one run with its tota
 
 ## Install
 
+The easy way: `agentmetrics setup --agent openclaw`. It installs the plugin if it is missing, merges its entry into `openclaw.json` (after a backup) with a send-only key, and restarts the gateway. See [Set up AgentMetrics](../setup.md). By hand:
+
 Install it from ClawHub. `--accept-capabilities` accepts the hooks the plugin declares (the plugin is plain JavaScript: no build step, no dependencies):
 
 ```bash

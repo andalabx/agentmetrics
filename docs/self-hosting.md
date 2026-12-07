@@ -4,9 +4,13 @@ AgentMetrics is a single-tenant, self-hosted observability tool for AI agents. T
 
 ## Requirements
 
-- Python 3.9+ **or** Docker
+- Python 3.11+ **or** Docker (`agentmetrics setup` fetches a private Python 3.12 for the server if yours is older)
 - 512 MB RAM (PostgreSQL mode: 1 GB+)
 - A server or VM reachable from wherever your agents run
+
+## Guided setup
+
+The quickest route on one machine is `pip install agentmetrics && agentmetrics setup` (or `npx agentmetrics setup`). It installs the server in its own environment, starts it as a service, saves the connection and connects your agents. See [Set up AgentMetrics](setup.md). The steps below are the same thing by hand.
 
 ## Quick Start (SQLite, single machine)
 
@@ -98,7 +102,7 @@ The service is registered as a Task Scheduler task named `AgentMetrics` that run
 
 ## Access keys
 
-The key printed on first start can do everything. For an agent you connect, or a report, make a key that can do less: **Account**, then **Access keys**. A read-only key can see everything except keys and the audit log. A send-events-only key can only send runs. See [Access keys](mcp.md#access-keys).
+The key printed on first start can do everything. For an agent you connect, or a report, make a key that can do less: **Account**, then **Access keys**. A read-only key can see everything except keys and the audit log. A send-events-only key can only send runs. See [Access keys](mcp.md#access-keys). `agentmetrics setup` makes these for you: a send-only key for each agent and a read-only key for MCP.
 
 ## Rotating the API Key
 

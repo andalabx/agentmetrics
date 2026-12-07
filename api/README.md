@@ -14,7 +14,7 @@ Self-hosted AgentMetrics API server. Install it once and every agent instrumente
 pip install agentmetrics-server
 ```
 
-Requires Python 3.11 or later.
+Requires Python 3.11 or later. `agentmetrics setup` does the install, start and connection for you in one command: see [Set up AgentMetrics](../docs/setup.md).
 
 ---
 
@@ -26,10 +26,9 @@ Start the server in the foreground:
 agentmetrics-server
 ```
 
-Dashboard → **http://localhost:3099**  
-API → **http://localhost:8099**
+Dashboard and API → **http://localhost:8099** (the server serves the dashboard itself; with Docker Compose the dashboard is on **:3099**)
 
-Data is stored in `agentmetrics.db` in the current directory by default.
+The first start prints your API key and saves it to `~/.config/agentmetrics/initial_api_key`. Data is stored in `~/.local/share/agentmetrics/agentmetrics.db` (see [self-hosting](../docs/self-hosting.md) for other systems).
 
 ---
 

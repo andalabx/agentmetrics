@@ -23,7 +23,7 @@ Everything runs on your own machine or server and nothing ever leaves your infra
 - **One decorator** in Python or one function call in JS, and any agent is instrumented in under a minute
 - **SQLite by default**, works on your laptop with no database setup
 - **Live dashboard** on `:3099` with Docker, or on `:8099` when you install with pip. The REST API is always on `:8099`
-- **One API key**, printed on first start (and saved to `~/.config/agentmetrics/initial_api_key`), used by both the SDKs and the dashboard
+- **One main API key**, printed on first start (and saved to `~/.config/agentmetrics/initial_api_key`), used by the dashboard. `agentmetrics setup` makes keys that can do less for your agents: send runs only, or read only
 - **Always running** — install as a system service so it survives reboots and crashes without Docker
 
 ---
@@ -36,7 +36,7 @@ Everything runs on your own machine or server and nothing ever leaves your infra
 pip install agentmetrics && agentmetrics setup     # or: npx agentmetrics setup
 ```
 
-It finds what is on your machine, asks only what it must, shows its plan, runs the server, connects Hermes, OpenClaw or your own Python and JavaScript agents with keys that can only send runs, and can give agents read access through MCP. It never edits your code and backs up every file it changes. Add `--dry-run` to see the plan first. All scenarios and flags: [Set up AgentMetrics](docs/setup.md).
+It looks at your machine, starts the server if none is running, connects what it finds (Hermes, OpenClaw, or a Python or JavaScript project) with keys that can only send runs, and checks that a test run arrives. It shows its plan and asks "Go ahead?" once; it asks more only when it found nothing to connect. It never edits your code and backs up every file it changes. Add `--dry-run` to see the plan first, or `--mcp` to let agents read AgentMetrics. The server needs Python 3.11 or newer, or Docker; setup fetches a private Python for it if yours is older. With only Node and no server yet, `npx agentmetrics setup` connects to a server that already runs. All scenarios and flags: [Set up AgentMetrics](docs/setup.md).
 
 The manual routes follow.
 
@@ -61,7 +61,7 @@ docker compose logs api | grep "am_"
 
 ### Without Docker
 
-Install the server package and start it in the foreground:
+Install the server package (Python 3.11 or newer) and start it in the foreground:
 
 ```bash
 pip install agentmetrics-server
@@ -135,6 +135,8 @@ def run(task: str) -> str:
 
 Every call to `run()` reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed.
 
+After `agentmetrics setup` you can call `agentmetrics.configure()` with no arguments: it reads the address and key that setup saved (order: your code, then `AGENTMETRICS_URL` and `AGENTMETRICS_API_KEY`, then the saved file).
+
 ### JavaScript / TypeScript
 
 ```bash
@@ -151,11 +153,11 @@ const result = await agentmetrics.track("my-agent", async () => {
 });
 ```
 
-Every invocation reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed.
+Every invocation reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed. After `npx agentmetrics setup`, `agentmetrics.configure()` with no arguments reads the saved connection here too.
 
 ### Agent and server on different machines
 
-Use the API key the server printed on first start, and the server's address as `base_url` (Python) or `baseUrl` (JavaScript). Both SDKs refuse plain `http://` to a host outside your local network, because the key and your run data would travel unencrypted. Put the server behind HTTPS and use the `https://` address. On a private network you trust, you can opt out with `allow_insecure=True` (Python), `allowInsecure: true` (JavaScript) or `AGENTMETRICS_ALLOW_INSECURE=1`.
+Run `agentmetrics setup --url https://metrics.example.com --key am_main_key` on the agent's machine: it connects without installing a server, makes a send-only key for the agent and saves it. Or do it by hand: use the API key the server printed on first start, and the server's address as `base_url` (Python) or `baseUrl` (JavaScript). Both SDKs refuse plain `http://` to a host outside your local network, because the key and your run data would travel unencrypted. Put the server behind HTTPS and use the `https://` address. On a private network you trust, you can opt out with `allow_insecure=True` (Python), `allowInsecure: true` (JavaScript) or `AGENTMETRICS_ALLOW_INSECURE=1`.
 
 ---
 
@@ -170,7 +172,7 @@ Agent platforms report through a plugin. Frameworks report through OpenTelemetry
 | **LangChain, OpenAI Agents, Anthropic, LlamaIndex, AutoGen, CrewAI** | [OpenTelemetry](docs/integrations/opentelemetry.md) |
 | **Any OpenTelemetry app** | [OpenTelemetry](docs/integrations/opentelemetry.md) |
 
-See [`docs/integrations/`](docs/integrations/) for setup guides.
+`agentmetrics setup --agent hermes` (or `openclaw`) does the install and the settings for you. See [`docs/integrations/`](docs/integrations/) for setup guides.
 
 ---
 
@@ -186,7 +188,7 @@ See [`docs/integrations/`](docs/integrations/) for setup guides.
 | **Alerts** | Configurable threshold rules, notification channels and firing history ([guide](docs/alerts.md)) |
 | **Recommendations** | What to fix and what to save, found from your last 7 days of runs, each with a first step ([guide](docs/recommendations.md)) |
 | **Integrations** | SDK setup guide for all supported frameworks |
-| **Connect agents (MCP)** | A read-only MCP server at `/mcp` and access keys, so agents such as Hermes, OpenClaw, Claude Desktop or Cursor can read your AgentMetrics data ([guide](docs/mcp.md)) |
+| **Connect agents (MCP)** | A read-only MCP server at `/mcp` and access keys, so agents such as Hermes, OpenClaw, Claude Desktop or Cursor can read your AgentMetrics data. `agentmetrics setup --mcp` wires it up ([guide](docs/mcp.md)) |
 
 ---
 

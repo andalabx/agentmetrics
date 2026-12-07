@@ -14,7 +14,7 @@ AgentMetrics JavaScript/TypeScript SDK. Wrap any async agent function with `agen
 npm install agentmetrics
 ```
 
-Requires Node.js 18 or later. Works with TypeScript, ESM, and CommonJS.
+Requires Node.js 18 or later. Works with TypeScript, ESM, and CommonJS. To connect it to a server, run `npx agentmetrics setup` (see [Set up AgentMetrics](../../docs/setup.md)).
 
 ---
 
@@ -42,7 +42,7 @@ const result = await run("summarize this document");
 
 ### `agentmetrics.configure()`
 
-Call once at startup before any `track()` wrappers execute.
+Call once at startup before any `track()` wrappers execute. Every option is optional. What you leave out comes from `AGENTMETRICS_URL` and `AGENTMETRICS_API_KEY`, then from the file `agentmetrics setup` saved (override its path with `AGENTMETRICS_CONNECTION_FILE`).
 
 ```typescript
 agentmetrics.configure({

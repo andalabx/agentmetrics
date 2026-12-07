@@ -9,6 +9,8 @@ Turns every Hermes turn into a trace on your own [AgentMetrics](../../README.md)
 
 ## Install
 
+The easy way: `agentmetrics setup --agent hermes`. It installs the plugin if it is missing, sets the endpoint and a send-only key, and asks you to restart Hermes. Run it again any time; it changes nothing that is already right. See [Set up AgentMetrics](../setup.md). By hand:
+
 ```bash
 hermes plugins install agentmetrics --enable
 ```
