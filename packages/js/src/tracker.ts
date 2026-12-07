@@ -1,3 +1,4 @@
+import { resolveConnection } from "./connection";
 import { HttpClient } from "./http-client";
 import { logWarn } from "./log";
 import type { AgentEndEvent } from "@agentmetrics/core";
@@ -211,6 +212,7 @@ export class AgentMetrics {
   private _instrumented = false;
   private _heartbeats = new Map<string, ReturnType<typeof setInterval>>();
   private _heartbeatExitHooked = false;
+  private _autoTried = false;
 
   /**
    * Call once at startup.
@@ -218,21 +220,30 @@ export class AgentMetrics {
    * agentmetrics.configure({ apiKey: "am_your_key" });
    * agentmetrics.instrument(); // optional: auto-capture OpenAI / Anthropic tokens
    */
-  configure(options: AgentMetricsOptions): void {
+  configure(options: AgentMetricsOptions = {}): void {
     if (this._client !== null) {
       logWarn("agentmetrics: configure() called more than once; overwriting previous configuration");
     }
     this._sampleRate = options.sampleRate ?? 1.0;
+    // With no options the key and address come from the environment or the file that
+    // `agentmetrics setup` writes.
+    const { apiKey, baseUrl } = resolveConnection(options.apiKey, options.baseUrl);
     this._client = new HttpClient({
-      apiKey: options.apiKey ?? "",
-      baseUrl: options.baseUrl ?? "http://localhost:8099",
+      apiKey,
+      baseUrl,
       compress: options.compress ?? false,
       allowInsecure: options.allowInsecure ?? false,
     });
     this._batcher = new BatchSender(this._client);
   }
 
+  // A program that never calls configure() still reports when the environment or the file holds a
+  // key. It is tried once.
   get isConfigured(): boolean {
+    if (this._client === null && !this._autoTried) {
+      this._autoTried = true;
+      if (resolveConnection().apiKey) this.configure();
+    }
     return this._client !== null;
   }
 

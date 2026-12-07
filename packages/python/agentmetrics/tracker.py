@@ -15,6 +15,7 @@ from typing import Any, ClassVar, Literal
 from agentmetrics_shared import AgentEndEvent
 from agentmetrics_shared import estimate_cost as _shared_estimate_cost
 
+from agentmetrics.connection import resolve
 from agentmetrics.http_client import HttpClient
 
 _TOOL_LOOP_THRESHOLD = 3  # consecutive identical tool calls marks run as failed
@@ -773,11 +774,12 @@ class Tracker:
         self._heartbeats: dict[str, threading.Event] = {}
         self._heartbeat_lock = threading.Lock()
         self._heartbeat_exit_hooked = False
+        self._auto_tried = False
 
     def configure(
         self,
         api_key: str = "",
-        base_url: str = "http://localhost:8099",
+        base_url: str | None = None,
         environment: str | None = None,
         sample_rate: float = 1.0,
         batch_size: int = 20,
@@ -791,6 +793,9 @@ class Tracker:
             logger.warning(
                 "agentmetrics: configure() called more than once; overwriting previous configuration"
             )
+        # With no arguments the key and address come from the environment or the file that
+        # `agentmetrics setup` writes.
+        api_key, base_url = resolve(api_key, base_url)
         self._api_key = api_key or None
         self._environment = environment
         self._sample_rate = max(0.0, min(1.0, sample_rate))
@@ -800,8 +805,14 @@ class Tracker:
         self._batch = _BatchSender(self._client, max_size=batch_size, flush_interval=flush_interval)
         _scrub_fn = scrub_fn
 
+    # A program that never calls configure() still reports when the environment or the file that
+    # `agentmetrics setup` writes holds a key. It is tried once.
     @property
     def is_configured(self) -> bool:
+        if self._client is None and not self._auto_tried:
+            self._auto_tried = True
+            if resolve(None, None)[0]:
+                self.configure()
         return self._client is not None
 
     def instrument(self) -> None:
@@ -1104,7 +1115,7 @@ class Tracker:
     # healthy (waiting for work) is not mistaken for a dead one. A clean exit sends "stopped",
     # which is not an outage; a crash or kill sends nothing, which is how the server notices.
     def heartbeat(self, agent_id: str, interval: float = 60.0) -> None:
-        if self._client is None:
+        if not self.is_configured or self._client is None:
             logger.warning("agentmetrics: call configure() before heartbeat()")
             return
         if interval < 5:
