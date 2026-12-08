@@ -169,7 +169,7 @@ A webhook saved under the old Slack setting is moved into a Slack channel automa
 
 AgentMetrics stores metadata about runs: agent names and ids, models, token counts, costs, timings, tool names, outcomes, and short error text (cut to 2,000 characters; the Hermes and OpenClaw plugins scrub credentials from it first). Prompts, answers and tool arguments are not sent or stored unless you turn on `capture_content` (Hermes) or `captureContent` (OpenClaw), and even then credentials are scrubbed and the text is cut. Run metadata is capped at 64 KB per run.
 
-Because anyone can put personal data in a run name or in metadata, treat the database as holding whatever your agents send. To keep personal data out, pass a `scrub_fn` to the Python SDK's `configure()`, which sees each event before it leaves the process. Delete a single agent and its runs with `DELETE /v1/agents/{id}`, or let old events expire with [`AGENTMETRICS_RETENTION_DAYS`](#data-retention). Access keys are stored only as hashes.
+Because anyone can put personal data in a run name or in metadata, treat the database as holding whatever your agents send. To keep personal data out, pass a `scrub_fn` to the Python SDK's `configure()`, which sees a run's details and the text of any error before they leave the process. Prompts and answers are never sent: the SDKs hide them before sending. Delete a single agent and its runs with `DELETE /v1/agents/{id}`, or let old events expire with [`AGENTMETRICS_RETENTION_DAYS`](#data-retention). Access keys are stored only as hashes.
 
 ## Rate limits and several workers
 

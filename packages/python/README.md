@@ -14,7 +14,7 @@ AgentMetrics Python SDK. Add `@agentmetrics.track` to any agent function and eve
 pip install agentmetrics
 ```
 
-Requires Python 3.9 or later. This is the SDK and the `agentmetrics` command. To also install and connect a server, run `agentmetrics setup` (see [Set up AgentMetrics](../../docs/setup.md)).
+Requires Python 3.9 or later. This is the SDK and the `agentmetrics` command. It reports through OpenTelemetry, and the install includes what OpenAI and Anthropic need. For other libraries add an extra, for example `pip install "agentmetrics[litellm]"`. The extras are `litellm`, `mistralai`, `langchain`, `llama-index`, `google-genai` and `cohere`, and `all` takes every one. To also install and connect a server, run `agentmetrics setup` (see [Set up AgentMetrics](../../docs/setup.md)).
 
 ---
 
@@ -24,7 +24,7 @@ Requires Python 3.9 or later. This is the SDK and the `agentmetrics` command. To
 import agentmetrics
 
 agentmetrics.configure(api_key="am_your_key", base_url="http://localhost:8099")
-agentmetrics.instrument()  # auto-patches OpenAI, Anthropic, LiteLLM, and more
+agentmetrics.instrument()  # watches OpenAI, Anthropic, and any other supported library you have
 
 @agentmetrics.track(agent_id="my-agent")
 def run(task: str) -> str:
@@ -57,13 +57,21 @@ agentmetrics.configure(
 
 ### `agentmetrics.instrument()`
 
-Patches installed LLM SDKs to auto-capture token counts and model names on every call, and is safe to call multiple times.
+Watches the installed LLM libraries to capture the token counts and model name of every call, and is safe to call multiple times. Call `configure()` first.
 
 ```python
 agentmetrics.instrument()
 ```
 
 Supported: **OpenAI** (+ Azure, Groq, Together AI), **Anthropic**, **LiteLLM**, **Google Gemini**, **Cohere**, **Mistral**, **LangChain / LangGraph / CrewAI**, **LlamaIndex**
+
+Each model call becomes its own step under the run, with its model and tokens. Prompts and answers are hidden before anything leaves your program.
+
+Every library is watched by exactly one path, so a call is never counted twice. OpenTelemetry watches it when its package is installed (OpenAI and Anthropic come with the SDK, the rest are extras). Otherwise the SDK's older built-in patch does, as before.
+
+### How it reports
+
+Runs, steps, tools and model calls go to your server as OpenTelemetry spans, through a provider the SDK keeps to itself. It never replaces the one your program may already use. Set `AGENTMETRICS_OTEL=0` to use the built-in sender instead. The SDK does the same on its own if the OpenTelemetry packages are missing or cannot start.
 
 ### `@agentmetrics.track()`
 

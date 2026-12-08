@@ -68,9 +68,15 @@ Things to know:
 
 Cost is worked out by the server from the model name and tokens, the same as for every other source. Cached tokens are counted separately from input tokens so they are not billed twice.
 
+## The Python SDK
+
+The Python SDK uses this same path by default: `pip install agentmetrics` brings OpenTelemetry and the OpenAI and Anthropic instrumentors, and `agentmetrics.instrument()` watches them. You do not need to set up a provider yourself. Add an extra such as `agentmetrics[langchain]` for other libraries, or set `AGENTMETRICS_OTEL=0` to switch back to the built-in sender.
+
+The JavaScript SDK does the same: it includes OpenTelemetry and the OpenAI and Anthropic instrumentors, and `agentmetrics.instrument({ openai: OpenAI, anthropic: Anthropic })` watches them. Pass what you imported, because a program that uses `import` holds a different copy of a library than the SDK finds itself. LangChain.js needs `@arizeai/openinference-instrumentation-langchain`. Set `AGENTMETRICS_OTEL=0` to switch back to the built-in sender.
+
 ## Privacy
 
-Prompts, answers and tool arguments in span attributes are never read or stored. Only names, ids, token counts, timings, models and outcomes are kept.
+Prompts, answers and tool arguments in span attributes are never read or stored. The Python and JavaScript SDKs also hide them before sending, so they do not even leave your program. They also send only their own key: headers the program sets for other exporters (`OTEL_EXPORTER_OTLP_HEADERS`) are never added to what goes to AgentMetrics. Only names, ids, token counts, timings, models and outcomes are kept.
 
 ## Limits
 

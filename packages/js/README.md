@@ -14,7 +14,7 @@ AgentMetrics JavaScript/TypeScript SDK. Wrap any async agent function with `agen
 npm install agentmetrics
 ```
 
-Requires Node.js 18 or later. Works with TypeScript, ESM, and CommonJS. To connect it to a server, run `npx agentmetrics setup` (see [Set up AgentMetrics](../../docs/setup.md)).
+Requires Node.js 18.19 or later. Works with TypeScript, ESM, and CommonJS. It reports through OpenTelemetry, and the install includes what OpenAI and Anthropic need. For LangChain.js also install `@arizeai/openinference-instrumentation-langchain`. To connect it to a server, run `npx agentmetrics setup` (see [Set up AgentMetrics](../../docs/setup.md)).
 
 ---
 
@@ -22,9 +22,11 @@ Requires Node.js 18 or later. Works with TypeScript, ESM, and CommonJS. To conne
 
 ```typescript
 import agentmetrics from "agentmetrics";
+import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
 agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
-agentmetrics.instrument(); // auto-patches OpenAI and Anthropic
+agentmetrics.instrument({ openai: OpenAI, anthropic: Anthropic }); // pass what you imported
 
 const run = agentmetrics.track("my-agent", async (task: string) => {
   const answer = await callLlm(task);
@@ -54,13 +56,25 @@ agentmetrics.configure({
 
 ### `agentmetrics.instrument()`
 
-Patches installed LLM SDKs to auto-capture token counts and model names on every call, and is safe to call multiple times.
+Watches the LLM libraries you use to capture the token counts and model name of every call, and is safe to call multiple times. Call `configure()` first.
 
 ```typescript
-agentmetrics.instrument();
+import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
+
+agentmetrics.instrument({ openai: OpenAI, anthropic: Anthropic });
 ```
 
-Supported: **OpenAI** (+ Azure, Groq, Together AI), **Anthropic**
+Supported: **OpenAI** (+ Azure, Groq, Together AI), **Anthropic**, **LangChain.js** (with its extra package)
+
+**Pass the libraries you import.** A program that uses `import` (ES modules) holds a different copy of a library than the one the SDK finds on its own, so without them its calls are not seen and show no tokens or cost. A CommonJS program can call `instrument()` with no arguments. For LangChain.js pass its callback manager: `langchain: await import("@langchain/core/callbacks/manager")`.
+
+Each model call becomes its own step under the run, with its model and tokens. Prompts and answers are hidden before anything leaves your program.
+
+### How it reports
+
+Runs, steps, tools and model calls go to your server as OpenTelemetry spans, through a provider the SDK keeps to itself. It never replaces the one your program may already use. It does register a context manager so a call made inside a run is found as part of it, unless your program already registered one. Set `AGENTMETRICS_OTEL=0` to use the built-in sender instead. The SDK does the same on its own if the OpenTelemetry packages are missing or cannot start. A library with no OpenTelemetry package installed is watched by the SDK's older patch, as before.
+
 
 ### `agentmetrics.track()`
 
@@ -166,7 +180,7 @@ import agentmetrics, { type TrackOptions, type AgentMetricsOptions } from "agent
 const agentmetrics = require("agentmetrics");
 
 agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
-agentmetrics.instrument();
+agentmetrics.instrument(); // CommonJS finds the libraries by itself
 
 const run = agentmetrics.track("my-agent", async (task) => callLlm(task));
 ```

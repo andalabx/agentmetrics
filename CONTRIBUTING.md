@@ -54,6 +54,10 @@ cd api
 pytest tests/ -v
 ```
 
+Both SDKs report through OpenTelemetry by default, and keep their older built-in sender for when it is switched off (`AGENTMETRICS_OTEL=0`). Tests of the built-in sender set that variable, and the OpenTelemetry tests live in `tests/test_otel.py` (Python) and `src/otel.test.ts` (JavaScript). Run the SDK tests with `pytest` in `packages/python` and `pnpm exec vitest run` in `packages/js`.
+
+CI audits the JavaScript SDK's runtime dependencies from `packages/js/package-lock.json`. After changing them, regenerate it: copy `package.json` without `devDependencies` into an empty folder and run `npm install --package-lock-only` there.
+
 Every test carries one of three markers, added for you from what the test uses: `unit` (no database, server or network), `integration` (the database through the test client, or a migration) and `e2e` (needs a running server, with `AGENTMETRICS_TEST_URL` and `AGENTMETRICS_TEST_ADMIN_KEY` set). While you work, run just the fast ones:
 
 ```bash

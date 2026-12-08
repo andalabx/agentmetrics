@@ -227,10 +227,11 @@ def my_agent(task):
 function JavaScriptContent() {
   const install = `npm install agentmetrics`;
   const configure = `import agentmetrics from "agentmetrics";
+import OpenAI from "openai";
 
 // Call once at startup
 agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
-agentmetrics.instrument(); // auto-captures OpenAI + Anthropic tokens`;
+agentmetrics.instrument({ openai: OpenAI }); // pass the libraries you import`;
   const track = `const myAgent = agentmetrics.track("my-agent", async (task) => {
   // Show steps and tool calls inside the run
   const plan = await agentmetrics.step("plan", () => makePlan(task));
@@ -252,8 +253,8 @@ await myAgent(task);`;
       <Step number={2} title="Configure and instrument">
         <CodeBlock code={configure} />
         <p className="text-xs text-t2">
-          <Code>instrument()</Code> patches the OpenAI and Anthropic SDKs to capture token usage, so
-          your LLM calls need no changes. Streamed responses are not counted.
+          <Code>instrument()</Code> watches the OpenAI and Anthropic libraries you pass in to
+          capture token usage, so your LLM calls need no changes.
         </p>
       </Step>
       <Step number={3} title="Wrap your agent function">

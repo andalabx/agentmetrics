@@ -135,6 +135,8 @@ def run(task: str) -> str:
 
 Every call to `run()` reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed.
 
+To see each model call with its tokens and cost, call `agentmetrics.instrument()` after `configure()`. The SDK reports through OpenTelemetry: OpenAI and Anthropic come with the install, and `pip install "agentmetrics[all]"` adds LiteLLM, Mistral, LangChain, LlamaIndex, Google GenAI and Cohere. Prompts and answers are hidden before anything leaves your program. See the [Python SDK guide](packages/python/README.md).
+
 After `agentmetrics setup` you can call `agentmetrics.configure()` with no arguments: it reads the address and key that setup saved (order: your code, then `AGENTMETRICS_URL` and `AGENTMETRICS_API_KEY`, then the saved file).
 
 ### JavaScript / TypeScript
@@ -153,7 +155,7 @@ const result = await agentmetrics.track("my-agent", async () => {
 });
 ```
 
-Every invocation reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed. After `npx agentmetrics setup`, `agentmetrics.configure()` with no arguments reads the saved connection here too.
+Every invocation reports to your dashboard showing duration, cost, token usage, tool calls, and when it failed. To see each model call with its tokens and cost, pass the libraries you import: `agentmetrics.instrument({ openai: OpenAI, anthropic: Anthropic })`. The SDK reports through OpenTelemetry, and prompts and answers are hidden before anything leaves your program. See the [JavaScript SDK guide](packages/js/README.md). After `npx agentmetrics setup`, `agentmetrics.configure()` with no arguments reads the saved connection here too.
 
 ### Agent and server on different machines
 
@@ -222,7 +224,7 @@ agentmetrics-server --open    # open the dashboard in a browser on startup
 
 ## Architecture
 
-AgentMetrics is three components: your instrumented agents post events to the API over HTTP, the API stores them in SQLite or PostgreSQL, the dashboard reads from the API, and nothing ever leaves your network.
+AgentMetrics is three components: your instrumented agents post events and OpenTelemetry spans to the API over HTTP, the API stores them in SQLite or PostgreSQL, the dashboard reads from the API, and nothing ever leaves your network.
 
 ```
 ┌──────────────────────────────────────────────┐
