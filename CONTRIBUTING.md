@@ -62,6 +62,10 @@ pytest -m "not e2e"                 # what a pull request runs in CI
 coverage run -m pytest && coverage report   # branch coverage (pip install coverage)
 ```
 
+Type-check the tests with the annotation rules relaxed, because test parameters are pytest fixtures (CI runs the same line): `mypy --allow-untyped-defs --allow-incomplete-defs --allow-untyped-calls --allow-untyped-decorators --check-untyped-defs tests`.
+
+The SDK (`packages/python`) and the shared package (`packages/shared/python`) support Python 3.9 and newer, so write `Optional[X]` or add `from __future__ import annotations` rather than a runtime `X | Y`; CI runs their tests on 3.9 and 3.12.
+
 The same markers work in `packages/python`, `packages/shared/python` and `packages/integrations/hermes`, and CI runs those suites too.
 
 Tests use SQLite by default - no database setup needed. Set `ENVIRONMENT=development` in `api/.env.local` if you want the interactive API docs at `/docs` while developing.

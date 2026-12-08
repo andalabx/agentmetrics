@@ -90,24 +90,46 @@ jobs:
         run: pytest tests/ -v --tb=short -m "$PYTEST_MARKERS"
 
   python-packages-test:
-    name: "Python packages - tests (SDK, shared, Hermes plugin)"
+    name: "Python packages - tests (Python ${{ matrix.python-version }})"
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The SDK and the shared package support Python 3.9 and newer. The Hermes plugin needs 3.11.
+          - python-version: "3.9"
+            packages: "packages/shared/python packages/python"
+            coverage: "no"
+          - python-version: "3.12"
+            packages: "packages/shared/python packages/python packages/integrations/hermes"
+            coverage: "yes"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Install the packages
-        run: pip install ./packages/shared/python ./packages/python ./packages/integrations/hermes pytest==8.2.0 coverage==7.18.0
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: pip install $(printf './%s ' $PACKAGES) pytest==8.2.0
+      - name: Install coverage
+        if: matrix.coverage == 'yes'
+        run: pip install coverage==7.18.0
       - name: Run tests
         env:
+          PACKAGES: ${{ matrix.packages }}
+          COVERAGE: ${{ matrix.coverage }}
           PYTEST_MARKERS: ${{ github.event_name == 'pull_request' && 'not e2e' || '' }}
         run: |
-          for package in packages/shared/python packages/python packages/integrations/hermes; do
-            echo "### $package" >> "$GITHUB_STEP_SUMMARY"
-            (cd "$package" && coverage run -m pytest tests -v --tb=short -m "$PYTEST_MARKERS" && coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY")
+          for package in $PACKAGES; do
+            if [ "$COVERAGE" = "yes" ]; then
+              echo "### $package" >> "$GITHUB_STEP_SUMMARY"
+              (cd "$package" && coverage run -m pytest tests -v --tb=short -m "$PYTEST_MARKERS" && coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY")
+            else
+              (cd "$package" && pytest tests -v --tb=short -m "$PYTEST_MARKERS")
+            fi
           done
 
   openclaw-plugin-test:
@@ -302,6 +324,14 @@ jobs:
         run: mypy agentmetrics_hermes
       - working-directory: packages/python
         run: mypy agentmetrics
+      # Test bodies are type-checked too. Test signatures are not: their parameters are pytest fixtures.
+      - name: Type-check the tests
+        env:
+          MYPY_TEST_FLAGS: --allow-untyped-defs --allow-incomplete-defs --allow-untyped-calls --allow-untyped-decorators --check-untyped-defs
+        run: |
+          for package in api packages/shared/python packages/integrations/hermes packages/python; do
+            (cd "$package" && mypy $MYPY_TEST_FLAGS tests)
+          done
 
 
   docker:
