@@ -55,8 +55,9 @@ warn_unused_ignores = false
 
 [tool.pytest.ini_options]
 markers = [
-    "unit: no external dependencies, runs in under 1s",
-    "integration: hits a real AgentMetrics API",
+    "unit: needs no database, server or network, and runs in well under a second",
+    "integration: uses the database through the test client, or a real migration",
+    "e2e: needs a running AgentMetrics server (AGENTMETRICS_TEST_URL and AGENTMETRICS_TEST_ADMIN_KEY)",
 ]
 testpaths = ["tests"]
 
@@ -64,3 +65,11 @@ testpaths = ["tests"]
 # These modules only exist inside a running Hermes, so there is nothing to type-check against.
 module = ["hermes_cli", "hermes_cli.*", "agent", "agent.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+branch = true
+source = ["agentmetrics_hermes"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true

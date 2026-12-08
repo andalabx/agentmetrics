@@ -54,6 +54,16 @@ cd api
 pytest tests/ -v
 ```
 
+Every test carries one of three markers, added for you from what the test uses: `unit` (no database, server or network), `integration` (the database through the test client, or a migration) and `e2e` (needs a running server, with `AGENTMETRICS_TEST_URL` and `AGENTMETRICS_TEST_ADMIN_KEY` set). While you work, run just the fast ones:
+
+```bash
+pytest -m unit                      # seconds
+pytest -m "not e2e"                 # what a pull request runs in CI
+coverage run -m pytest && coverage report   # branch coverage (pip install coverage)
+```
+
+The same markers work in `packages/python`, `packages/shared/python` and `packages/integrations/hermes`, and CI runs those suites too.
+
 Tests use SQLite by default - no database setup needed. Set `ENVIRONMENT=development` in `api/.env.local` if you want the interactive API docs at `/docs` while developing.
 
 To run the suite against PostgreSQL, as CI's PostgreSQL job does, point `DATABASE_URL` at a **disposable** database and confirm the reset. The tests drop the `public` schema and rebuild it from the Alembic migrations, which also runs the migration tests:

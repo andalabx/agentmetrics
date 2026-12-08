@@ -46,7 +46,11 @@ jobs:
         working-directory: api
         env:
           DATABASE_URL: sqlite:///./test.db
-        run: pytest tests/ -v --tb=short
+          # Pull requests skip the end-to-end tests; a push to main runs everything.
+          PYTEST_MARKERS: ${{ github.event_name == 'pull_request' && 'not e2e' || '' }}
+        run: |
+          coverage run -m pytest tests/ -v --tb=short -m "$PYTEST_MARKERS"
+          coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
   api-test-postgres:
     name: "API - tests (PostgreSQL)"
@@ -82,7 +86,42 @@ jobs:
         env:
           DATABASE_URL: postgresql://agentmetrics:testpass@localhost:5432/agentmetrics
           AGENTMETRICS_TEST_DB_RESET: "1"  # the service container is disposable
-        run: pytest tests/ -v --tb=short
+          PYTEST_MARKERS: ${{ github.event_name == 'pull_request' && 'not e2e' || '' }}
+        run: pytest tests/ -v --tb=short -m "$PYTEST_MARKERS"
+
+  python-packages-test:
+    name: "Python packages - tests (SDK, shared, Hermes plugin)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the packages
+        run: pip install ./packages/shared/python ./packages/python ./packages/integrations/hermes pytest==8.2.0 coverage==7.18.0
+      - name: Run tests
+        env:
+          PYTEST_MARKERS: ${{ github.event_name == 'pull_request' && 'not e2e' || '' }}
+        run: |
+          for package in packages/shared/python packages/python packages/integrations/hermes; do
+            echo "### $package" >> "$GITHUB_STEP_SUMMARY"
+            (cd "$package" && coverage run -m pytest tests -v --tb=short -m "$PYTEST_MARKERS" && coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY")
+          done
+
+  openclaw-plugin-test:
+    name: "OpenClaw plugin - tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "20"
+      - working-directory: packages/integrations/openclaw
+        run: node --test "tests/*.test.js"
 
 
   sdk-python-lint:

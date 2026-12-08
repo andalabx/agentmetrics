@@ -22,3 +22,19 @@ warn_unused_ignores = false
 # litellm is an optional dependency that publishes no stubs here.
 module = ["litellm"]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+markers = [
+    "unit: needs no database, server or network, and runs in well under a second",
+    "integration: uses the database through the test client, or a real migration",
+    "e2e: needs a running AgentMetrics server (AGENTMETRICS_TEST_URL and AGENTMETRICS_TEST_ADMIN_KEY)",
+]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["agentmetrics_shared"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true

@@ -70,3 +70,10 @@ def make(out: FakeTransport, clock: Clock, timers: Timers):
         return Collector(cfg, out, clock, timers).handlers()  # type: ignore[arg-type]  # FakeTransport has the same emit()
 
     return build
+
+
+# The collector runs against a stand-in for the HTTP sender, so nothing here needs a server.
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items:
+        if not any(item.get_closest_marker(name) for name in ("unit", "integration", "e2e")):
+            item.add_marker(pytest.mark.unit)

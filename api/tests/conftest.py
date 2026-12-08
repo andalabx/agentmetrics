@@ -1,4 +1,5 @@
 import hashlib
+import inspect as python_inspect
 
 import pytest
 from app.database import IS_SQLITE, Base, get_db
@@ -128,3 +129,28 @@ def client(db, org):
     with TestClient(app, headers={"Authorization": f"Bearer {TEST_API_KEY}"}) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+# A test that opens the application's own database session instead of taking the fixture.
+def _opens_its_own_session(item: pytest.Item) -> bool:
+    try:
+        return "SessionLocal" in python_inspect.getsource(getattr(item, "obj", None))
+    except (TypeError, OSError):
+        return False
+
+
+# Label every test from what it needs, so `pytest -m unit` stays fast and CI can leave out the
+# end-to-end tests on pull requests. A test that carries its own marker keeps it.
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items:
+        if any(item.get_closest_marker(name) for name in ("unit", "integration", "e2e")):
+            continue
+        uses = set(getattr(item, "fixturenames", ()))
+        if "test_live" in item.nodeid:
+            item.add_marker(pytest.mark.e2e)
+        elif {"client", "db", "org"} & uses or "migrations" in item.nodeid:
+            item.add_marker(pytest.mark.integration)
+        elif _opens_its_own_session(item):
+            item.add_marker(pytest.mark.integration)
+        else:
+            item.add_marker(pytest.mark.unit)
