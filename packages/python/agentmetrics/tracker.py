@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import asyncio
 import atexit
 import functools
+import inspect
 import logging
 import random
 import threading
@@ -376,7 +376,8 @@ def _patch_anthropic(
                         type(exc).__name__,
                         exc,
                     )
-                    return _orig_sync(s, *a, **kw)
+                    # The call already succeeded; only reading its usage failed, so do not call the model again.
+                    return resp
                 return resp
 
             async def _pa(s: Any, *a: Any, **kw: Any) -> Any:
@@ -401,7 +402,8 @@ def _patch_anthropic(
                         type(exc).__name__,
                         exc,
                     )
-                    return await _orig_async(s, *a, **kw)
+                    # The call already succeeded; only reading its usage failed, so do not call the model again.
+                    return resp
                 return resp
 
             _mark_patched(_p, _orig_sync)
@@ -461,7 +463,8 @@ def _patch_openai(
                         type(exc).__name__,
                         exc,
                     )
-                    return _orig_sync(s, *a, **kw)
+                    # The call already succeeded; only reading its usage failed, so do not call the model again.
+                    return resp
                 return resp
 
             async def _pa(s: Any, *a: Any, **kw: Any) -> Any:
@@ -486,7 +489,8 @@ def _patch_openai(
                         type(exc).__name__,
                         exc,
                     )
-                    return await _orig_async(s, *a, **kw)
+                    # The call already succeeded; only reading its usage failed, so do not call the model again.
+                    return resp
                 return resp
 
             _mark_patched(_p, _orig_sync)
@@ -529,7 +533,8 @@ def _patch_google(
                         type(exc).__name__,
                         exc,
                     )
-                    return _orig(s, *a, **kw)
+                    # The call already succeeded; only reading its usage failed, so do not call the model again.
+                    return resp
                 return resp
 
             _mark_patched(_p, _orig)
@@ -571,7 +576,8 @@ def _patch_cohere(
                         type(exc).__name__,
                         exc,
                     )
-                    return _orig(s, *a, **kw)
+                    # The call already succeeded; only reading its usage failed, so do not call the model again.
+                    return resp
                 return resp
 
             _mark_patched(_p, _orig)
@@ -610,7 +616,8 @@ def _patch_mistral(
                         type(exc).__name__,
                         exc,
                     )
-                    return _orig(s, *a, **kw)
+                    # The call already succeeded; only reading its usage failed, so do not call the model again.
+                    return resp
                 return resp
 
             _mark_patched(_p, _orig)
@@ -859,7 +866,7 @@ class Tracker:
 
     def track(self, agent_id: str, metadata: dict[str, Any] | None = None) -> Callable[[Any], Any]:
         def decorator(func: Any) -> Any:
-            if asyncio.iscoroutinefunction(func):
+            if inspect.iscoroutinefunction(func):
 
                 @functools.wraps(func)
                 async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
