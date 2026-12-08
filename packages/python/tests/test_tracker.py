@@ -297,6 +297,8 @@ class TestConfigure:
         assert "could not instrument llama-index (TypeError" in caplog.text
 
     def test_configure_sets_up_a_sender_and_clamps_the_sample_rate(self, monkeypatch, caplog):
+        # This test is about the built-in sender.
+        monkeypatch.setenv("AGENTMETRICS_OTEL", "0")
         monkeypatch.setattr(tracker_module, "_scrub_fn", None)
         tracker = Tracker()
         tracker.configure(

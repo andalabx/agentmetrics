@@ -9,7 +9,15 @@ description = "Monitor your AI agents. Track cost, latency, and errors in two li
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
-dependencies = ["requests>=2.28", "agentmetrics-shared>=0.3.0"]
+dependencies = [
+    "requests>=2.28",
+    "agentmetrics-shared>=0.3.0",
+    "opentelemetry-sdk>=1.24",
+    "opentelemetry-exporter-otlp-proto-http>=1.24",
+    "openinference-instrumentation-openai>=0.1.40",
+    "openinference-instrumentation-anthropic>=1.0.0",
+]
+
 keywords = ["ai agent monitoring", "llm monitoring", "ai agent observability", "llm observability", "langchain monitoring", "crewai monitoring", "openai cost tracker", "llm cost tracking", "ai agent tracing", "open source llm monitoring"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -19,6 +27,23 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+]
+
+# Every other library the SDK can watch. The core install covers OpenAI and Anthropic.
+[project.optional-dependencies]
+litellm = ["openinference-instrumentation-litellm"]
+mistralai = ["openinference-instrumentation-mistralai"]
+langchain = ["openinference-instrumentation-langchain"]
+llama-index = ["openinference-instrumentation-llama-index"]
+google-genai = ["openinference-instrumentation-google-genai"]
+cohere = ["openinference-instrumentation-cohere; python_version >= '3.10'"]
+all = [
+    "openinference-instrumentation-litellm",
+    "openinference-instrumentation-mistralai",
+    "openinference-instrumentation-langchain",
+    "openinference-instrumentation-llama-index",
+    "openinference-instrumentation-google-genai",
+    "openinference-instrumentation-cohere; python_version >= '3.10'",
 ]
 
 [project.urls]
@@ -41,7 +66,7 @@ warn_unused_ignores = false
 [[tool.mypy.overrides]]
 # The SDK patches these model and framework libraries only when the user has them installed, so
 # they are optional and mypy may not find them, or find them without type information.
-module = ["litellm.*", "anthropic.*", "openai.*", "cohere.*", "mistralai.*", "google.*", "langchain_core.*", "llama_index.*"]
+module = ["litellm.*", "anthropic.*", "openai.*", "cohere.*", "mistralai.*", "google.*", "langchain_core.*", "llama_index.*", "openinference.*"]
 ignore_missing_imports = true
 
 [tool.uv.sources]

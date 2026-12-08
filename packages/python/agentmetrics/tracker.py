@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import atexit
+import contextlib
 import functools
 import inspect
 import logging
@@ -9,6 +10,7 @@ import threading
 import time
 import uuid
 from collections.abc import AsyncGenerator, Callable, Generator
+from contextlib import AbstractContextManager
 from contextvars import ContextVar
 from typing import Any, ClassVar, Literal
 
@@ -17,6 +19,8 @@ from agentmetrics_shared import estimate_cost as _shared_estimate_cost
 
 from agentmetrics.connection import resolve
 from agentmetrics.http_client import HttpClient
+from agentmetrics.otel import Otel
+from agentmetrics.otel import enabled as _otel_enabled
 
 # consecutive identical tool calls marks run as failed
 _TOOL_LOOP_THRESHOLD = 3
@@ -37,6 +41,20 @@ def _mark_patched(wrapper: Any, original: Any) -> None:
 logger = logging.getLogger("agentmetrics")
 
 _scrub_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+
+
+# Plain values of a step's, a tool's or a run's metadata, as span attributes.
+def _metadata_attributes(metadata: dict[str, Any] | None) -> dict[str, Any]:
+    return {
+        f"agentmetrics.metadata.{key}": value
+        for key, value in (metadata or {}).items()
+        if isinstance(value, (str, int, float, bool))
+    }
+
+
+# The user's scrub_fn also sees the text of an error before it is sent.
+def _scrub_error(message: str) -> str:
+    return str(_apply_scrub({"error": message}).get("error", message))
 
 
 def _apply_scrub(payload: dict[str, Any]) -> dict[str, Any]:
@@ -154,17 +172,31 @@ class _BatchSender:
 
 class _StepContext:
     def __init__(
-        self, name: str, step_type: str = "custom", metadata: dict[str, Any] | None = None
+        self,
+        name: str,
+        step_type: str = "custom",
+        metadata: dict[str, Any] | None = None,
+        otel: Otel | None = None,
     ) -> None:
         self.name = name
         self.step_type = step_type
         self.metadata = metadata or {}
+        self._otel = otel
+        self._cm: AbstractContextManager[Any] | None = None
+        self._span: Any = None
         self._start: float = 0.0
         self.status = "success"
         self.error: str | None = None
 
     def __enter__(self) -> _StepContext:
         self._start = time.monotonic()
+        if self._otel is not None:
+            attributes = {
+                "agentmetrics.step_type": self.step_type,
+                **_metadata_attributes(self.metadata),
+            }
+            self._cm = self._otel.span(self.name, attributes)
+            self._span = self._cm.__enter__()
         return self
 
     def __exit__(
@@ -174,6 +206,10 @@ class _StepContext:
         if exc_type is not None:
             self.status = "failed"
             self.error = str(exc_val)
+        if self._otel is not None and self._cm is not None:
+            if exc_type is not None:
+                self._otel.fail(self._span, self.error or exc_type.__name__)
+            self._cm.__exit__(None, None, None)
         steps = _step_accumulator.get()
         if steps is not None:
             entry: dict[str, Any] = {
@@ -200,15 +236,28 @@ class _StepContext:
 
 
 class _ToolContext:
-    def __init__(self, name: str, metadata: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self, name: str, metadata: dict[str, Any] | None = None, otel: Otel | None = None
+    ) -> None:
         self.name = name
         self.metadata = metadata or {}
+        self._otel = otel
+        self._cm: AbstractContextManager[Any] | None = None
+        self._span: Any = None
         self._start: float = 0.0
         self.status = "success"
         self.error: str | None = None
 
     def __enter__(self) -> _ToolContext:
         self._start = time.monotonic()
+        if self._otel is not None:
+            attributes = {
+                "openinference.span.kind": "TOOL",
+                "tool.name": self.name,
+                **_metadata_attributes(self.metadata),
+            }
+            self._cm = self._otel.span(self.name, attributes)
+            self._span = self._cm.__enter__()
         return self
 
     def __exit__(
@@ -218,6 +267,10 @@ class _ToolContext:
         if exc_type is not None:
             self.status = "failed"
             self.error = str(exc_val)
+        if self._otel is not None and self._cm is not None:
+            if exc_type is not None:
+                self._otel.fail(self._span, self.error or exc_type.__name__)
+            self._cm.__exit__(None, None, None)
         tools = _tool_call_accumulator.get()
         if tools is not None:
             entry: dict[str, Any] = {
@@ -783,6 +836,7 @@ class Tracker:
         self._heartbeat_lock = threading.Lock()
         self._heartbeat_exit_hooked = False
         self._auto_tried = False
+        self._otel: Otel | None = None
 
     def configure(
         self,
@@ -810,8 +864,37 @@ class Tracker:
         self._client = HttpClient(
             api_key=api_key, base_url=base_url, compress=compress, allow_insecure=allow_insecure
         )
-        self._batch = _BatchSender(self._client, max_size=batch_size, flush_interval=flush_interval)
         _scrub_fn = scrub_fn
+        # Runs, steps, tools and model calls go out as OpenTelemetry spans unless that is switched
+        # off (AGENTMETRICS_OTEL=0) or its packages are missing; then the built-in sender is used.
+        self._otel = None
+        self._batch = None
+        if _otel_enabled():
+            from agentmetrics import __version__
+
+            try:
+                self._otel = Otel(
+                    base_url=self._client.base_url,
+                    api_key=api_key,
+                    agent_of=_current_agent_id.get,
+                    sdk_version=__version__,
+                    environment=environment,
+                    sample_rate=self._sample_rate,
+                    batch_size=batch_size,
+                    flush_interval=flush_interval,
+                    compress=compress,
+                    scrub=_scrub_error,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "agentmetrics: OpenTelemetry could not start (%s: %s); using the built-in sender",
+                    type(exc).__name__,
+                    exc,
+                )
+        if self._otel is None:
+            self._batch = _BatchSender(
+                self._client, max_size=batch_size, flush_interval=flush_interval
+            )
 
     # A program that never calls configure() still reports when the environment or the file that
     # `agentmetrics setup` writes holds a key. It is tried once.
@@ -830,24 +913,45 @@ class Tracker:
             logger.warning("agentmetrics: call configure() before instrument()")
             return
         installed = []
-        for fn, name in [
-            (_patch_litellm, "litellm"),
-            (_patch_anthropic, "anthropic"),
-            (_patch_openai, "openai"),
-            (_patch_google, "google-generativeai"),
-            (_patch_cohere, "cohere"),
-            (_patch_mistral, "mistralai"),
-            (_patch_langchain, "langchain"),
-            (_patch_llamaindex, "llama-index"),
+        # (the library OpenTelemetry watches, the old patch, whether the old patch also runs).
+        # Cohere's old client and its new one are different classes, and the instrumentor only
+        # covers the new one, so there both run.
+        for library, patch, both in [
+            ("litellm", _patch_litellm, False),
+            ("anthropic", _patch_anthropic, False),
+            ("openai", _patch_openai, False),
+            ("google-genai", None, False),
+            (None, _patch_google, True),
+            ("cohere", _patch_cohere, True),
+            ("mistralai", _patch_mistral, False),
+            ("langchain", _patch_langchain, False),
+            ("llama-index", _patch_llamaindex, False),
         ]:
+            label = library or "google-generativeai"
+            watched = False
+            if library is not None and self._otel is not None:
+                try:
+                    watched = self._otel.instrument(library)
+                except Exception as exc:
+                    logger.warning(
+                        "agentmetrics: OpenTelemetry could not watch %s (%s: %s); trying the built-in patch",
+                        label,
+                        type(exc).__name__,
+                        exc,
+                    )
+                if watched:
+                    installed.append(f"{label} (OpenTelemetry)")
+            # Exactly one path watches a library, or its calls would be counted twice.
+            if patch is None or (watched and not both):
+                continue
             # Watching a library must never take the user's program down, whatever it is doing.
             try:
-                if fn(self._on_llm_response):
-                    installed.append(name)
-            except Exception as exc:  # noqa: PERF203 — each patch must fail on its own, and this runs once
+                if patch(self._on_llm_response):
+                    installed.append(label)
+            except Exception as exc:
                 logger.warning(
                     "agentmetrics: could not instrument %s (%s: %s); continuing without it",
-                    name,
+                    label,
                     type(exc).__name__,
                     exc,
                 )
@@ -863,6 +967,9 @@ class Tracker:
         cache_read: int = 0,
         cache_write: int = 0,
     ) -> None:
+        if self._otel is not None:
+            self._otel.model_call(model, input_tokens, output_tokens, cache_read, cache_write)
+            return
         tokens = _llm_token_accumulator.get()
         if tokens is not None:
             tokens["model"] = model or tokens.get("model")
@@ -908,10 +1015,12 @@ class Tracker:
     def step(
         self, name: str, step_type: str = "custom", metadata: dict[str, Any] | None = None
     ) -> _StepContext:
-        return _StepContext(name, step_type=step_type, metadata=metadata)
+        otel = self._otel if _current_agent_id.get() is not None else None
+        return _StepContext(name, step_type=step_type, metadata=metadata, otel=otel)
 
     def tool(self, name: str, metadata: dict[str, Any] | None = None) -> _ToolContext:
-        return _ToolContext(name, metadata=metadata)
+        otel = self._otel if _current_agent_id.get() is not None else None
+        return _ToolContext(name, metadata=metadata, otel=otel)
 
     def score(self, name: str, value: float) -> None:
         scores = _score_accumulator.get()
@@ -930,6 +1039,9 @@ class Tracker:
         kwargs: Any,
         extra_metadata: dict[str, Any] | None,
     ) -> Any:
+        if self._otel is not None:
+            with self._otel_run(agent_id, extra_metadata):
+                return func(*args, **kwargs)
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
@@ -988,6 +1100,9 @@ class Tracker:
         kwargs: Any,
         extra_metadata: dict[str, Any] | None,
     ) -> Any:
+        if self._otel is not None:
+            with self._otel_run(agent_id, extra_metadata):
+                return await func(*args, **kwargs)
         if self._sample_rate < 1.0 and random.random() > self._sample_rate:
             # Log when a run is sampled out so operators know it happened
             _tid = _current_trace_id.get() or "(not yet set)"
@@ -1037,6 +1152,50 @@ class Tracker:
                 parent_trace_id=parent_trace_id,
                 scores=scores,
             )
+
+    # A run on the OpenTelemetry path: the root span is the run, and everything inside it (steps,
+    # tools, model calls) nests under it. Scores and the loop count ride on the root span.
+    @contextlib.contextmanager
+    def _otel_run(
+        self, agent_id: str, extra_metadata: dict[str, Any] | None
+    ) -> Generator[None, None, None]:
+        otel = self._otel
+        assert otel is not None
+        from agentmetrics import __version__
+
+        attributes: dict[str, Any] = {
+            "agentmetrics.agent_id": agent_id,
+            "openinference.span.kind": "AGENT",
+            "agentmetrics.sdk_version": __version__,
+        }
+        attributes.update(_metadata_attributes(extra_metadata))
+        attributes = _apply_scrub(attributes)
+        tools: list[Any] = []
+        scores: dict[str, Any] = {}
+        t_agent = _current_agent_id.set(agent_id)
+        t_tools = _tool_call_accumulator.set(tools)
+        t_scores = _score_accumulator.set(scores)
+        failed = False
+        try:
+            with otel.span(agent_id, attributes) as span:
+                try:
+                    yield
+                except Exception as exc:
+                    failed = True
+                    otel.fail(span, str(exc) or type(exc).__name__)
+                    raise
+                finally:
+                    loops = _count_loops(tools)
+                    if loops:
+                        span.set_attribute("agentmetrics.loop_count", loops)
+                        if not failed:
+                            otel.fail(span, "Loop detected: repeated tool calls")
+                    for name, value in scores.items():
+                        span.set_attribute(f"agentmetrics.score.{name}", value)
+        finally:
+            _current_agent_id.reset(t_agent)
+            _tool_call_accumulator.reset(t_tools)
+            _score_accumulator.reset(t_scores)
 
     def _send(
         self,
@@ -1126,6 +1285,8 @@ class Tracker:
 
     @property
     def trace_id(self) -> str | None:
+        if self._otel is not None:
+            return self._otel.current_trace_id()
         return _current_trace_id.get()
 
     # Report that `agent_id` is alive every `interval` seconds, so an agent that is quiet but
@@ -1172,5 +1333,7 @@ class Tracker:
         self.stop_heartbeat()
 
     def flush(self, timeout: float = 10.0) -> None:
+        if self._otel is not None:
+            self._otel.flush(timeout)
         if self._batch:
             self._batch.flush(timeout=timeout)
