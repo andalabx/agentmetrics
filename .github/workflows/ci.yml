@@ -91,7 +91,8 @@ jobs:
 
   python-packages-test:
     name: "Python packages - tests (Python ${{ matrix.python-version }})"
-    runs-on: ubuntu-latest
+    # ubuntu-latest no longer offers Python 3.9, which the SDK still supports.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -143,7 +144,8 @@ jobs:
         with:
           node-version: "20"
       - working-directory: packages/integrations/openclaw
-        run: node --test "tests/*.test.js"
+        # Node 20 does not expand a quoted glob, so the shell does it.
+        run: node --test tests/*.test.js
 
 
   sdk-python-lint:
