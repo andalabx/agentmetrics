@@ -1,10 +1,122 @@
 // Per-million-token prices in USD from the providers' own pages. Each model maps to
 // [input, output, cache_read?, cache_write?]; no cache price means none is published.
 // Longer keys are checked first ("gpt-4o-mini" before "gpt-4o"), and a "provider/" prefix is stripped.
-// Sources: docs.anthropic.com (prompt-caching), openai.com/api/pricing, ai.google.dev/pricing,
-// api-docs.deepseek.com/quick_start/pricing, aws.amazon.com/bedrock/pricing
+// Each block below names the vendor page its prices come from. The Python SDK, the server and this
+// package each hold a copy of the table, and a server test fails when they disagree.
+export const PRICE_TABLE_UPDATED = "2026-12-08";
 
 export const MODEL_PRICING: Record<string, [number, number, number?, number?]> = {
+  // Open-weight models are sold by many providers at different prices. These are OpenRouter's
+  // listed prices on 2026-12-08, one provider's price and not a vendor list price. Moonshot's own
+  // pricing page showed no prices, and the Kimi K3 prices on OpenRouter were inconsistent, so K3
+  // is left out.
+  "kimi-k2.7-code": [0.63, 3.5, 0.15],
+  "kimi-k2.6": [0.95, 4.0, 0.16],
+  "kimi-k2.5": [0.5, 2.5, 0.15],
+  // OpenAI, developers.openai.com/api/docs/pricing, standard tier, prompts up to 272K (checked
+  // 2026-12-08).
+  "gpt-6.2-astra": [8.0, 40.0, 0.4],
+  "gpt-6.2-sol": [2.0, 10.0, 0.1],
+  "gpt-6-astra": [10.0, 50.0, 1.0],
+  "gpt-6.1-sol": [2.0, 10.0, 0.1],
+  "gpt-6.1-terra": [1.0, 5.0, 0.05],
+  "gpt-6-sol": [2.0, 10.0, 0.2],
+  "gpt-6-luna": [0.1, 0.5, 0.01],
+  "gpt-5.3-codex": [1.75, 14.0, 0.175],
+  "chat-latest": [5.0, 30.0, 0.5],
+  "gpt-5-search-api": [1.25, 10.0, 0.125],
+  // OpenAI Codex models that the pricing page does not list; OpenRouter shows these prices.
+  "gpt-5.1-codex-mini": [0.25, 2.0, 0.025],
+  "gpt-5.1-codex": [1.25, 10.0, 0.125],
+  // Anthropic, platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-08). Cache write
+  // is the 5-minute rate.
+  "claude-sonnet-4-6": [3.0, 15.0, 0.3, 3.75],
+  "claude-sonnet-4-5": [3.0, 15.0, 0.3, 3.75],
+  // Google Gemini API pricing page (aistudio.google.com/docs/pricing), paid tier, standard. Gemini
+  // 3.8 and 3.6 Flash are 0.75 / 3.75 (cache 0.075) through 2026-12-31 and 1.50 / 7.50 (cache
+  // 0.15) from 2027-01-01.
+  "gemini-4-carbon": [4.0, 20.0, 0.2],
+  "gemini-4-neon": [3.0, 15.0, 0.15],
+  "gemini-4-hydrogen": [1.5, 7.5, 0.075],
+  "gemini-4-argon": [4.0, 20.0, 0.2],
+  "gemini-3.8-flash": [0.75, 3.75, 0.075],
+  "gemini-3.6-flash": [0.75, 3.75, 0.075],
+  "gemini-3.5-flash-lite": [0.3, 2.5, 0.03],
+  // Google models whose prices come from OpenRouter, which matched Google's page for every model
+  // checked. Gemini 3.1 Pro is for prompts up to 200K.
+  "gemini-3.7-flash": [0.75, 3.75, 0.075],
+  "gemini-3.5-flash": [1.5, 9.0, 0.15],
+  "gemini-3.1-pro-preview": [2.0, 12.0, 0.2],
+  "gemini-3.1-flash-lite": [0.25, 1.5, 0.025],
+  "gemini-3-flash-preview": [0.5, 3.0, 0.05],
+  "gemini-2.5-flash-lite": [0.1, 0.4, 0.01],
+  // xAI, docs.grok.com/docs/models. For prompts of 200K or more every token costs double.
+  "grok-4.7": [2.0, 6.0, 0.5],
+  "grok-4.6": [2.0, 6.0, 0.5],
+  "grok-4.5": [2.0, 6.0, 0.3],
+  "grok-4.3": [1.25, 2.5, 0.2],
+  "grok-4.20": [1.25, 2.5, 0.2],
+  // Mistral, docs.mistral.ai/inference/pricing (checked 2026-12-08). The -latest aliases are left
+  // out because the page does not say what they point to.
+  "mistral-large-4": [0.7, 2.1, 0.07],
+  "mistral-large-2512": [0.5, 1.5, 0.05],
+  "mistral-small-4": [0.15, 0.6, 0.015],
+  "mistral-small-2603": [0.15, 0.6, 0.015],
+  "ministral-14b": [0.2, 0.2, 0.02],
+  "ministral-8b": [0.15, 0.15, 0.015],
+  "ministral-3b": [0.1, 0.1, 0.01],
+  "magistral-medium": [2.0, 5.0],
+  "magistral-small": [0.5, 1.5],
+  // Cohere. The pricing FAQ on cohere.com/pricing gives the older versions; Command A and Command
+  // A+ come from OpenRouter.
+  "command-a-plus": [0.3, 1.5, 0.15],
+  "command-a": [2.5, 10.0],
+  "command-r7b": [0.0375, 0.15],
+  "command-r-plus-04-2024": [3.0, 15.0],
+  "command-r-03-2024": [0.5, 1.5],
+  // DeepSeek, api-docs.deepseek.com/quick_start/pricing, peak-hour rates (off-peak is half). Old
+  // names are billed at the Flash price.
+  "deepseek-flash": [0.3, 1.2, 0.006],
+  "deepseek-v4.1-flash": [0.3, 1.2, 0.006],
+  "deepseek-v4-flash": [0.3, 1.2, 0.006],
+  "deepseek-v4-pro": [1.32, 3.96, 0.044],
+  // Z.ai GLM, docs.z.ai/guides/overview/pricing (checked 2026-12-08, USD).
+  "glm-5.4": [1.4, 4.4, 0.26],
+  "glm-5.3-flashx": [0.37, 1.25, 0.075],
+  "glm-5.3-flash": [0.15, 0.5, 0.03],
+  "glm-5.3": [1.4, 4.4, 0.26],
+  "glm-5.2": [1.4, 4.4, 0.26],
+  "glm-5.1": [1.4, 4.4, 0.26],
+  "glm-5": [1.0, 3.2, 0.2],
+  "glm-4.7-flashx": [0.07, 0.4, 0.01],
+  "glm-4.7-flash": [0.0, 0.0, 0.0],
+  "glm-4.7": [0.6, 2.2, 0.11],
+  "glm-4.6v-flashx": [0.04, 0.4, 0.004],
+  "glm-4.6v-flash": [0.0, 0.0, 0.0],
+  "glm-4.6v": [0.3, 0.9, 0.05],
+  "glm-4.6": [0.6, 2.2, 0.11],
+  "glm-4.5v": [0.6, 1.8, 0.11],
+  "glm-4.5-airx": [1.1, 4.5, 0.22],
+  "glm-4.5-air": [0.2, 1.1, 0.03],
+  "glm-4.5-x": [2.2, 8.9, 0.45],
+  "glm-4.5-flash": [0.0, 0.0, 0.0],
+  "glm-4.5": [0.6, 2.2, 0.11],
+  // MiniMax, platform.minimax.io/docs/guides/pricing-paygo (checked 2026-12-08). M3 is the
+  // standard rate for prompts up to 512K.
+  "minimax-m4": [0.8, 3.1, 0.05],
+  "minimax-m3.1-flash": [0.15, 0.6, 0.015],
+  "minimax-m3": [0.3, 1.2, 0.06],
+  // Alibaba Qwen, alibabacloud.com/help/en/model-studio/model-pricing, international (Singapore)
+  // USD, lowest prompt-size tier.
+  "qwen4-max": [1.5, 4.5],
+  "qwen3.8-max": [2.0, 6.0],
+  "qwen3.7-max": [2.5, 7.5],
+  "qwen-max": [1.6, 6.4],
+  "qwen3.8-flash": [0.15, 0.47],
+  "qwen3.7-flash": [0.03, 0.13],
+  "qwen3.6-flash": [0.25, 1.5],
+  "qwen3.5-flash": [0.1, 0.4],
+  "qwen-flash": [0.05, 0.4],
   // Prices follow platform.claude.com/docs/en/about-claude/pricing and
   // developers.openai.com/api/docs/pricing (standard tier, short context).
   "claude-fable-5-2": [8.0, 40.0, 0.2, 10.0],
@@ -24,7 +136,7 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   "claude-sonnet-5": [2.0, 10.0, 0.2, 2.5],
   "claude-haiku-5-5": [0.1, 0.5, 0.01, 0.125],
   "claude-haiku-4-5": [1.0, 5.0, 0.1, 1.25],
-  "gpt-5.6-sol": [4.0, 20.0, 0.4],
+  "gpt-5.6-sol": [5.0, 30.0, 0.5],
   "gpt-5.6-terra": [2.0, 12.0, 0.2],
   "gpt-5.6-luna": [0.2, 1.2, 0.02],
   "gpt-5.5-pro": [30.0, 180.0],
@@ -62,27 +174,24 @@ export const MODEL_PRICING: Record<string, [number, number, number?, number?]> =
   o3: [2.0, 8.0, 0.5],
   "o1-mini": [1.1, 4.4, 0.55],
   o1: [15.0, 60.0, 7.5],
-  "gemini-2.5-pro": [1.25, 10.0],
-  "gemini-2.5-flash": [0.15, 0.6],
+  "gemini-2.5-pro": [1.25, 10.0, 0.125],
+  "gemini-2.5-flash": [0.3, 2.5, 0.03],
   "gemini-2.0-flash": [0.1, 0.4],
   "gemini-1.5-pro": [1.25, 5.0],
   "gemini-1.5-flash": [0.075, 0.3],
-  "deepseek-reasoner": [0.55, 2.19],
-  "deepseek-chat": [0.14, 0.28],
-  "deepseek-coder": [0.14, 0.28],
-  "llama-4-maverick": [0.27, 0.85],
-  "llama-4-scout": [0.18, 0.59],
-  "llama-3.3-70b": [0.88, 0.88],
-  "llama-3-70b": [0.65, 2.75],
-  "llama-3-8b": [0.05, 0.2],
-  "qwen3-235b": [4.0, 16.0],
-  "qwen3-32b": [0.3, 1.2],
-  "qwen3-4b": [0.02, 0.08],
+  "deepseek-reasoner": [0.28, 0.42, 0.028],
+  "deepseek-chat": [0.28, 0.42, 0.028],
+  "deepseek-coder": [0.28, 0.42, 0.028],
+  "llama-4-maverick": [0.35, 1.0, 0.17],
+  "llama-4-scout": [0.1, 0.3],
+  "llama-3.3-70b": [0.59, 0.79, 0.295],
+  "qwen3-235b": [0.14, 0.8, 0.05],
+  "qwen3-32b": [0.08, 0.28],
   "trinity-large": [0.25, 1.0, 0.25, 0.25],
   "trinity-mini": [0.045, 0.15, 0.045, 0.045],
   "kimi-k2": [0.5, 2.8],
-  "deepseek-v3": [0.6, 1.25],
-  "deepseek-r1": [3.0, 7.0],
+  "deepseek-v3": [0.27, 1.0],
+  "deepseek-r1": [0.5, 2.15, 0.35],
   "anthropic.claude-opus-5-5": [4.0, 20.0],
   "anthropic.claude-opus-5": [5.0, 25.0],
   "anthropic.claude-opus-4-8": [5.0, 25.0],
@@ -125,6 +234,12 @@ const _TIER_WORDS = new Set([
   "large",
   "fast",
   "preview",
+  "codex",
+  "image",
+  "audio",
+  "realtime",
+  "search",
+  "live",
 ]);
 
 function prefixMatches(model: string, key: string): boolean {

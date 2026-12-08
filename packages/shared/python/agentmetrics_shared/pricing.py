@@ -13,11 +13,123 @@ logger = logging.getLogger(__name__)
 _T = tuple[float, float, Optional[float], Optional[float]]
 
 # Keys are matched by prefix, longest first, so "claude-opus-4-20250514" finds "claude-opus-4"
-# and "gpt-4o-mini" is found before "gpt-4o". Sources: docs.anthropic.com (prompt-caching),
-# openai.com/api/pricing, ai.google.dev/pricing, api-docs.deepseek.com/quick_start/pricing,
-# aws.amazon.com/bedrock/pricing
+# and "gpt-4o-mini" is found before "gpt-4o". Each block below names the vendor page its prices come
+# from. The Python SDK, the server and the TypeScript package each hold a copy of this table, and a
+# server test fails when they disagree.
+PRICE_TABLE_UPDATED = "2026-12-08"
 
 MODEL_PRICING: dict[str, _T] = {
+    # Open-weight models are sold by many providers at different prices. These are OpenRouter's
+    # listed prices on 2026-12-08, one provider's price and not a vendor list price. Moonshot's
+    # own pricing page showed no prices, and the Kimi K3 prices on OpenRouter were inconsistent,
+    # so K3 is left out.
+    "kimi-k2.7-code": (0.63, 3.50, 0.15, None),
+    "kimi-k2.6": (0.95, 4.00, 0.16, None),
+    "kimi-k2.5": (0.50, 2.50, 0.15, None),
+    # OpenAI, developers.openai.com/api/docs/pricing, standard tier, prompts up to 272K (checked
+    # 2026-12-08).
+    "gpt-6.2-astra": (8.00, 40.00, 0.40, None),
+    "gpt-6.2-sol": (2.00, 10.00, 0.10, None),
+    "gpt-6-astra": (10.00, 50.00, 1.00, None),
+    "gpt-6.1-sol": (2.00, 10.00, 0.10, None),
+    "gpt-6.1-terra": (1.00, 5.00, 0.05, None),
+    "gpt-6-sol": (2.00, 10.00, 0.20, None),
+    "gpt-6-luna": (0.10, 0.50, 0.01, None),
+    "gpt-5.3-codex": (1.75, 14.00, 0.175, None),
+    "chat-latest": (5.00, 30.00, 0.50, None),
+    "gpt-5-search-api": (1.25, 10.00, 0.125, None),
+    # OpenAI Codex models that the pricing page does not list; OpenRouter shows these prices.
+    "gpt-5.1-codex-mini": (0.25, 2.00, 0.025, None),
+    "gpt-5.1-codex": (1.25, 10.00, 0.125, None),
+    # Anthropic, platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-08). Cache
+    # write is the 5-minute rate.
+    "claude-sonnet-4-6": (3.00, 15.00, 0.30, 3.75),
+    "claude-sonnet-4-5": (3.00, 15.00, 0.30, 3.75),
+    # Google Gemini API pricing page (aistudio.google.com/docs/pricing), paid tier, standard.
+    # Gemini 3.8 and 3.6 Flash are 0.75 / 3.75 (cache 0.075) through 2026-12-31 and 1.50 / 7.50
+    # (cache 0.15) from 2027-01-01.
+    "gemini-4-carbon": (4.00, 20.00, 0.20, None),
+    "gemini-4-neon": (3.00, 15.00, 0.15, None),
+    "gemini-4-hydrogen": (1.50, 7.50, 0.075, None),
+    "gemini-4-argon": (4.00, 20.00, 0.20, None),
+    "gemini-3.8-flash": (0.75, 3.75, 0.075, None),
+    "gemini-3.6-flash": (0.75, 3.75, 0.075, None),
+    "gemini-3.5-flash-lite": (0.30, 2.50, 0.03, None),
+    # Google models whose prices come from OpenRouter, which matched Google's page for every model
+    # checked. Gemini 3.1 Pro is for prompts up to 200K.
+    "gemini-3.7-flash": (0.75, 3.75, 0.075, None),
+    "gemini-3.5-flash": (1.50, 9.00, 0.15, None),
+    "gemini-3.1-pro-preview": (2.00, 12.00, 0.20, None),
+    "gemini-3.1-flash-lite": (0.25, 1.50, 0.025, None),
+    "gemini-3-flash-preview": (0.50, 3.00, 0.05, None),
+    "gemini-2.5-flash-lite": (0.10, 0.40, 0.01, None),
+    # xAI, docs.grok.com/docs/models. For prompts of 200K or more every token costs double.
+    "grok-4.7": (2.00, 6.00, 0.50, None),
+    "grok-4.6": (2.00, 6.00, 0.50, None),
+    "grok-4.5": (2.00, 6.00, 0.30, None),
+    "grok-4.3": (1.25, 2.50, 0.20, None),
+    "grok-4.20": (1.25, 2.50, 0.20, None),
+    # Mistral, docs.mistral.ai/inference/pricing (checked 2026-12-08). The -latest aliases are
+    # left out because the page does not say what they point to.
+    "mistral-large-4": (0.70, 2.10, 0.07, None),
+    "mistral-large-2512": (0.50, 1.50, 0.05, None),
+    "mistral-small-4": (0.15, 0.60, 0.015, None),
+    "mistral-small-2603": (0.15, 0.60, 0.015, None),
+    "ministral-14b": (0.20, 0.20, 0.02, None),
+    "ministral-8b": (0.15, 0.15, 0.015, None),
+    "ministral-3b": (0.10, 0.10, 0.01, None),
+    "magistral-medium": (2.00, 5.00, None, None),
+    "magistral-small": (0.50, 1.50, None, None),
+    # Cohere. The pricing FAQ on cohere.com/pricing gives the older versions; Command A and
+    # Command A+ come from OpenRouter.
+    "command-a-plus": (0.30, 1.50, 0.15, None),
+    "command-a": (2.50, 10.00, None, None),
+    "command-r7b": (0.0375, 0.15, None, None),
+    "command-r-plus-04-2024": (3.00, 15.00, None, None),
+    "command-r-03-2024": (0.50, 1.50, None, None),
+    # DeepSeek, api-docs.deepseek.com/quick_start/pricing, peak-hour rates (off-peak is half). Old
+    # names are billed at the Flash price.
+    "deepseek-flash": (0.30, 1.20, 0.006, None),
+    "deepseek-v4.1-flash": (0.30, 1.20, 0.006, None),
+    "deepseek-v4-flash": (0.30, 1.20, 0.006, None),
+    "deepseek-v4-pro": (1.32, 3.96, 0.044, None),
+    # Z.ai GLM, docs.z.ai/guides/overview/pricing (checked 2026-12-08, USD).
+    "glm-5.4": (1.40, 4.40, 0.26, None),
+    "glm-5.3-flashx": (0.37, 1.25, 0.075, None),
+    "glm-5.3-flash": (0.15, 0.50, 0.03, None),
+    "glm-5.3": (1.40, 4.40, 0.26, None),
+    "glm-5.2": (1.40, 4.40, 0.26, None),
+    "glm-5.1": (1.40, 4.40, 0.26, None),
+    "glm-5": (1.00, 3.20, 0.20, None),
+    "glm-4.7-flashx": (0.07, 0.40, 0.01, None),
+    "glm-4.7-flash": (0.00, 0.00, 0.00, None),
+    "glm-4.7": (0.60, 2.20, 0.11, None),
+    "glm-4.6v-flashx": (0.04, 0.40, 0.004, None),
+    "glm-4.6v-flash": (0.00, 0.00, 0.00, None),
+    "glm-4.6v": (0.30, 0.90, 0.05, None),
+    "glm-4.6": (0.60, 2.20, 0.11, None),
+    "glm-4.5v": (0.60, 1.80, 0.11, None),
+    "glm-4.5-airx": (1.10, 4.50, 0.22, None),
+    "glm-4.5-air": (0.20, 1.10, 0.03, None),
+    "glm-4.5-x": (2.20, 8.90, 0.45, None),
+    "glm-4.5-flash": (0.00, 0.00, 0.00, None),
+    "glm-4.5": (0.60, 2.20, 0.11, None),
+    # MiniMax, platform.minimax.io/docs/guides/pricing-paygo (checked 2026-12-08). M3 is the
+    # standard rate for prompts up to 512K.
+    "minimax-m4": (0.80, 3.10, 0.05, None),
+    "minimax-m3.1-flash": (0.15, 0.60, 0.015, None),
+    "minimax-m3": (0.30, 1.20, 0.06, None),
+    # Alibaba Qwen, alibabacloud.com/help/en/model-studio/model-pricing, international (Singapore)
+    # USD, lowest prompt-size tier.
+    "qwen4-max": (1.50, 4.50, None, None),
+    "qwen3.8-max": (2.00, 6.00, None, None),
+    "qwen3.7-max": (2.50, 7.50, None, None),
+    "qwen-max": (1.60, 6.40, None, None),
+    "qwen3.8-flash": (0.15, 0.47, None, None),
+    "qwen3.7-flash": (0.03, 0.13, None, None),
+    "qwen3.6-flash": (0.25, 1.50, None, None),
+    "qwen3.5-flash": (0.10, 0.40, None, None),
+    "qwen-flash": (0.05, 0.40, None, None),
     # Prices follow platform.claude.com/docs/en/about-claude/pricing and
     # developers.openai.com/api/docs/pricing (standard tier, short context).
     "claude-fable-5-2": (8.00, 40.00, 0.2, 10.00),
@@ -37,7 +149,7 @@ MODEL_PRICING: dict[str, _T] = {
     "claude-sonnet-5": (2.00, 10.00, 0.2, 2.50),
     "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
     "claude-haiku-4-5": (1.00, 5.00, 0.1, 1.25),
-    "gpt-5.6-sol": (4.00, 20.00, 0.4, None),
+    "gpt-5.6-sol": (5.00, 30.00, 0.50, None),
     "gpt-5.6-terra": (2.00, 12.00, 0.2, None),
     "gpt-5.6-luna": (0.20, 1.20, 0.02, None),
     "gpt-5.5-pro": (30.00, 180.00, None, None),
@@ -73,27 +185,24 @@ MODEL_PRICING: dict[str, _T] = {
     "o3": (2.00, 8.00, 0.5, None),
     "o1-mini": (1.10, 4.40, 0.55, None),
     "o1": (15.00, 60.00, 7.50, None),
-    "gemini-2.5-pro": (1.25, 10.00, None, None),
-    "gemini-2.5-flash": (0.15, 0.60, None, None),
+    "gemini-2.5-pro": (1.25, 10.00, 0.125, None),
+    "gemini-2.5-flash": (0.30, 2.50, 0.03, None),
     "gemini-2.0-flash": (0.10, 0.40, None, None),
     "gemini-1.5-pro": (1.25, 5.00, None, None),
     "gemini-1.5-flash": (0.075, 0.30, None, None),
-    "deepseek-reasoner": (0.55, 2.19, None, None),
-    "deepseek-chat": (0.14, 0.28, None, None),
-    "deepseek-coder": (0.14, 0.28, None, None),
-    "llama-4-maverick": (0.27, 0.85, None, None),
-    "llama-4-scout": (0.18, 0.59, None, None),
-    "llama-3.3-70b": (0.88, 0.88, None, None),
-    "llama-3-70b": (0.65, 2.75, None, None),
-    "llama-3-8b": (0.05, 0.20, None, None),
-    "qwen3-235b": (4.00, 16.00, None, None),
-    "qwen3-32b": (0.30, 1.20, None, None),
-    "qwen3-4b": (0.02, 0.08, None, None),
+    "deepseek-reasoner": (0.28, 0.42, 0.028, None),
+    "deepseek-chat": (0.28, 0.42, 0.028, None),
+    "deepseek-coder": (0.28, 0.42, 0.028, None),
+    "llama-4-maverick": (0.35, 1.00, 0.17, None),
+    "llama-4-scout": (0.10, 0.30, None, None),
+    "llama-3.3-70b": (0.59, 0.79, 0.295, None),
+    "qwen3-235b": (0.14, 0.80, 0.05, None),
+    "qwen3-32b": (0.08, 0.28, None, None),
     "trinity-large": (0.25, 1.00, 0.25, 0.25),
     "trinity-mini": (0.045, 0.15, 0.045, 0.045),
     "kimi-k2": (0.50, 2.80, None, None),
-    "deepseek-v3": (0.60, 1.25, None, None),
-    "deepseek-r1": (3.00, 7.00, None, None),
+    "deepseek-v3": (0.27, 1.00, None, None),
+    "deepseek-r1": (0.50, 2.15, 0.35, None),
     "gpt-5.4-pro": (30.00, 180.00, None, None),
     "gpt-5.4": (2.50, 15.00, 0.25, None),
     "anthropic.claude-opus-5-5": (4.00, 20.00, None, None),
@@ -138,6 +247,12 @@ _TIER_WORDS = frozenset(
         "large",
         "fast",
         "preview",
+        "codex",
+        "image",
+        "audio",
+        "realtime",
+        "search",
+        "live",
     }
 )
 

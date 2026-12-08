@@ -405,7 +405,8 @@ class TestInstrument:
         t.instrument()
         assert t._otel is not None
         assert len(calls) == 1 and calls[0]["tracer_provider"] is t._otel.provider
-        assert "openai" not in libraries  # the old patch stayed off, so no call is counted twice
+        # The old patch stayed off, so no call is counted twice.
+        assert "openai" not in libraries
 
     def test_prompts_and_answers_are_hidden_before_they_leave(
         self, t, libraries, monkeypatch, exporter

@@ -1,10 +1,30 @@
 [project]
 name = "agentmetrics-shared"
 version = "0.3.0"
-requires-python = ">=3.9"
-description = "Shared event schema, pricing, and redaction for all agentmetrics integrations"
+description = "Shared event schema, model pricing and secret redaction for the AgentMetrics packages"
 readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+keywords = ["llm cost", "model pricing", "token cost", "ai agent monitoring", "agentmetrics"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/andalabx/agentmetrics"
+Repository = "https://github.com/andalabx/agentmetrics"
+Documentation = "https://github.com/andalabx/agentmetrics"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/tests"]
 
 [build-system]
 requires = ["hatchling"]
