@@ -105,6 +105,11 @@ export class HttpClient {
     this.compress = options.compress ?? false;
   }
 
+  // The server address as sent to, without a trailing slash or /v1.
+  get url(): string {
+    return this.baseUrl;
+  }
+
   fireAndForget(payload: Record<string, unknown>): void {
     const safe =
       payload["error"] != null ? { ...payload, error: sanitizeError(payload["error"]) } : payload;

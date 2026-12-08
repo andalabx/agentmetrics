@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { AgentMetrics, observeStream } from "./tracker.js";
 
 function sentEvents(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
@@ -10,9 +10,15 @@ function sentEvents(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown
   });
 }
 
+// These tests are about the built-in sender. OpenTelemetry has its own file.
 describe("AgentMetrics", () => {
+  beforeEach(() => {
+    vi.stubEnv("AGENTMETRICS_OTEL", "0");
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("reports each step and tool call as a step of the run, without counting them again", async () => {

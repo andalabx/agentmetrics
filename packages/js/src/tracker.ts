@@ -1,6 +1,8 @@
 import { resolveConnection } from "./connection";
 import { HttpClient } from "./http-client";
 import { logWarn } from "./log";
+import { Otel, otelEnabled, type Library } from "./otel";
+import { VERSION } from "./version";
 import type { AgentEndEvent } from "@agentmetrics/core";
 import { estimateCost } from "@agentmetrics/core";
 
@@ -13,6 +15,14 @@ export interface AgentMetricsOptions {
   compress?: boolean;
   // Allow plain HTTP to a host outside the local network. Default false.
   allowInsecure?: boolean;
+}
+
+// The libraries as the program imported them. A program that uses `import` holds a different copy
+// of a library than the one require() finds, so it should hand over the one it uses.
+export interface InstrumentTargets {
+  openai?: unknown;
+  anthropic?: unknown;
+  langchain?: unknown;
 }
 
 export interface TrackOptions {
@@ -73,6 +83,24 @@ const _stack: RunContext[] = [];
 
 function _getCtx(): RunContext | undefined {
   return _als ? _als.getStore() : _stack.at(-1);
+}
+
+// Plain values of a step's, a tool's or a run's metadata, as span attributes.
+function metadataAttributes(
+  metadata: Record<string, unknown> | undefined
+): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(metadata ?? {})) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      out[`agentmetrics.metadata.${key}`] = value;
+    }
+  }
+  return out;
+}
+
+// The agent of the run the program is in, so spans a library's instrumentor makes carry its name.
+export function currentAgentId(): string | undefined {
+  return _getCtx()?.agentId;
 }
 
 function _runInCtx<T>(ctx: RunContext, fn: () => T): T {
@@ -209,9 +237,21 @@ function stepEvent(
   };
 }
 
+// The client class of a library: the one the program passed in, or else what require() finds.
+function clientClass(given: unknown, name: string, property: string): ClientClass | undefined {
+  if (typeof given === "function") return given as ClientClass;
+  const mod =
+    (given as Record<string, ClientClass | undefined> | undefined) ??
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
+    (require(name) as Record<string, ClientClass | undefined>);
+  return mod[property] ?? mod["default"];
+}
+
 export class AgentMetrics {
   private _client: HttpClient | null = null;
   private _batcher: BatchSender | null = null;
+  private _otel: Otel | null = null;
+  private _exitHooked = false;
   private _sampleRate = 1.0;
   private _instrumented = false;
   private _heartbeats = new Map<string, ReturnType<typeof setInterval>>();
@@ -222,7 +262,7 @@ export class AgentMetrics {
    * Call once at startup.
    * @example
    * agentmetrics.configure({ apiKey: "am_your_key" });
-   * agentmetrics.instrument(); // optional: auto-capture OpenAI / Anthropic tokens
+   * agentmetrics.instrument({ openai: OpenAI }); // optional: capture the tokens of the libraries you pass
    */
   configure(options: AgentMetricsOptions = {}): void {
     if (this._client !== null) {
@@ -240,7 +280,45 @@ export class AgentMetrics {
       compress: options.compress ?? false,
       allowInsecure: options.allowInsecure ?? false,
     });
-    this._batcher = new BatchSender(this._client);
+    // The libraries an earlier instrument() watches stay bound to the provider they were given.
+    const keep = this._otel !== null && this._instrumented;
+    if (keep) {
+      logWarn(
+        "agentmetrics: configure() was called again after instrument(); runs keep reporting to the first configuration"
+      );
+    } else {
+      if (this._otel !== null) void this._otel.shutdown();
+      this._otel = null;
+    }
+    this._batcher = null;
+    // Runs, steps, tools and model calls go out as OpenTelemetry spans unless that is switched off
+    // (AGENTMETRICS_OTEL=0) or its packages are missing; then the built-in sender is used.
+    if (!keep && otelEnabled()) {
+      try {
+        this._otel = new Otel({
+          baseUrl: this._client.url,
+          apiKey,
+          agentOf: currentAgentId,
+          sdkVersion: VERSION,
+          sampleRate: this._sampleRate,
+          compress: options.compress ?? false,
+        });
+        this._hookExit();
+      } catch (err) {
+        logWarn(
+          `agentmetrics: OpenTelemetry could not start (${err instanceof Error ? err.message : err}); using the built-in sender`
+        );
+      }
+    }
+    if (this._otel === null) this._batcher = new BatchSender(this._client);
+  }
+
+  // Spans wait for a timer before they are sent, so a program that simply ends would lose the last
+  // ones.
+  private _hookExit(): void {
+    if (this._exitHooked) return;
+    this._exitHooked = true;
+    process.on("beforeExit", () => void this._otel?.flush());
   }
 
   // A program that never calls configure() still reports when the environment or the file holds a
@@ -253,20 +331,59 @@ export class AgentMetrics {
     return this._client !== null;
   }
 
-  instrument(): void {
+  instrument(targets: InstrumentTargets = {}): void {
     if (this._instrumented) return;
     this._instrumented = true;
-    this._patchOpenAI();
-    this._patchAnthropic();
+    // A program that never called configure() may still be configured by its environment.
+    void this.isConfigured;
+    // Exactly one path watches a library, or its calls would be counted twice: OpenTelemetry when
+    // its package is installed, the older patch when it is not.
+    if (!this._watch("openai", targets.openai)) this._patchOpenAI(targets.openai);
+    if (!this._watch("anthropic", targets.anthropic)) this._patchAnthropic(targets.anthropic);
+    this._watch("langchain", targets.langchain);
+  }
+
+  private _watch(library: Library, given: unknown): boolean {
+    if (this._otel === null) return false;
+    try {
+      return this._otel.instrument(library, given);
+    } catch (err) {
+      logWarn(
+        `agentmetrics: OpenTelemetry could not watch ${library} (${err instanceof Error ? err.message : err}); trying the built-in patch`
+      );
+      return false;
+    }
+  }
+
+  // One model call, from an older patch. With OpenTelemetry it is a span under the run.
+  private _usage(
+    ctx: RunContext | undefined,
+    model: string | undefined,
+    input: number,
+    output: number,
+    cacheRead = 0,
+    cacheWrite = 0
+  ): void {
+    if (this._otel !== null) {
+      this._otel.modelCall(model, input, output, cacheRead, cacheWrite);
+      return;
+    }
+    if (!ctx) return;
+    ctx.inputTokens += input;
+    ctx.outputTokens += output;
+    ctx.cacheReadTokens += cacheRead;
+    ctx.cacheWriteTokens += cacheWrite;
+    ctx.llmCalls += 1;
+    if (!ctx.model && model) ctx.model = model;
   }
 
   // The SDKs hang their resources (chat.completions, messages) on each client instance, not on
   // the class prototype, so the class to patch is found through a throwaway instance.
-  private _patchOpenAI(): void {
+  private _patchOpenAI(given?: unknown): void {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
-      const mod = require("openai") as { OpenAI?: ClientClass; default?: ClientClass };
-      const Cls = mod.OpenAI ?? mod.default;
+      const Cls = clientClass(given, "openai", "OpenAI");
       if (!Cls) return;
       const resource = new Cls({ apiKey: "agentmetrics-probe" })["chat"]?.["completions"];
       if (!resource) return;
@@ -287,22 +404,18 @@ export class AgentMetrics {
               if (chunk.usage) usage = chunk.usage;
             },
             () => {
-              if (!ctx) return;
-              ctx.inputTokens += usage?.prompt_tokens ?? 0;
-              ctx.outputTokens += usage?.completion_tokens ?? 0;
-              ctx.llmCalls += 1;
-              if (!ctx.model && req.model) ctx.model = req.model;
+              self._usage(ctx, req.model, usage?.prompt_tokens ?? 0, usage?.completion_tokens ?? 0);
             }
           );
           return result;
         }
-        if (ctx) {
-          const res = result as { usage?: { prompt_tokens?: number; completion_tokens?: number } };
-          ctx.inputTokens += res.usage?.prompt_tokens ?? 0;
-          ctx.outputTokens += res.usage?.completion_tokens ?? 0;
-          ctx.llmCalls += 1;
-          if (!ctx.model && req?.model) ctx.model = req.model;
-        }
+        const res = result as { usage?: { prompt_tokens?: number; completion_tokens?: number } };
+        self._usage(
+          ctx,
+          req?.model,
+          res.usage?.prompt_tokens ?? 0,
+          res.usage?.completion_tokens ?? 0
+        );
         return result;
       };
     } catch {
@@ -310,14 +423,11 @@ export class AgentMetrics {
     }
   }
 
-  private _patchAnthropic(): void {
+  private _patchAnthropic(given?: unknown): void {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
-      const mod = require("@anthropic-ai/sdk") as {
-        Anthropic?: ClientClass;
-        default?: ClientClass;
-      };
-      const Cls = mod.Anthropic ?? mod.default;
+      const Cls = clientClass(given, "@anthropic-ai/sdk", "Anthropic");
       if (!Cls) return;
       const resource = new Cls({ apiKey: "agentmetrics-probe" })["messages"];
       if (!resource) return;
@@ -341,26 +451,27 @@ export class AgentMetrics {
               }
             },
             () => {
-              if (!ctx) return;
-              ctx.inputTokens += seen.input_tokens ?? 0;
-              ctx.outputTokens += seen.output_tokens ?? 0;
-              ctx.cacheReadTokens += seen.cache_read_input_tokens ?? 0;
-              ctx.cacheWriteTokens += seen.cache_creation_input_tokens ?? 0;
-              ctx.llmCalls += 1;
-              if (!ctx.model && req.model) ctx.model = req.model;
+              self._usage(
+                ctx,
+                req.model,
+                seen.input_tokens ?? 0,
+                seen.output_tokens ?? 0,
+                seen.cache_read_input_tokens ?? 0,
+                seen.cache_creation_input_tokens ?? 0
+              );
             }
           );
           return result;
         }
-        if (ctx) {
-          const res = result as { usage?: AnthropicUsage };
-          ctx.inputTokens += res.usage?.input_tokens ?? 0;
-          ctx.outputTokens += res.usage?.output_tokens ?? 0;
-          ctx.cacheReadTokens += res.usage?.cache_read_input_tokens ?? 0;
-          ctx.cacheWriteTokens += res.usage?.cache_creation_input_tokens ?? 0;
-          ctx.llmCalls += 1;
-          if (!ctx.model && req?.model) ctx.model = req.model;
-        }
+        const res = result as { usage?: AnthropicUsage };
+        self._usage(
+          ctx,
+          req?.model,
+          res.usage?.input_tokens ?? 0,
+          res.usage?.output_tokens ?? 0,
+          res.usage?.cache_read_input_tokens ?? 0,
+          res.usage?.cache_creation_input_tokens ?? 0
+        );
         return result;
       };
     } catch {
@@ -382,8 +493,15 @@ export class AgentMetrics {
     fn: () => T | Promise<T>,
     options?: { stepType?: string; metadata?: Record<string, unknown> }
   ): Promise<T> {
-    const start = performance.now();
     const ctx = _getCtx();
+    if (this._otel !== null && ctx) {
+      const attributes = {
+        "agentmetrics.step_type": options?.stepType ?? "custom",
+        ...metadataAttributes(options?.metadata),
+      };
+      return this._otel.span(name, attributes, () => fn());
+    }
+    const start = performance.now();
     let status: "success" | "failed" = "success";
     try {
       return await fn();
@@ -410,8 +528,16 @@ export class AgentMetrics {
     fn: () => T | Promise<T>,
     options?: { metadata?: Record<string, unknown> }
   ): Promise<T> {
-    const start = performance.now();
     const ctx = _getCtx();
+    if (this._otel !== null && ctx) {
+      const attributes = {
+        "openinference.span.kind": "TOOL",
+        "tool.name": name,
+        ...metadataAttributes(options?.metadata),
+      };
+      return this._otel.span(name, attributes, () => fn());
+    }
+    const start = performance.now();
     let status: "success" | "failed" = "success";
     try {
       return await fn();
@@ -447,11 +573,14 @@ export class AgentMetrics {
         );
         return (await fn(...args)) as Awaited<ReturnType<T>>;
       }
-      const effectiveRate = opts.sampleRate ?? self._sampleRate;
-      if (Math.random() > effectiveRate) {
+      // With OpenTelemetry the provider samples the run, so the model calls inside it follow.
+      if (self._otel === null && Math.random() > (opts.sampleRate ?? self._sampleRate)) {
         return (await fn(...args)) as Awaited<ReturnType<T>>;
       }
       const parentCtx = _getCtx();
+      if (self._otel !== null) {
+        return (await self._trackOtel(opts, () => fn(...args))) as Awaited<ReturnType<T>>;
+      }
       const ctx: RunContext = {
         traceId: _randomUUID(),
         agentId: opts.agentId,
@@ -538,8 +667,45 @@ export class AgentMetrics {
     };
   }
 
+  // The run is the root span, and everything inside it (steps, tools, model calls) nests under it.
+  // Scores ride on the root span.
+  private async _trackOtel(opts: TrackOptions, run: () => unknown): Promise<unknown> {
+    const otel = this._otel as Otel;
+    const ctx: RunContext = {
+      traceId: _randomUUID(),
+      agentId: opts.agentId,
+      steps: [],
+      tools: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      llmCalls: 0,
+      scores: {},
+      model: undefined,
+    };
+    const attributes: Record<string, string | number | boolean> = {
+      "agentmetrics.agent_id": opts.agentId,
+      "openinference.span.kind": "AGENT",
+      "agentmetrics.sdk_version": VERSION,
+    };
+    Object.assign(attributes, metadataAttributes(opts.metadata));
+    // The provider samples the run, so the model calls inside it follow the same decision.
+    if (opts.sampleRate !== undefined) attributes["agentmetrics.sample_rate"] = opts.sampleRate;
+    return otel.span(opts.agentId, attributes, async (span) => {
+      try {
+        return await _runInCtx(ctx, run);
+      } finally {
+        for (const [name, value] of Object.entries(ctx.scores)) {
+          span.setAttribute(`agentmetrics.score.${name}`, value);
+        }
+      }
+    });
+  }
+
   // Returns the current trace ID from inside a tracked function.
   get traceId(): string | undefined {
+    if (this._otel !== null) return _getCtx() ? this._otel.currentTraceId() : undefined;
     return _getCtx()?.traceId;
   }
 
@@ -586,6 +752,7 @@ export class AgentMetrics {
 
   // Flush all buffered events. Call before process.exit().
   async flush(): Promise<void> {
+    if (this._otel !== null) await this._otel.flush();
     if (this._batcher) await this._batcher.drain();
   }
 }

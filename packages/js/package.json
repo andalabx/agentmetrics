@@ -48,14 +48,33 @@
   },
   "homepage": "https://github.com/andalabx/agentmetrics",
   "engines": {
-    "node": ">=18"
+    "node": "^18.19.0 || >=20.6.0"
+  },
+  "dependencies": {
+    "@arizeai/openinference-instrumentation-anthropic": "^1.0.8",
+    "@arizeai/openinference-instrumentation-openai": "^4.7.2",
+    "@opentelemetry/api": "~1.9.0",
+    "@opentelemetry/context-async-hooks": "^2.8.0",
+    "@opentelemetry/exporter-trace-otlp-http": "~0.300.0",
+    "@opentelemetry/resources": "^2.8.0",
+    "@opentelemetry/sdk-trace-base": "^2.8.0"
+  },
+  "peerDependencies": {
+    "@arizeai/openinference-instrumentation-langchain": "^4.2.5"
+  },
+  "peerDependenciesMeta": {
+    "@arizeai/openinference-instrumentation-langchain": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@agentmetrics/core": "workspace:*",
+    "@anthropic-ai/sdk": "^1.18.0",
     "@types/node": "^22.20.7",
     "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.75.0",
     "eslint": "^9.39.5",
+    "openai": "^6.49.0",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"

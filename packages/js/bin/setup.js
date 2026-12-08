@@ -300,7 +300,7 @@ async function nodeOnly(deps, opts) {
     );
   }
   log(
-    'Add to your agent:\n      import agentmetrics from "agentmetrics";\n      agentmetrics.configure();\n      agentmetrics.instrument();'
+    'Add to your agent:\n      import agentmetrics from "agentmetrics";\n      import OpenAI from "openai"; // the libraries you use\n      agentmetrics.configure();\n      agentmetrics.instrument({ openai: OpenAI }); // also anthropic: Anthropic'
   );
   log("A test run named agentmetrics-setup was sent. It should appear under Traces.");
   return 0;

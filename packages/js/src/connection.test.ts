@@ -67,6 +67,7 @@ describe("the connection", () => {
 
 describe("the SDK with no options", () => {
   it("configures itself from the file", async () => {
+    vi.stubEnv("AGENTMETRICS_OTEL", "0");
     writeFileSync(file, JSON.stringify({ url: "http://localhost:8099", api_key: "from-file" }));
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
