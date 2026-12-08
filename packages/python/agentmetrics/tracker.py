@@ -18,7 +18,8 @@ from agentmetrics_shared import estimate_cost as _shared_estimate_cost
 from agentmetrics.connection import resolve
 from agentmetrics.http_client import HttpClient
 
-_TOOL_LOOP_THRESHOLD = 3  # consecutive identical tool calls marks run as failed
+# consecutive identical tool calls marks run as failed
+_TOOL_LOOP_THRESHOLD = 3
 
 # Module-level lock to prevent monkey-patch race conditions
 _PATCH_LOCK = threading.Lock()

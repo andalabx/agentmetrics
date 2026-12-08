@@ -7,12 +7,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
 
-# An extra key for a workspace, limited to one scope: "read" (every GET except the key and audit
-# endpoints), "ingest" (sending events only) or "admin" (everything). The key that was created
-# with the workspace is not a row here; it stays an admin key, so nothing that already works
-# stops working. Only a hash is kept. The table is access_keys because the first migration
-# already made an unused api_keys table with other columns. PostgreSQL gets this one from
-# migration 022; SQLite builds it from here.
+# An extra key for a workspace, limited to one scope: "read" (every GET except keys and the audit
+# log), "ingest" (send events only) or "admin" (everything). Only a hash is kept. The key made with
+# the workspace is not a row here and stays an admin key. The table is access_keys because an unused
+# api_keys table with other columns already exists. PostgreSQL gets it from migration 022; SQLite
+# builds it from here.
 class ApiKey(Base):
     __tablename__ = "access_keys"
 

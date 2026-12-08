@@ -37,10 +37,12 @@ class TestPrograms:
         other.chmod(0o755)
         s = make(tmp_path, env={"PATH": str(on_path)})
         assert s.which("mytool") == str(tool)
-        assert s.which("othertool") == str(other)  # not on PATH, but where installers put it
+        # not on PATH, but where installers put it
+        assert s.which("othertool") == str(other)
         assert s.which("nothing-like-this") is None
         windows = System(home=tmp_path, platform="win32", env={"PATH": ""})
-        assert windows.which("othertool") is None  # the install-folder fallback is not for Windows
+        # the install-folder fallback is not for Windows
+        assert windows.which("othertool") is None
 
     def test_run_captures_output_the_exit_code_and_the_environment(self, tmp_path):
         s = make(tmp_path)
@@ -168,7 +170,8 @@ class TestHttp:
     def test_parse(self):
         assert _parse(b"") is None and _parse(b"  ") is None
         assert _parse(b'{"a": 1}') == {"a": 1} and _parse(b"words") == "words"
-        assert _parse(b"\xff\xfe") is not None  # bad bytes never raise
+        # bad bytes never raise
+        assert _parse(b"\xff\xfe") is not None
 
 
 class TestAsking:

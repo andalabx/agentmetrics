@@ -28,6 +28,8 @@ def _iso(value: object) -> str | None:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
+# Redaction audit: policy versions in use, platform mix, and recent runs flagged for review (debug
+# mode, missing policy version or unknown platform).
 @router.get("")
 def get_audit_stream(
     window_hours: int = Query(default=168, ge=1, le=2160),
@@ -36,17 +38,6 @@ def get_audit_stream(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Security audit stream for redaction policy usage.
-
-    Returns a summary of redaction policy versions, platform distribution,
-    and a list of recent runs flagged for security review (debug mode, missing
-    policy version, or unknown platform).
-
-    window_hours - look-back window in hours (1-2160, default 168 = 7 days).
-    agent_id    - filter to a specific agent (optional).
-    limit       - max number of flagged events to return (1-1000, default 100).
-    """
     org_id = id_param(org.id)
     try:
         # agent_filter interpolates only the hardcoded string "AND agent_id = :agent_id"

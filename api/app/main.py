@@ -45,7 +45,8 @@ from app.worker import start_worker, stop_worker
 logger = logging.getLogger("agentmetrics")
 
 
-_MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024  # 10 MB
+# 10 MB
+_MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024
 
 
 # Inflates gzip while never holding more than limit + 1 bytes of output, so a small body that
@@ -128,7 +129,8 @@ def _configure_logging() -> None:
     root = logging.getLogger()
     root.setLevel(logging.INFO)
     root.handlers = [handler]
-    logging.getLogger("uvicorn.access").propagate = False  # we log requests ourselves
+    # we log requests ourselves
+    logging.getLogger("uvicorn.access").propagate = False
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
     # httpx logs the full URL of every request at INFO. Slack and Discord webhook URLs and
     # Telegram bot tokens are secrets that live in the URL, so keep that out of the logs.
@@ -408,7 +410,8 @@ def _print_key_banner(raw_key: str) -> None:
         try:
             key_file.chmod(0o600)
         except OSError:
-            pass  # best-effort; write succeeded, permissions may vary on some systems
+            # best-effort; write succeeded, permissions may vary on some systems
+            pass
     except OSError:
         key_file = None
 

@@ -1,10 +1,6 @@
-# The second set of recommendations: tools, versions, hosts, subagents, loops, context, personal
-# data, outliers, the slowest step and the retention period.
-#
-# They follow the same plan as recommendation_rules: a rule reads this week, the week before and
-# the last 24 hours of one agent's runs, raises a Finding while the problem is there, and says
-# how things look now once it has cleared. A rule that tracks several things at once (tools,
-# versions, hosts) returns one finding or cleared note for each.
+# More recommendations, following the plan of recommendation_rules: tools, versions, hosts,
+# subagents, loops, context, personal data, outliers, the slowest step and retention. A rule that
+# tracks several things (tools, versions, hosts) returns one finding or cleared note for each.
 
 import statistics
 from collections import Counter, defaultdict
@@ -376,7 +372,8 @@ def cost_per_run_up(a: AgentWindows, now: datetime) -> Result:
     if w.runs < 20 or p.runs < 20 or p.cost <= 0 or w.cost <= 0:
         return None
     if w.cost >= p.cost * 1.5 and w.cost - p.cost >= 1.0:
-        return None  # "Bring down the spend" already covers this
+        # "Bring down the spend" already covers this
+        return None
     avg_w, avg_p = w.cost / w.runs, p.cost / p.runs
     tokens_w, tokens_p = w.input_tokens / w.runs, p.input_tokens / p.runs
     if avg_w < avg_p * 1.4 or tokens_p <= 0 or tokens_w < tokens_p * 1.2:
@@ -419,7 +416,8 @@ def slow_outliers(a: AgentWindows, now: datetime) -> Result:
     pd = p.durations
     before = _p95(pd) if len(pd) >= 10 else None
     if before is not None and top >= 1.5 * before and top >= 10_000:
-        return None  # "Speed up" already covers this
+        # "Speed up" already covers this
+        return None
     day_top = _p95(d.durations) if len(d.durations) >= 3 else None
     if day_top is not None and day_top < 3 * max(median, 1):
         return "The slowest runs are back near the median."

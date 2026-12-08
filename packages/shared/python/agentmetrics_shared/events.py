@@ -83,14 +83,8 @@ class AgentEndEvent:
 
     metadata: dict[str, Any] = field(default_factory=dict)
 
-    # Return a wire-format dict for this event.
-    #
-    #         Always-included fields: event_id, trace_id, ts, event_name, agent_id,
-    #         platform, status, redaction_policy_version, tool_calls, tool_errors,
-    #         tool_names, input_tokens, output_tokens, duration_ms.
-    #
-    #         Optional fields are included only when non-None / non-empty / non-zero.
-    #         total_tokens is computed when any token count > 0.
+    # The wire-format dict for this event. Optional fields appear only when set (non-zero, non-empty);
+    # total_tokens is added when any token count is above 0.
     def to_payload(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "event_id": self.event_id,

@@ -103,7 +103,8 @@ def test_an_unreachable_server_never_blocks_and_drops_after_retries(monkeypatch)
 
 def test_a_full_queue_drops_new_events_instead_of_blocking():
     cfg = Config(api_key="am_test_key_1234567890", queue_size=100)
-    t = Transport(cfg)  # never started, so nothing drains the queue
+    # never started, so nothing drains the queue
+    t = Transport(cfg)
     for i in range(130):
         t.emit({"n": i})
     assert t.dropped == 30

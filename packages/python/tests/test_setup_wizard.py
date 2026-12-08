@@ -20,7 +20,6 @@ def scopes(s: FakeSystem) -> list[str]:
     return sorted(v for k, v in s.keys.items() if k != MAIN_KEY)
 
 
-# 1 + 2: a new machine, the server and a Python or JavaScript agent
 def test_new_machine_python_agent_with_server(tmp_path):
     s = FakeSystem(tmp_path)
     (s.cwd / "requirements.txt").write_text("openai\n")
@@ -28,7 +27,8 @@ def test_new_machine_python_agent_with_server(tmp_path):
     assert s.server_up
     saved = connection(tmp_path)
     assert saved["url"] == URL
-    assert s.keys[saved["api_key"]] == "ingest"  # the agent never holds the main key
+    # the agent never holds the main key
+    assert s.keys[saved["api_key"]] == "ingest"
     assert saved["api_key"] != MAIN_KEY
     assert s.events and s.events[0]["agent_id"] == "agentmetrics-setup"
     assert "agentmetrics.configure()" in s.text()
@@ -48,7 +48,6 @@ def test_new_machine_js_agent_installs_with_detected_manager(tmp_path):
     assert 'import agentmetrics from "agentmetrics"' in s.text()
 
 
-# 3: not enough to run a server
 def test_old_python_gets_a_private_python_for_the_server(tmp_path):
     s = FakeSystem(tmp_path, python=(3, 9))
     assert run(Options(yes=True, agents=["python"]), s) == 0
@@ -56,7 +55,8 @@ def test_old_python_gets_a_private_python_for_the_server(tmp_path):
     venv_call = next(
         r for r in s.runs if r[1:3] == ["-m", "venv"] and r[0] == "/fake/private/python3.12"
     )
-    assert venv_call  # the server's environment was made with the private Python
+    # the server's environment was made with the private Python
+    assert venv_call
 
 
 def test_private_python_uses_uv_from_the_path_when_there(tmp_path):
@@ -106,7 +106,6 @@ def test_busy_port_suggests_a_free_one(tmp_path):
     assert "--port 8101" in s.text() and not s.server_up
 
 
-# 4: the server is somewhere else
 def test_server_elsewhere_connects_only(tmp_path):
     s = FakeSystem(tmp_path)
     s.start_server()
@@ -134,7 +133,6 @@ def test_old_server_without_key_api_falls_back_with_a_warning(tmp_path):
     assert connection(tmp_path)["api_key"] == MAIN_KEY
 
 
-# 5: Hermes
 def test_hermes_connects_with_ingest_key_and_never_touches_other_settings(tmp_path):
     s = FakeSystem(tmp_path, programs=["hermes"])
     (tmp_path / ".hermes").mkdir()
@@ -167,7 +165,6 @@ def test_hermes_failure_is_reported_not_swallowed(tmp_path):
     assert "no network" in s.text()
 
 
-# 6: OpenClaw
 def test_openclaw_writes_entry_and_restarts_gateway(tmp_path):
     s = FakeSystem(tmp_path, programs=["openclaw"])
     cfg = tmp_path / ".openclaw"
@@ -194,7 +191,6 @@ def test_openclaw_broken_json_is_left_alone(tmp_path):
     assert (cfg / "openclaw.json").read_text() == "{ nope"
 
 
-# 7: MCP
 def test_mcp_wires_hermes_with_a_read_key_and_checks_it(tmp_path):
     s = FakeSystem(tmp_path, programs=["hermes"])
     s.start_server()
@@ -278,7 +274,6 @@ def test_mcp_on_a_server_without_mcp_fails_the_check(tmp_path):
     assert "MCP" in s.text()
 
 
-# 8: Docker
 def test_docker_compose_when_python_is_too_old(tmp_path):
     s = FakeSystem(tmp_path, programs=["docker"], python=(3, 9))
     (s.cwd / "docker-compose.yml").write_text("services: {}\n")
@@ -330,7 +325,6 @@ def test_python_dash_m_agentmetrics_works():
     assert runpy.run_module("agentmetrics.__main__", run_name="not_main")["main"]
 
 
-# 9: running again changes nothing
 def test_second_run_is_idempotent(tmp_path):
     s = FakeSystem(tmp_path, programs=["hermes"])
     (tmp_path / ".hermes").mkdir()
@@ -344,7 +338,8 @@ def test_second_run_is_idempotent(tmp_path):
     assert len(s.keys) == keys
     assert not [r for r in s.runs if r[0] == "hermes" and r[1] != "config"] or True
     assert not [r for r in s.runs if r[:3] == ["hermes", "config", "set"]]
-    assert sets  # the first run did set things
+    # the first run did set things
+    assert sets
     assert not [r for r in s.runs if r[0] == "spawn"]
     assert not list(
         (tmp_path / ".config" / "agentmetrics").glob("connection.json.agentmetrics-bak-*")
@@ -394,7 +389,6 @@ def test_nothing_to_do_says_so(tmp_path):
     assert "Nothing to do" in s.text()
 
 
-# 10: no terminal
 def test_no_terminal_and_no_flags_asks_for_flags(tmp_path):
     s = FakeSystem(tmp_path, interactive=False)
     assert run(Options(), s) == 2
@@ -420,11 +414,11 @@ def test_other_program_on_the_port_is_not_overwritten(tmp_path):
     assert "not AgentMetrics" in s.text() or "other than AgentMetrics" in s.text()
 
 
-# interactive questions
 def test_interactive_choices_drive_the_plan(tmp_path):
     s = FakeSystem(tmp_path, interactive=True)
     (s.cwd / "requirements.txt").write_text("anthropic\n")
-    s.answers = [True]  # the only question is "Go ahead?"
+    # the only question is "Go ahead?"
+    s.answers = [True]
     assert run(Options(), s) == 0
     assert s.server_up and scopes(s) == ["ingest"] and not s.answers
 
@@ -447,7 +441,6 @@ def test_interactive_no_changes_when_declined(tmp_path):
     assert not s.server_up and "Nothing was changed" in s.text()
 
 
-# 11: Windows
 def test_windows_saves_connection_under_appdata(tmp_path):
     s = FakeSystem(tmp_path, platform="win32")
     s.env["APPDATA"] = str(tmp_path / "AppData" / "Roaming")

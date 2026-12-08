@@ -13,14 +13,18 @@ _SECRET_PATTERNS = [
 
 
 class EventCreate(BaseModel):
-    event_id: str | None = Field(None, max_length=64)  # UUID v4, used for idempotency on retry
+    # UUID v4, used for idempotency on retry
+    event_id: str | None = Field(None, max_length=64)
     trace_id: str = Field(..., max_length=255)
     session_id: str | None = Field(None, max_length=255)
     run_id: str | None = Field(None, max_length=255)
     agent_id: str = Field(..., max_length=255)
-    platform: str | None = Field(None, max_length=64)  # "openclaw" | "python" | "javascript"
-    event_name: str | None = Field(None, max_length=128)  # "agent_end" | "session_metrics" etc.
-    ts: int | None = None  # Unix ms timestamp from client
+    # "openclaw" | "python" | "javascript"
+    platform: str | None = Field(None, max_length=64)
+    # "agent_end" | "session_metrics" etc.
+    event_name: str | None = Field(None, max_length=128)
+    # Unix ms timestamp from client
+    ts: int | None = None
     status: Literal["success", "failed", "timeout", "killed", "cancelled"]
     duration_ms: float | None = Field(None, ge=0)
     cost_usd: float = Field(0.0, ge=0)

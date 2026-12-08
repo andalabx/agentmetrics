@@ -1,15 +1,7 @@
-# Recommendations: stored, with a status that survives refreshes.
-#
-# recommendation_rules finds what to flag from the last 7 days of runs. This module keeps one
-# row per (agent, kind, subject) and moves it through its life:
-#
-#   open -> in_progress (you followed its button) -> done (the problem went away)
-#   open -> snoozed (hidden for a while) -> open again if it still applies
-#   open -> dismissed (hidden until the problem goes away and comes back)
-#
-# Everything that is not a plain column lives in the row's metadata JSON, so no schema change
-# is needed. A row only moves to done after two checks in a row without the problem, so one
-# quiet hour does not close it.
+# Recommendations, stored with a status that survives refreshes: one row per (agent, kind, subject).
+# open -> in_progress (you followed its button) -> done (the problem went away, after two quiet checks);
+# open -> snoozed -> open again if it still applies; open -> dismissed until the problem comes back.
+# Anything that is not a plain column lives in the row's metadata JSON, so no schema change is needed.
 
 import logging
 import uuid

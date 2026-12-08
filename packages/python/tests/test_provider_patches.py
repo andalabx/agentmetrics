@@ -411,7 +411,8 @@ class TestFrameworks:
         )
         handler.on_llm_end(SimpleNamespace(generations=[[generation], [SimpleNamespace()]]))
         assert seen.calls == [(("m", 5, 2), {})]
-        handler.on_llm_end(SimpleNamespace())  # a response of an unexpected shape does not raise
+        # a response of an unexpected shape does not raise
+        handler.on_llm_end(SimpleNamespace())
         assert len(seen.calls) == 1
 
     def test_langchain_still_patches_when_the_manager_refuses_a_handler(self, fakes):

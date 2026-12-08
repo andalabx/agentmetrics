@@ -54,16 +54,14 @@ def update_me(
     )
 
 
+# Invalidate the current API key and issue a new one. The new raw key is returned exactly once —
+# store it immediately.
 @router.post("/rotate-key", response_model=RotateKeyResponse)
 def rotate_key(
     request: Request,
     org: Organization = Depends(get_current_org_from_api_key),
     db: Session = Depends(get_db),
 ) -> RotateKeyResponse:
-    """
-    Invalidate the current API key and issue a new one.
-    The new raw key is returned exactly once — store it immediately.
-    """
     raw_key = "am_" + secrets.token_urlsafe(32)
     org.sdk_key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
     audit_log.record(db, org, "api_key.rotated", "organization", str(org.id), None, request)

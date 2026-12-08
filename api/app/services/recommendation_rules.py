@@ -1,11 +1,7 @@
-# What AgentMetrics can tell you to do, found from the last 7 days of runs.
-#
-# Every rule looks at three windows of one agent's runs: this week, the week before it, and the
-# last 24 hours. A rule fires on the weeks and then checks the last 24 hours to see whether the
-# problem is already gone, so a fix shows up the next day instead of a week later.
-#
-# A rule returns a Finding while the problem is there, a short note about how things look now
-# when it has cleared (shown on the Done tab), or None when it has nothing to say.
+# Finds what to recommend from the last 7 days of runs. A rule compares one agent's runs this week,
+# the week before and the last 24 hours, so a fix shows up the next day instead of a week later. It
+# returns a Finding while the problem is there, a short note once it has cleared (shown on the Done
+# tab), or None.
 
 import json
 import re
@@ -36,8 +32,10 @@ SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 @dataclass
 class Finding:
     type: str
-    area: str  # Reliability | Cost | Speed | Safety | Setup
-    severity: str  # high | medium | low
+    # Reliability | Cost | Speed | Safety | Setup
+    area: str
+    # high | medium | low
+    severity: str
     agent_id: str | None
     title: str
     summary: str

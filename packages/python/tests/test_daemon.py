@@ -45,7 +45,8 @@ def test_launchd_plist_holds_no_credentials(tmp_path):
     plist = daemon._launchd_plist("/opt/am dir/agentmetrics-server", 8099, env_file)
     assert "s3cr3t" not in plist and "--database-url" not in plist
     assert "/bin/sh" in plist and "server.env" in plist
-    assert "'/opt/am dir/agentmetrics-server'" in plist  # quoted for the shell
+    # quoted for the shell
+    assert "'/opt/am dir/agentmetrics-server'" in plist
 
 
 def test_systemd_unit_reads_credentials_from_the_env_file(tmp_path):

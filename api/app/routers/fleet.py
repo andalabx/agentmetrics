@@ -72,12 +72,12 @@ def _compute_fleet_score(
     }
 
 
+# Health Score (0-100) with component breakdown.
 @router.get("/health")
 def get_fleet_health(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Health Score (0-100) with component breakdown."""
     org_id = str(org.id)
 
     try:
@@ -278,12 +278,12 @@ def _briefing_sql_parts() -> tuple[str, str]:
     return interval_hours_ago(24), "kind = 'run'"
 
 
+# Template-generated morning briefing narrative.
 @router.get("/briefing")
 def get_fleet_briefing(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Template-generated morning briefing narrative."""
     # SQLite stores UUIDs as dashless hex; raw SQL must use the same form to match rows.
     org_id = org.id.hex if IS_SQLITE else str(org.id)
     _SINCE_24H, _NOT_SESSION_METRICS = _briefing_sql_parts()

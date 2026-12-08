@@ -60,27 +60,21 @@ def ingest_activity(
     return {"ok": True}
 
 
+# Exchange a JWT for a 30-second single-use SSE ticket, keeping JWTs out of URLs.
 @router.post("/ticket", status_code=201)
 def create_sse_ticket(
     org: Organization = Depends(get_current_org_from_jwt),
 ) -> dict[str, Any]:
-    """Exchange a JWT for a 30-second single-use SSE ticket, keeping JWTs out of URLs."""
     return {"ticket": _issue_ticket(str(org.id))}
 
 
+# SSE stream of real-time activity for the dashboard. It authenticates with a short-lived single-use
+# ticket, not a JWT, to keep credentials out of access logs. On connect it replays the last 200 events.
 @router.get("/live")
 async def stream_live(
     ticket: str = Query(..., description="Single-use SSE ticket from POST /activity/ticket"),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    """
-    SSE endpoint - streams real-time activity events to the dashboard.
-
-    Authenticated via a short-lived single-use ticket (not a JWT) to keep
-    credentials out of server access logs and CDN request logs.
-
-    On connect: replays the 200 most recent events for this org.
-    """
     org_id = _consume_ticket(ticket)
     if not org_id:
         raise HTTPException(status_code=401, detail="Invalid or expired ticket")

@@ -1,16 +1,8 @@
-# What an ingested event *is*: a run, a step inside a run, or a note.
-#
-# Collectors report lifecycle hooks, LLM calls, tool calls and whole-run summaries through the
-# same endpoint. Counting every one of them as a run inflated run counts and tripled cost, so each
-# event gets a kind and only runs are counted:
-#
-#   run   one finished run of an agent (carries the totals: duration, tokens, cost, steps)
-#   span  a step inside a run (an LLM call, a tool call, a subagent); shown in the trace view
-#   note  something that is not part of a run (a session starting, a gateway reconnecting, an
-#         audit record); shown on the timeline but never counted
-#
-# A collector may send `kind` itself. Otherwise it is inferred from the event name, and an event
-# with no name or an unknown name is a run, which is what every SDK that predates this did.
+# What an ingested event is: a `run` (a finished run, carrying the totals), a `span` (a step inside
+# a run: an LLM call, a tool call, a subagent) or a `note` (not part of a run, shown on the timeline
+# and never counted). Only runs are counted, because counting every hook as a run inflated run counts
+# and tripled cost. A collector may send `kind`; otherwise it is inferred from the event name, and an
+# unknown or missing name is a run, as it was before kinds existed.
 
 from typing import Literal
 

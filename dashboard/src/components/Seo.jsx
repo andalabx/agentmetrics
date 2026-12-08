@@ -108,7 +108,8 @@ export default function Seo({
   description = DEFAULT_DESCRIPTION,
   keywords = DEFAULT_KEYWORDS,
   path = "/",
-  robots = "noindex,nofollow", // self-hosted dashboard should not be indexed
+  // self-hosted dashboard should not be indexed
+  robots = "noindex,nofollow",
 }) {
   useEffect(() => {
     const href = `${BASE_URL}${path}`;

@@ -23,7 +23,8 @@ router = APIRouter(prefix="/infra", tags=["infra"])
 class InfraMetricCreate(BaseModel):
     host_id: str = Field(..., max_length=255)
     agent_id: str | None = Field(None, max_length=255)
-    ts: int  # Unix ms
+    # Unix ms
+    ts: int
     cpu_pct: float | None = Field(None, ge=0, le=100)
     mem_used_mb: float | None = Field(None, ge=0)
     mem_total_mb: float | None = Field(None, ge=0)
@@ -44,13 +45,13 @@ class InfraMetricBatch(BaseModel):
     metrics: list[InfraMetricCreate] = Field(..., min_length=1, max_length=500)
 
 
+# Accept a batch of host infrastructure metrics.
 @router.post("/metrics")
 def ingest_infra_metrics(
     body: InfraMetricBatch,
     org: Organization = Depends(get_current_org_from_api_key),
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
-    """Accept a batch of host infrastructure metrics."""
     rows = []
     for m in body.metrics:
         row = InfraMetric(
@@ -73,6 +74,7 @@ def ingest_infra_metrics(
     return {"accepted": len(rows)}
 
 
+# Return infra metrics for a host over the given window.
 @router.get("/metrics")
 def get_infra_metrics(
     host_id: str = Query(...),
@@ -81,7 +83,6 @@ def get_infra_metrics(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Return infra metrics for a host over the given window."""
     from datetime import timedelta
 
     cutoff = datetime.now(UTC) - timedelta(hours=window_hours)
@@ -121,12 +122,12 @@ def get_infra_metrics(
         return []
 
 
+# Return distinct host_ids with last_seen and metric_count.
 @router.get("/hosts")
 def get_infra_hosts(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Return distinct host_ids with last_seen and metric_count."""
     org_id = str(org.id)
     try:
         if IS_SQLITE:
@@ -176,6 +177,7 @@ def get_infra_hosts(
         return []
 
 
+# Correlate agent events with infra metrics for a given host in a time window.
 @router.get("/correlation")
 def get_infra_correlation(
     host_id: str = Query(...),
@@ -183,7 +185,6 @@ def get_infra_correlation(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Correlate agent events with infra metrics for a given host in a time window."""
     org_id = str(org.id)
     try:
         from datetime import timedelta

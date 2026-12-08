@@ -7,11 +7,11 @@ import { estimateCost } from "@agentmetrics/core";
 export interface AgentMetricsOptions {
   apiKey?: string;
   baseUrl?: string;
-  /** Sample rate 0.0-1.0. Default 1.0 (all runs tracked). */
+  // Sample rate 0.0-1.0. Default 1.0 (all runs tracked).
   sampleRate?: number;
-  /** Gzip-compress payloads >1 KB before sending. Default false. */
+  // Gzip-compress payloads >1 KB before sending. Default false.
   compress?: boolean;
-  /** Allow plain HTTP to a host outside the local network. Default false. */
+  // Allow plain HTTP to a host outside the local network. Default false.
   allowInsecure?: boolean;
 }
 
@@ -538,7 +538,7 @@ export class AgentMetrics {
     };
   }
 
-  /** Returns the current trace ID from inside a tracked function. */
+  // Returns the current trace ID from inside a tracked function.
   get traceId(): string | undefined {
     return _getCtx()?.traceId;
   }
@@ -547,12 +547,10 @@ export class AgentMetrics {
     if (this._batcher) this._batcher.enqueue(event);
   }
 
-  /**
-   * Report that `agentId` is alive every `intervalMs` (default 60 s), so an agent that is quiet
-   * but healthy is not mistaken for a dead one. A clean exit sends "stopped", which is not an
-   * outage; a crash or kill sends nothing, which is how the server notices. On SIGTERM or
-   * SIGINT call `stopHeartbeat()` from your own shutdown handler.
-   */
+  // Report that `agentId` is alive every `intervalMs` (default 60 s), so an agent that is quiet
+  // but healthy is not mistaken for a dead one. A clean exit sends "stopped", which is not an
+  // outage; a crash or kill sends nothing, which is how the server notices. On SIGTERM or
+  // SIGINT call `stopHeartbeat()` from your own shutdown handler.
   heartbeat(agentId: string, options: { intervalMs?: number } = {}): void {
     const client = this._client;
     if (client === null) {
@@ -574,7 +572,7 @@ export class AgentMetrics {
     }
   }
 
-  /** Stop the heartbeat for one agent (or all) and tell the server it stopped on purpose. */
+  // Stop the heartbeat for one agent (or all) and tell the server it stopped on purpose.
   async stopHeartbeat(agentId?: string): Promise<void> {
     const ids = agentId === undefined ? [...this._heartbeats.keys()] : [agentId];
     for (const id of ids) {
@@ -586,11 +584,11 @@ export class AgentMetrics {
     }
   }
 
-  /** Flush all buffered events. Call before process.exit(). */
+  // Flush all buffered events. Call before process.exit().
   async flush(): Promise<void> {
     if (this._batcher) await this._batcher.drain();
   }
 }
 
-/** Module-level singleton. */
+// Module-level singleton.
 export const agentmetrics = new AgentMetrics();

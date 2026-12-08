@@ -32,7 +32,8 @@ const day = (d) => parseTime(d)?.toLocaleDateString("en-US", { month: "short", d
 // One recommendation: the action to take, the steps, and the facts behind it.
 export default function RecommendationPage() {
   const { recId } = useParams();
-  const [rec, setRec] = useState(undefined); // undefined while loading, null when not found
+  // undefined while loading, null when not found
+  const [rec, setRec] = useState(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);

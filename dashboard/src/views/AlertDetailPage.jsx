@@ -41,7 +41,8 @@ function explain(e) {
 export default function AlertDetailPage() {
   const { eventId } = useParams();
   const navigate = useNavigate();
-  const [alert, setAlert] = useState(undefined); // undefined while loading, null when not found
+  // undefined while loading, null when not found
+  const [alert, setAlert] = useState(undefined);
   const [runs, setRuns] = useState(null);
   const [names, setNames] = useState({});
   const [filter, setFilter] = useState("all");

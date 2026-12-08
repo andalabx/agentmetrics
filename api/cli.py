@@ -1,19 +1,6 @@
 #!/usr/bin/env python3
-# AgentMetrics CLI
-#
-# Run the server:
-# agentmetrics-server               # foreground (original entry point)
-# agentmetrics run                  # same
-#
-# Service management (no Docker needed):
-# agentmetrics install              # install as OS service, auto-starts on boot
-# agentmetrics install --port 9000  # custom port
-# agentmetrics install --db postgresql://user:pass@localhost/mydb
-# agentmetrics uninstall            # remove service
-# agentmetrics start                # start installed service
-# agentmetrics stop                 # stop installed service
-# agentmetrics restart              # restart installed service
-# agentmetrics status               # show service state and health check
+# AgentMetrics server command. With no arguments it serves in the foreground; `install`,
+# `uninstall`, `start`, `stop`, `restart` and `status` manage it as an OS service.
 
 import os
 import sys

@@ -28,9 +28,11 @@ _DEBOUNCE_SECONDS = 15
 
 # Map frontend metric names → metrics_hourly column names (migration 007)
 _METRIC_COLUMN = {
-    "error_rate": "error_rate",  # 0.0-1.0 fraction
+    # 0.0-1.0 fraction
+    "error_rate": "error_rate",
     "cost_usd": "total_cost_usd",
-    "duration_ms": "p95_duration_ms",  # p95 latency as proxy for "duration"
+    # p95 latency as proxy for "duration"
+    "duration_ms": "p95_duration_ms",
     "loop_count": "loop_count",
     "run_count": "run_count",
     # legacy names kept for backward compat
@@ -41,7 +43,8 @@ _METRIC_COLUMN = {
     "wal_recovered_count": "wal_recovered_count",
     "access_denied_count": "access_denied_count",
     "dlq_alert_count": "dlq_alert_count",
-    "secrets_blocked_count": None,  # raw events only
+    # raw events only
+    "secrets_blocked_count": None,
 }
 
 # Both storage forms ("gt") and symbol forms (">") are accepted

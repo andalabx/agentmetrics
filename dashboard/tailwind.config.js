@@ -20,9 +20,12 @@ export default {
         t2: "var(--text-2)",
         t3: "var(--text-3)",
 
-        cost: "var(--warn)", // amber — warnings only
-        savings: "var(--accent)", // improvements use the accent; green is not part of the palette
-        danger: "var(--danger)", // red — errors, failures
+        // amber — warnings only
+        cost: "var(--warn)",
+        // improvements use the accent; green is not part of the palette
+        savings: "var(--accent)",
+        // red — errors, failures
+        danger: "var(--danger)",
       },
 
       borderColor: {

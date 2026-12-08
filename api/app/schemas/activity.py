@@ -3,26 +3,14 @@ from typing import Any
 from pydantic import BaseModel
 
 
-# An intermediate real-time event emitted by the plugin during a run.
-# Stored in-memory and streamed to dashboard subscribers via SSE.
-#
-# type values:
-#   run_start     - agent started a new run
-#   run_end       - agent finished (success or failed)
-#   llm_start     - LLM call began (model known)
-#   llm_end       - LLM response received (with token counts)
-#   tool_start    - tool call is about to execute
-#   tool_end      - tool call finished (with duration + optional error)
-#   subagent_start - child subagent spawned
-#   subagent_end   - child subagent finished
-#   gateway_start  - OpenClaw gateway came online
-#   gateway_stop   - gateway shut down
-#   compaction     - context window compaction triggered
-#   reset          - session reset triggered
+# An in-run event from the plugin, kept in memory and streamed to dashboard subscribers (SSE).
+# `type` is one of run_start, run_end, llm_start, llm_end, tool_start, tool_end, subagent_start,
+# subagent_end, gateway_start, gateway_stop, compaction or reset.
 class ActivityEvent(BaseModel):
     type: str
     agent_id: str
     session_key: str | None = None
     run_id: str | None = None
-    ts: int  # unix epoch ms
+    # unix epoch ms
+    ts: int
     data: dict[str, Any] | None = None

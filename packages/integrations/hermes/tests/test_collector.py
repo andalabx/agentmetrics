@@ -404,7 +404,8 @@ def test_a_retry_or_fallback_after_an_error_cancels_the_early_close(make, out, c
     h["api_request_error"](
         **api_kwargs(n=1, api_duration=0.3, error={"type": "RateLimitError", "message": "slow"})
     )
-    one_request(h, clock, n=2)  # the retry (or a fallback model) worked
+    # the retry (or a fallback model) worked
+    one_request(h, clock, n=2)
     timers.fire()
     assert out.by_name("agent_end") == [], "still running: the pause check must not close it"
     h["post_llm_call"](session_id=SESSION, turn_id=TURN)

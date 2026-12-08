@@ -4,7 +4,9 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from typing import cast as typing_cast  # sqlalchemy's cast is imported above for SQL expressions
+
+# sqlalchemy's cast is imported above for SQL expressions
+from typing import cast as typing_cast
 
 from sqlalchemy import String, cast, func, inspect, literal_column, text
 from sqlalchemy.engine import Connection, CursorResult, Result

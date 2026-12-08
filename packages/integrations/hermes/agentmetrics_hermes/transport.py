@@ -1,9 +1,6 @@
-# Delivery of events to the AgentMetrics server.
-#
-# Hooks run on the agent's own threads, so nothing here may block them: events go into a bounded
-# queue and a background thread sends them in batches, retrying with backoff. Only the standard
-# library is used, because the plugin runs inside Hermes's environment where nothing else can be
-# assumed to be installed.
+# Sends events to the AgentMetrics server without ever blocking the agent: hooks put events in a
+# bounded queue and a background thread sends them in batches with retries. Standard library only,
+# because the plugin runs inside Hermes's environment, where nothing else can be assumed installed.
 
 from __future__ import annotations
 
@@ -96,7 +93,8 @@ class Transport:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=5.0):  # the scheme is checked in Config
+            # the scheme is checked in Config
+            with urllib.request.urlopen(request, timeout=5.0):
                 pass
         except (urllib.error.URLError, OSError, TimeoutError):
             logger.debug("agentmetrics: heartbeat not delivered")
@@ -173,8 +171,10 @@ class Transport:
         )
         try:
             with urllib.request.urlopen(
-                request, timeout=_TIMEOUT
-            ) as response:  # the scheme is checked in Config
+                request,
+                timeout=_TIMEOUT,
+                # the scheme is checked in Config
+            ) as response:
                 raw = response.read()
                 try:
                     return response.status, json.loads(raw) if raw else None

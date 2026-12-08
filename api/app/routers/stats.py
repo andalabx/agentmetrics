@@ -43,12 +43,12 @@ def _runs_between(
     return {"event_count": int(count), "total_cost_usd": float(cost or 0)}
 
 
+# Cost and run counts for this month and last month, the last 6 months, and all time.
 @router.get("/monthly")
 def get_monthly_stats(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Cost and run counts for this month and last month, the last 6 months, and all time."""
     now = datetime.now(UTC)
     try:
         months = [
@@ -70,13 +70,13 @@ def get_monthly_stats(
         raise HTTPException(status_code=500, detail="Failed to load stats") from None
 
 
+# Return daily cost totals for the last N days.
 @router.get("/daily-cost")
 def get_daily_cost(
     days: int = 30,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Return daily cost totals for the last N days."""
     org_id = str(org.id)
     days = max(7, min(days, 90))
 
@@ -133,12 +133,12 @@ def get_daily_cost(
         return []
 
 
+# Current 7 days vs previous 7 days: error rate, cost, run count, avg duration.
 @router.get("/week-comparison")
 def get_week_comparison(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Current 7 days vs previous 7 days: error rate, cost, run count, avg duration."""
     org_id = str(org.id)
 
     if IS_SQLITE:

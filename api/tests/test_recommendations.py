@@ -284,7 +284,8 @@ class TestLifeOfAnItem:
         check(db, org)
         later = clock() + timedelta(days=2)
         for i in range(6):
-            add(db, org, hours_ago=-(48 - 2 - i))  # healthy runs after the failures
+            # healthy runs after the failures
+            add(db, org, hours_ago=-(48 - 2 - i))
         db.commit()
         check(db, org, later)
         assert rows(db)[("started_failing", "aboki")].status == "open"

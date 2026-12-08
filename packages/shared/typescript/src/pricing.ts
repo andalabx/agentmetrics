@@ -1,19 +1,8 @@
-// Per-million-token pricing in USD from official provider documentation.
-// Format: model_prefix → [input, output, cache_read?, cache_write?]
-// cache_* absent/undefined when the model has no published cache pricing.
-//
-// Prefix matching: longer keys are checked first (see estimateCost) so
-// "gpt-4o-mini" resolves before "gpt-4o" and "gpt-4.1-nano" before "gpt-4.1".
-//
-// Namespace stripping: "openai/gpt-4o" → "gpt-4o" before lookup, so all
-// keys here use the stripped form (no "provider/" prefix).
-//
-// Sources:
-//   Anthropic  : https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching
-//   OpenAI     : https://openai.com/api/pricing/
-//   Google     : https://ai.google.dev/pricing
-//   DeepSeek   : https://api-docs.deepseek.com/quick_start/pricing
-//   AWS Bedrock: https://aws.amazon.com/bedrock/pricing/
+// Per-million-token prices in USD from the providers' own pages. Each model maps to
+// [input, output, cache_read?, cache_write?]; no cache price means none is published.
+// Longer keys are checked first ("gpt-4o-mini" before "gpt-4o"), and a "provider/" prefix is stripped.
+// Sources: docs.anthropic.com (prompt-caching), openai.com/api/pricing, ai.google.dev/pricing,
+// api-docs.deepseek.com/quick_start/pricing, aws.amazon.com/bedrock/pricing
 
 export const MODEL_PRICING: Record<string, [number, number, number?, number?]> = {
   // Prices follow platform.claude.com/docs/en/about-claude/pricing and
@@ -258,5 +247,6 @@ export function estimateCost(
     if (key.startsWith(prefix)) return compute(_openRouterCache[prefix]);
   }
 
-  return undefined; // unknown model — no guessing
+  // An unknown model has no price, and a guess would be wrong.
+  return undefined;
 }

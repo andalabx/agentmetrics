@@ -36,23 +36,23 @@ def list_agents(
     return result
 
 
+# Return the org's custom agent name map: { agent_id: display_name }
 @router.get("/names", response_model=dict[str, str])
 def get_agent_names(
     org: Organization = Depends(get_current_org_from_jwt),
 ) -> dict[str, str]:
-    """Return the org's custom agent name map: { agent_id: display_name }"""
     settings = org.settings or {}
     names: dict[str, str] = settings.get("agent_names", {})
     return names
 
 
+# Return run counts and cost bucketed by hour for the last 24 hours.
 @router.get("/{agent_id}/hourly")
 def get_hourly_runs(
     agent_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Return run counts and cost bucketed by hour for the last 24 hours."""
     since_expr = interval_hours_ago(24)
     if IS_SQLITE:
         rows = (
@@ -143,6 +143,7 @@ def get_agent(
     return detail
 
 
+# Set a custom display name for an agent. Pass empty string to reset to default.
 @router.put("/{agent_id}/name", response_model=dict[str, str])
 def rename_agent(
     request: Request,
@@ -151,7 +152,6 @@ def rename_agent(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    """Set a custom display name for an agent. Pass empty string to reset to default."""
     name = body.name.strip()
     settings = dict(org.settings or {})
     agent_names = dict(settings.get("agent_names", {}))

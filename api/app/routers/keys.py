@@ -37,11 +37,11 @@ def _shape(key: ApiKey) -> KeyResponse:
     )
 
 
+# The extra keys for this workspace. The key made with the workspace is not listed.
 @router.get("", response_model=list[KeyResponse])
 def list_keys(
     org: Organization = Depends(get_current_org_from_api_key), db: Session = Depends(get_db)
 ) -> list[KeyResponse]:
-    """The extra keys for this workspace. The key made with the workspace is not listed."""
     rows = db.scalars(
         select(ApiKey)
         .where(ApiKey.org_id == org.id, ApiKey.revoked_at.is_(None))
@@ -50,6 +50,7 @@ def list_keys(
     return [_shape(r) for r in rows]
 
 
+# Make a key limited to one scope. The raw key is returned once.
 @router.post("", response_model=KeyCreated, status_code=201)
 def create_key(
     request: Request,
@@ -57,7 +58,6 @@ def create_key(
     org: Organization = Depends(get_current_org_from_api_key),
     db: Session = Depends(get_db),
 ) -> KeyCreated:
-    """Make a key limited to one scope. The raw key is returned once."""
     if body.scope not in SCOPES:
         raise HTTPException(status_code=422, detail=f"scope must be one of {list(SCOPES)}")
     active = len(
@@ -91,6 +91,7 @@ def create_key(
     return KeyCreated(**_shape(key).model_dump(), api_key=raw)
 
 
+# Stop a key working at once.
 @router.delete("/{key_id}", status_code=204)
 def revoke_key(
     key_id: str,
@@ -98,7 +99,6 @@ def revoke_key(
     org: Organization = Depends(get_current_org_from_api_key),
     db: Session = Depends(get_db),
 ) -> None:
-    """Stop a key working at once."""
     try:
         wanted = uuid.UUID(str(id_param(key_id)))
     except ValueError:

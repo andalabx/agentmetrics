@@ -142,7 +142,7 @@ function EmptyState() {
   );
 }
 
-/** The newest runs across the fleet and recent alerts. */
+// The newest runs across the fleet and recent alerts.
 function useFleetActivity(active) {
   const [state, setState] = useState({ runs: [], alerts: [] });
 

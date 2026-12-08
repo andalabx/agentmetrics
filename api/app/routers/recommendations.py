@@ -15,7 +15,8 @@ router = APIRouter(prefix="/recommendations", tags=["recommendations"])
 
 
 class StatusUpdate(BaseModel):
-    status: str  # open | in_progress | snoozed | dismissed
+    # open | in_progress | snoozed | dismissed
+    status: str
     snooze_days: int = service.SNOOZE_DAYS
 
 
@@ -35,13 +36,14 @@ def _parse_id(value: str) -> uuid.UUID:
         raise HTTPException(status_code=422, detail="Invalid recommendation id") from None
 
 
+# Every recommendation, newest findings included. Checked again when the last check is over an hour
+# old.
 @router.get("", response_model=list[Recommendation])
 def get_recommendations(
     agent_id: str | None = None,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> list[Recommendation]:
-    """Every recommendation, newest findings included. Checked again when the last check is over an hour old."""
     service.refresh(db, org)
     recs = service.list_all(db, org.id)
     return [r for r in recs if agent_id is None or r.agent_id == agent_id]
@@ -75,6 +77,7 @@ def get_recommendation(
     return service.to_schema(row)
 
 
+# Open, mark in progress, snooze for a number of days, or dismiss a recommendation.
 @router.patch("/{recommendation_id}", response_model=dict[str, str])
 def update_recommendation_status(
     recommendation_id: str,
@@ -82,7 +85,6 @@ def update_recommendation_status(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    """Open, mark in progress, snooze for a number of days, or dismiss a recommendation."""
     allowed = {"open", "in_progress", "snoozed", "dismissed"}
     if body.status not in allowed:
         raise HTTPException(status_code=422, detail=f"status must be one of {sorted(allowed)}")
@@ -95,13 +97,13 @@ def update_recommendation_status(
     return {"id": recommendation_id, "status": body.status}
 
 
+# Do what the recommendation's button says, for the kinds that can be done in one click.
 @router.post("/{recommendation_id}/apply", response_model=Applied)
 def apply_recommendation(
     recommendation_id: str,
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> Applied:
-    """Do what the recommendation's button says, for the kinds that can be done in one click."""
     row = service.get_row(db, org.id, _parse_id(recommendation_id))
     if row is None:
         raise HTTPException(status_code=404, detail="Recommendation not found")

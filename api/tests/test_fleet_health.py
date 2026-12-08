@@ -22,7 +22,8 @@ def test_cost_change_and_latency_spread_are_computed(client, db, org):
     # This week: $3 over two runs of 100 ms and 300 ms. Last week: $2.
     _run(db, org, "fh-1", 1, 1.0, 100)
     _run(db, org, "fh-2", 2, 2.0, 300)
-    _run(db, org, "fh-3", 9, 2.0, 200)  # last week, not counted in the 7 day spread
+    # last week, not counted in the 7 day spread
+    _run(db, org, "fh-3", 9, 2.0, 200)
     db.commit()
 
     body = client.get("/v1/fleet/health").json()

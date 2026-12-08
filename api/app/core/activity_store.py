@@ -1,10 +1,5 @@
-# In-memory activity store for real-time agent event streaming.
-#
-# Architecture:
-#   - POST /v1/activity  (sync, API-key auth) calls store.publish()
-#   - GET  /v1/live      (async, JWT auth)    uses store.subscribe() + run_in_executor
-#
-# queue.Queue bridges the sync publish side to the async SSE generator.
+# In-memory store for real-time agent events. POST /v1/activity (sync) calls publish(); GET /v1/live
+# (async) uses subscribe(), and a queue.Queue bridges the two.
 
 import queue
 import threading

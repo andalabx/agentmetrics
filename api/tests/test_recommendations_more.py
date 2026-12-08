@@ -323,9 +323,8 @@ class TestLifeOfAnItemWithASubject:
         assert saved["db_query"].status == "open"
 
 
+# The same recommendations, from events posted the way an agent posts them.
 class TestThroughIngest:
-    """The same recommendations, from events posted the way an agent posts them."""
-
     def post(self, client, **fields):
         body = {"trace_id": f"i{next(_ids)}", "agent_id": "aboki", "status": "success", **fields}
         assert client.post("/v1/events", json=body).status_code == 201, body

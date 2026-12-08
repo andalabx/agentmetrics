@@ -101,7 +101,8 @@ class AgentDetail(BaseModel):
 
 class RecommendationAction(BaseModel):
     label: str
-    to: str = ""  # an in-app path, or an https docs link
+    # an in-app path, or an https docs link
+    to: str = ""
     # True when the button changes something itself: POST /v1/recommendations/{id}/apply.
     apply: bool = False
 
@@ -109,10 +110,13 @@ class RecommendationAction(BaseModel):
 class Recommendation(BaseModel):
     id: str | None = None
     type: str
-    area: str = ""  # Reliability | Cost | Speed | Safety | Setup
+    # Reliability | Cost | Speed | Safety | Setup
+    area: str = ""
     subject: str = ""
-    priority: str = "medium"  # high | medium | low
-    status: str = "open"  # open | in_progress | snoozed | dismissed | done
+    # high | medium | low
+    priority: str = "medium"
+    # open | in_progress | snoozed | dismissed | done
+    status: str = "open"
     title: str
     # The key fact, one sentence. This is what a card shows under the title.
     summary: str = ""
@@ -136,8 +140,10 @@ class AlertRule(BaseModel):
     id: str | None = None
     agent_id: str | None = None
     name: str
-    metric: str  # error_rate | cost_usd | duration_ms | loop_count
-    operator: str  # gt | lt | gte | lte
+    # error_rate | cost_usd | duration_ms | loop_count
+    metric: str
+    # gt | lt | gte | lte
+    operator: str
     threshold: float
     window_minutes: int = 60
     notify_email: bool = True

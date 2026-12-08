@@ -1,13 +1,6 @@
-# Background worker — APScheduler jobs that run inside the FastAPI process.
-#
-# Jobs:
-#   hourly_aggregate   every hour at :05  — aggregate metrics_hourly
-#   evaluate_alerts    every hour at :10  — evaluate alert rules
-#   monthly_aggregate  daily   at 03:00   — upsert monthly_usage (full-month scan,
-#                                           no need to run every hour)
-#   agent_monitoring   every minute        - agent-down check
-#   recommendations    every hour at :20  - find what to recommend, announce new ones
-#   data_retention     daily   at 03:30   — delete events older than AGENTMETRICS_RETENTION_DAYS (off by default)
+# Background jobs (APScheduler), run inside the FastAPI process: metrics_hourly at :05, alert rules
+# at :10, recommendations at :20, the agent-down check every minute, monthly usage daily at 03:00,
+# and data retention daily at 03:30 (off unless AGENTMETRICS_RETENTION_DAYS is set).
 
 import logging
 

@@ -1,10 +1,7 @@
-# Alert delivery to Slack, Discord, Telegram and email.
-#
-# This module is pure delivery: it validates channel settings and sends one message. Choosing
-# which channels receive an alert, and recording the outcome, lives in notification_service.
-#
-# Network targets are fixed per channel type (Slack and Discord webhook hosts, api.telegram.org)
-# so a channel can never be pointed at an internal address. Secrets never appear in error text.
+# Delivers an alert to Slack, Discord, Telegram or email: it validates a channel's settings and
+# sends one message (notification_service picks the channels and records the outcome). Targets are
+# fixed per channel type, so a channel can never point at an internal address, and secrets never
+# appear in error text.
 
 import html
 import logging

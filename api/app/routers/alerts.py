@@ -182,6 +182,7 @@ def delete_alert_rule(
         raise HTTPException(status_code=404, detail="Alert rule not found")
 
 
+# Return recent fired alert events with rule context.
 @router.get("/history", response_model=list[dict[str, Any]])
 def get_alert_history(
     limit: int = Query(default=50, ge=1, le=500),
@@ -189,7 +190,6 @@ def get_alert_history(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Return recent fired alert events with rule context."""
     try:
         rows = (
             db.execute(

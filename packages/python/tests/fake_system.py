@@ -34,14 +34,17 @@ class FakeSystem(System):
         self.answers: list[Any] = list(answers)
         self.said: list[str] = []
         self.runs: list[list[str]] = []
-        self.envs: list[dict[str, str]] = []  # the extra environment of each run, same order
-        self.fail: dict[str, RunResult] = {}  # first words of a command -> result
+        # the extra environment of each run, same order
+        self.envs: list[dict[str, str]] = []
+        # first words of a command -> result
+        self.fail: dict[str, RunResult] = {}
         self.services_ok = True
-        # the server
         self.server_up = False
-        self.old_server = False  # no /v1/keys
+        # no /v1/keys
+        self.old_server = False
         self.no_mcp = False
-        self.keys: dict[str, str] = {}  # key -> scope
+        # key -> scope
+        self.keys: dict[str, str] = {}
         self.events: list[dict[str, Any]] = []
         self.other_service_on_port = False
         self.hermes: dict[str, str] = {}

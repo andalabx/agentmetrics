@@ -12,15 +12,10 @@ logger = logging.getLogger(__name__)
 # (input_per_M, output_per_M, cache_read_per_M | None, cache_write_per_M | None)
 _T = tuple[float, float, Optional[float], Optional[float]]
 
-#
-# Prefix matching: "claude-opus-4-20250514" matches "claude-opus-4".
-# Keys sorted by length (longest first) so "gpt-4o-mini" matches before "gpt-4o".
-# Sources:
-#   Anthropic  : https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching
-#   OpenAI     : https://openai.com/api/pricing/
-#   Google     : https://ai.google.dev/pricing
-#   DeepSeek   : https://api-docs.deepseek.com/quick_start/pricing
-#   AWS Bedrock: https://aws.amazon.com/bedrock/pricing/
+# Keys are matched by prefix, longest first, so "claude-opus-4-20250514" finds "claude-opus-4"
+# and "gpt-4o-mini" is found before "gpt-4o". Sources: docs.anthropic.com (prompt-caching),
+# openai.com/api/pricing, ai.google.dev/pricing, api-docs.deepseek.com/quick_start/pricing,
+# aws.amazon.com/bedrock/pricing
 
 MODEL_PRICING: dict[str, _T] = {
     # Prices follow platform.claude.com/docs/en/about-claude/pricing and
@@ -163,14 +158,9 @@ _RUNTIME_REGISTRY: dict[str, _T] = {}
 _SORTED_RUNTIME: list[str] = []
 
 
-# Register platform-specific model prices at startup.
-#
-# Each entry maps a model ID (or prefix) to pricing:
-# { "model-id": {"input": 1.25, "output": 5.00, "cache_read": 0.12, "cache_write": None} }
-# or a 4-tuple: { "model-id": (1.25, 5.00, 0.12, None) }
-#
-# Registered prices take precedence over the static table but are overridden
-# by cost_overrides passed directly to estimate_cost().
+# Register model prices at startup. Each entry maps a model id (or prefix) to a dict with input,
+# output, cache_read and cache_write, or to a 4-tuple. They beat the static table, and cost_overrides
+# passed to estimate_cost() beat them.
 def register_prices(
     catalog: dict[str, dict[str, float | None] | _T],
 ) -> None:
@@ -238,12 +228,8 @@ _OPENROUTER_CACHE: dict[str, _T] = {}
 _SORTED_OPENROUTER: list[str] = []
 
 
-# Fetch live model pricing from OpenRouter's /api/v1/models endpoint.
-#
-# Call once at application startup. Results are cached in memory for the
-# process lifetime. Returns the number of models successfully loaded.
-#
-# Requires network access and a valid OpenRouter API key.
+# Load live prices from OpenRouter's /api/v1/models once at startup and cache them for the process.
+# Returns the number of models loaded. Needs network access and an OpenRouter API key.
 def populate_from_openrouter(
     api_key: str,
     base_url: str = "https://openrouter.ai",
@@ -290,18 +276,9 @@ def populate_from_openrouter(
     return loaded
 
 
-# Return USD cost for the given model and token counts, or None if unknown.
-#
-# Resolution order:
-# 1. cost_overrides  — caller-supplied explicit prices (highest priority)
-# 2. Runtime registry — registered via register_prices() at startup
-# 3. Static table    — official provider docs (40+ known models)
-# 4. LiteLLM         — if litellm is installed (300+ models)
-# 5. OpenRouter cache — if populate_from_openrouter() was called
-# 6. None            — unknown model, never guesses
-#
-# Strips provider namespace: "openai/gpt-4o" → "gpt-4o".
-# Prefix matches versioned IDs: "claude-opus-4-20250514" → "claude-opus-4".
+# USD cost for a model and its token counts, or None when the model is unknown (it never guesses).
+# Prices come from, in order: cost_overrides, register_prices(), the static table, LiteLLM, then the
+# OpenRouter cache. A "provider/" prefix is stripped and versioned ids match by prefix.
 def estimate_cost(
     model: str,
     input_tokens: int,
@@ -367,7 +344,8 @@ def estimate_cost(
                 cache_write_tokens,
             )
 
-    return None  # unknown model — never guesses
+    # unknown model — never guesses
+    return None
 
 
 def _compute(

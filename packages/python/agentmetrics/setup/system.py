@@ -135,7 +135,8 @@ class System:
         if self.platform == "win32":
             kwargs["creationflags"] = (
                 0x00000008 | 0x00000200
-            )  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+                # DETACHED_PROCESS | NEW_PROCESS_GROUP
+            )
         else:
             kwargs["start_new_session"] = True
         subprocess.Popen(

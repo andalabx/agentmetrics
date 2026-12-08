@@ -77,7 +77,8 @@ def _hermes_run(client, trace, tokens=(1_000_000, 100_000), **kw):
         ("gateway_reconnect", "note"),
         ("audit_wal_recovery", "note"),
         ("plugin_test", "note"),
-        ("something_new", "run"),  # unknown stays a run, as it was before kinds existed
+        # unknown stays a run, as it was before kinds existed
+        ("something_new", "run"),
     ],
 )
 def test_classification(name, kind):

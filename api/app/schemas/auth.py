@@ -19,12 +19,14 @@ class UpdateOrgRequest(BaseModel):
 
 
 class RotateKeyResponse(BaseModel):
-    api_key: str  # raw key — shown once, store immediately
+    # raw key — shown once, store immediately
+    api_key: str
 
 
 class KeyCreate(BaseModel):
     name: _Name
-    scope: str  # read | ingest | admin
+    # read | ingest | admin
+    scope: str
 
 
 class KeyResponse(BaseModel):
@@ -37,4 +39,5 @@ class KeyResponse(BaseModel):
 
 
 class KeyCreated(KeyResponse):
-    api_key: str  # raw key: shown once, store it now
+    # raw key: shown once, store it now
+    api_key: str

@@ -1,14 +1,8 @@
-# Turns Hermes's observer hooks into AgentMetrics traces.
-#
-# One user turn is one trace. Inside it, every provider request is a `chat` span and every tool
-# call an `execute_tool` span; a delegated subagent nests under the turn that started it. When the
-# turn ends, one `agent_end` event carries the totals and is the only event the server counts as a
-# run. The hook payloads used here are the ones Hermes documents as its observer API
-# (`hermes.observer.v1`): turn_id, api_request_id, tool_call_id and the parent/child session ids tie
-# the pieces together.
-#
-# Every hook returns None and never raises: Hermes treats some return values as instructions
-# (`pre_llm_call`, `pre_tool_call`), and a telemetry plugin must never change or break a run.
+# Turns Hermes's observer hooks (`hermes.observer.v1`) into AgentMetrics traces: one user turn is one
+# trace, with a `chat` span per provider request and an `execute_tool` span per tool call; subagents
+# nest under the turn that started them. `agent_end` carries the totals and is the only event counted
+# as a run. Every hook returns None and never raises, because Hermes treats some return values as
+# instructions and a telemetry plugin must never change a run.
 
 from __future__ import annotations
 
@@ -303,7 +297,8 @@ class Collector:
         if turn is None or turn.done:
             return
         if turn.is_child:
-            self._close(turn)  # a subagent's turn is reported through its subagent span
+            # a subagent's turn is reported through its subagent span
+            self._close(turn)
             return
         extra: dict[str, Any] = {}
         if self._cfg.capture_content:

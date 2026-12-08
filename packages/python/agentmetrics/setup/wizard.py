@@ -65,7 +65,8 @@ class Step:
     title: str
     details: list[str]
     run: Callable[[Ctx], str | None]
-    slow: str = ""  # said before the step starts, so a long wait does not look like a hang
+    # said before the step starts, so a long wait does not look like a hang
+    slow: str = ""
 
 
 class Ctx:
@@ -167,7 +168,8 @@ def _scope_of(ctx: Ctx, key: str) -> str | None:
     if me.status == 200 and isinstance(me.body, dict):
         return str(me.body.get("scope", "admin"))
     if me.status == 403:
-        return "limited"  # allowed to send, but not to ask who it is
+        # allowed to send, but not to ask who it is
+        return "limited"
     return None
 
 
@@ -714,7 +716,8 @@ def _step_mcp(ctx: Ctx) -> str | None:
         ctx.notes.append("Restart the Hermes gateway so it loads the AgentMetrics tools.")
     if wire_openclaw:
         if oc.config and oc.config.is_file():
-            _backup(ctx, oc.config)  # OpenClaw rewrites this file itself
+            # OpenClaw rewrites this file itself
+            _backup(ctx, oc.config)
         added = ctx.system.run(
             [
                 "openclaw",

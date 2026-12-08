@@ -46,17 +46,13 @@ def _iso(value: object) -> str | None:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
+# Ingest pipeline health and run quality metrics for the look-back window.
 @router.get("")
 def get_slo(
     window_hours: int = Query(default=24, ge=1, le=720),
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """
-    Ingest pipeline health and run quality metrics for the given look-back window.
-
-    window_hours - look-back window in hours (1-720, default 24).
-    """
     org_id = id_param(org.id)
     trend_hours = min(window_hours, 24)
     p = {

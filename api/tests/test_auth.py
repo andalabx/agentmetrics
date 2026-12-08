@@ -72,7 +72,8 @@ def test_api_responses_carry_security_headers(client):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["content-security-policy"] == "default-src 'none'; frame-ancestors 'none'"
-    assert "strict-transport-security" not in r.headers  # plain HTTP: HSTS would be ignored anyway
+    # plain HTTP: HSTS would be ignored anyway
+    assert "strict-transport-security" not in r.headers
 
 
 def test_hsts_only_when_tls_reached_the_server(client):
@@ -84,6 +85,7 @@ def test_dashboard_pages_get_the_dashboard_csp(client):
     from app.main import app
 
     if not any(getattr(r, "path", "") == "/{full_path:path}" for r in app.routes):
-        return  # the dashboard bundle is not built into this checkout
+        # the dashboard bundle is not built into this checkout
+        return
     csp = client.get("/agents").headers["content-security-policy"]
     assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp

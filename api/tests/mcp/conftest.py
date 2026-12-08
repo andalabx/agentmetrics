@@ -52,14 +52,13 @@ def load(name: str) -> Any:
     return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
 
 
+# The newest request the server made to one path.
 def last(api: "FakeApi", path: str) -> httpx.Request:
-    """The newest request the server made to one path."""
     return [r for r in api.requests if r.url.path == path][-1]
 
 
+# Stands in for the AgentMetrics server and remembers every request it was sent.
 class FakeApi:
-    """Stands in for the AgentMetrics server and remembers every request it was sent."""
-
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
         self.override: dict[str, Any] = {}

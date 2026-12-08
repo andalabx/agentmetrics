@@ -110,7 +110,8 @@ def test_a_turn_is_one_run_whose_totals_cover_the_subagent_too(client, events):
     runs = client.get("/v1/runs").json()
     assert runs["total"] == 1
     run = runs["runs"][0]
-    assert run["trace_id"] == TURN and run["span_count"] == 5  # 3 chat + 1 tool + 1 subagent
+    # 3 chat + 1 tool + 1 subagent
+    assert run["trace_id"] == TURN and run["span_count"] == 5
     assert run["step_count"] == 4 and run["input_tokens"] == 3_000_000
 
 

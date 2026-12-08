@@ -167,10 +167,8 @@ export class HttpClient {
     }
   }
 
-  /**
-   * Tell the server this agent is alive ("running") or shutting down on purpose ("stopped").
-   * One attempt, never throws: a missed heartbeat is simply followed by the next one.
-   */
+  // Tell the server this agent is alive ("running") or shutting down on purpose ("stopped").
+  // One attempt, never throws: a missed heartbeat is simply followed by the next one.
   async sendHeartbeat(agentId: string, state: "running" | "stopped" = "running"): Promise<boolean> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;

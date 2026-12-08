@@ -12,6 +12,7 @@ from app.models.organization import Organization
 router = APIRouter(prefix="/audit-log", tags=["audit-log"])
 
 
+# Newest first: who changed or deleted what, and from which address.
 @router.get("")
 def list_audit_log(
     limit: int = Query(default=50, ge=1, le=200),
@@ -20,7 +21,6 @@ def list_audit_log(
     org: Organization = Depends(get_current_org_from_api_key),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Newest first: who changed or deleted what, and from which address."""
     query = select(AuditLog).where(AuditLog.org_id == org.id)
     if action:
         query = query.where(AuditLog.action == action)

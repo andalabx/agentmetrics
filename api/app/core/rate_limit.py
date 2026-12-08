@@ -1,11 +1,5 @@
-# Per-organization sliding window rate limiter (in-memory, per-process).
-#
-# AgentMetrics is single-tenant: one organization, one API key, so limiting per org is
-# limiting per key. State lives in this process only: it resets on restart and is not shared
-# between workers, so with N workers the effective limit is N x the default.
-#
-# Default: 600 events/minute per org (10/s burst headroom).
-# Batch endpoint counts each event in the batch separately.
+# Per-organization sliding window rate limiter: 600 events a minute, each event in a batch counting
+# once. State is in this process only, so it resets on restart and with N workers the limit is N times.
 
 import collections
 import threading

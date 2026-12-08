@@ -1,12 +1,5 @@
-# AgentMetrics daemon management.
-#
-# Installs, starts, stops, and queries the server as a persistent OS-level service
-# so it survives reboots, laptop sleep/wake cycles, and crashes without Docker.
-#
-# Platform support:
-#   Linux   - systemd user service (~/.config/systemd/user/) or system service (/etc/systemd/)
-#   macOS   - launchd user agent (~/Library/LaunchAgents/)
-#   Windows - Task Scheduler (runs at logon, highest privileges)
+# Install, start, stop and query the server as an OS service, so it survives reboots and crashes
+# without Docker: systemd on Linux, launchd on macOS, Task Scheduler on Windows.
 
 from __future__ import annotations
 

@@ -286,6 +286,7 @@ def ingest_event(
     return EventResponse(status="accepted", event_id=str(event.id))
 
 
+# Accept up to 100 events in a single request. Partial success is allowed.
 @router.post("/batch", response_model=BatchEventResponse, status_code=status.HTTP_201_CREATED)
 def ingest_events_batch(
     body: BatchEventCreate,
@@ -294,7 +295,6 @@ def ingest_events_batch(
     org: Organization = Depends(get_current_org_from_api_key),
     db: Session = Depends(get_db),
 ) -> BatchEventResponse:
-    """Accept up to 100 events in a single request. Partial success is allowed."""
     check_rate_limit(str(org.id), cost=len(body.events))
 
     parsed: list[EventCreate] = []

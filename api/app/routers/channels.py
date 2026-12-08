@@ -166,6 +166,7 @@ def delete_channel(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+# Send a sample alert to one channel so the user can see it arrive.
 @router.post("/{channel_id}/test")
 def test_channel(
     request: Request,
@@ -173,7 +174,6 @@ def test_channel(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Send a sample alert to one channel so the user can see it arrive."""
     check_rate_limit(f"channel-test:{org.id}", limit=10)
     channel = _get(db, org, channel_id)
     error = deliver(db, channel, notifiers.test_message())

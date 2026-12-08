@@ -113,7 +113,8 @@ def test_slack_message_shape(client, http):
     assert "Test message" in payload["text"]
     ch = client.get("/v1/channels").json()["channels"][0]
     assert ch["last_status"] == "ok"
-    assert ch["last_sent_at"].endswith("+00:00")  # marked UTC so browsers do not read it as local
+    # marked UTC so browsers do not read it as local
+    assert ch["last_sent_at"].endswith("+00:00")
 
 
 def test_discord_embed_never_pings_everyone(client, http):
@@ -293,10 +294,12 @@ def test_slack_header_is_not_html_escaped_but_fallback_text_is(http):
     payload = http.calls[0][1]
     assert (
         payload["blocks"][0]["text"]["text"] == "R&D <team> on all agents"
-    )  # plain_text shows it as typed
+        # plain_text shows it as typed
+    )
     assert payload["text"].startswith(
         "R&amp;D &lt;team&gt; on all agents"
-    )  # mrkdwn needs it escaped
+        # mrkdwn needs it escaped
+    )
 
 
 def test_longest_possible_messages_stay_inside_service_limits(http):
@@ -345,7 +348,8 @@ def test_channels_are_contacted_in_parallel(client, org, db, monkeypatch):
         _create(client, "slack", {"webhook_url": SLACK}, f"s{i}")
     started = time.monotonic()
     assert dispatch_alert(db, org.id, RULE, 0.5, 0.1) == 4
-    assert time.monotonic() - started < 1.2  # four sequential sends would take 1.6s
+    # four sequential sends would take 1.6s
+    assert time.monotonic() - started < 1.2
 
 
 # A slow webhook must not keep a write transaction open (it would stall ingestion on SQLite).

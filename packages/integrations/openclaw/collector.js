@@ -1,20 +1,8 @@
-// Turns OpenClaw's typed plugin hooks into AgentMetrics traces.
-//
-// One agent run is one trace. Inside it every model call is a `chat` step, every tool call an
-// `execute_tool` step, and a delegated subagent nests under the run that started it. When the run
-// ends, one `agent_end` event carries the totals and is the only event the server counts as a run.
-//
-// What OpenClaw reports, verified against a live Gateway (2026.11.3):
-//   - `model_call_ended`: one per model call, with timing and outcome but no tokens.
-//   - `after_tool_call`: one per tool call, with duration and error.
-//   - `agent_end`: once per run.
-//   - `llm_output`: ONCE PER RUN, after `agent_end`, carrying the token usage and billed cost for
-//     the whole run (all of its model calls together). It needs conversation access.
-// So model-call steps carry timing, the run carries the tokens, and a run waits briefly after
-// `agent_end` for its `llm_output`.
-//
-// Hooks here only observe: every handler returns undefined and never throws, because OpenClaw
-// treats some return values as instructions and a telemetry plugin must never change a run.
+// Turns OpenClaw's plugin hooks into AgentMetrics traces: one run is one trace, with a `chat` step
+// per model call and an `execute_tool` step per tool call. `agent_end` carries the run's totals.
+// Tokens arrive late, in `llm_output` after `agent_end`, so a run waits briefly for them.
+// Hooks only observe: handlers return undefined and never throw, because OpenClaw treats some
+// return values as instructions and a telemetry plugin must never change a run.
 
 import { createHash } from "node:crypto";
 import { clean } from "./redact.js";

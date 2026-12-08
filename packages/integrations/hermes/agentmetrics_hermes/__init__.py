@@ -1,20 +1,6 @@
-# AgentMetrics for Hermes Agent.
-#
-# A Hermes plugin that turns each turn of an agent into a trace: one `agent_end` run with the
-# totals, and `chat` / `execute_tool` / `invoke_agent` steps inside it. It uses only the standard
-# library, so it works from a plain plugin directory with nothing extra installed:
-#
-# mkdir -p ~/.hermes/plugins && cp -r agentmetrics_hermes ~/.hermes/plugins/agentmetrics
-# # config.yaml
-# plugins:
-# enabled: [agentmetrics]
-# agentmetrics:
-#         endpoint: http://localhost:8099
-#         api_key: am_...
-#         agent_id: my-agent        # optional
-#         capture_content: false    # true also sends prompts, answers and tool arguments (scrubbed)
-#
-# It also installs as a pip package that declares the `hermes_agent.plugins` entry point.
+# AgentMetrics for Hermes Agent: turns each turn of an agent into a trace, one `agent_end` run with
+# the totals plus `chat`, `execute_tool` and `invoke_agent` steps inside it. It uses only the standard
+# library, so it runs from a plain plugin folder. Setup is in docs/integrations/hermes.md.
 
 from __future__ import annotations
 

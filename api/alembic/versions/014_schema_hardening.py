@@ -29,7 +29,8 @@ def upgrade() -> None:
             CHECK (status IN ('completed','failed','running','cancelled','timeout','killed','success'))
         """)
     except Exception:
-        pass  # SQLite does not enforce CHECK constraints
+        # SQLite does not enforce CHECK constraints
+        pass
 
 
 def downgrade() -> None:

@@ -4,8 +4,10 @@ M = 1_000_000
 
 
 def test_current_claude_prices():
-    assert estimate_cost("claude-opus-4-7", M, M) == 30.00  # $5 + $25, not the retired $15/$75
-    assert estimate_cost("claude-opus-4-20250514", M, M) == 90.00  # retired Opus 4 keeps $15/$75
+    # $5 + $25, not the retired $15/$75
+    assert estimate_cost("claude-opus-4-7", M, M) == 30.00
+    # retired Opus 4 keeps $15/$75
+    assert estimate_cost("claude-opus-4-20250514", M, M) == 90.00
     assert estimate_cost("claude-haiku-4-5-20251001", M, M) == 6.00
     assert estimate_cost("claude-sonnet-5-5", M, M) == 12.00
 

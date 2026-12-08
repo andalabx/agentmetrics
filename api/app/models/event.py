@@ -31,8 +31,10 @@ class Event(Base):
     event_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     agent_id: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )  # success | failed | timeout | killed | cancelled
+        String(50),
+        nullable=False,
+        # success | failed | timeout | killed | cancelled
+    )
     duration_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     cost_usd: Mapped[float | None] = mapped_column(Float, default=0.0)
     model: Mapped[str | None] = mapped_column(String(100), nullable=True)

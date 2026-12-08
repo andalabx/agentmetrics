@@ -111,6 +111,7 @@ def _run_filter(
     return where, params
 
 
+# Runs across all agents, newest first. Steps and notes are not runs and are left out.
 @router.get("")
 def list_runs(
     agent_id: str | None = None,
@@ -122,7 +123,6 @@ def list_runs(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Runs across all agents, newest first. Steps and notes are not runs and are left out."""
     where, params = _run_filter(org, agent_id, status, since, until)
     params.update(limit=limit, offset=offset)
     total = db.execute(text(f"SELECT COUNT(*) FROM events e WHERE {where}"), params).scalar() or 0
@@ -196,6 +196,8 @@ def _csv_cell(value: Any) -> Any:
     return value
 
 
+# Download runs, newest first, as CSV (one row per run) or JSON Lines (a run with its steps), at
+# most 10,000; narrow with agent, status or dates for more.
 @router.get("/export")
 def export_runs(
     format: str = Query(default="jsonl", pattern="^(jsonl|csv)$"),
@@ -206,10 +208,6 @@ def export_runs(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
-    """Download runs, newest first, as CSV (one row per run) or JSON Lines (a run with its steps).
-
-    At most 10,000 runs per download; narrow with agent, status or dates for more.
-    """
     where, params = _run_filter(org, agent_id, status, since, until)
     params["limit"] = _EXPORT_MAX_RUNS
     rows = (
@@ -283,6 +281,7 @@ def _jsonl_with_steps(db: Session, org: Organization, runs: list[dict[str, Any]]
             )
 
 
+# Full detail for a single run by trace_id.
 @router.get("/{trace_id}")
 def get_run(
     trace_id: str,
@@ -290,7 +289,6 @@ def get_run(
     org: Organization = Depends(get_current_org_from_jwt),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Full detail for a single run by trace_id."""
     org_id = id_param(org.id)
 
     row = (

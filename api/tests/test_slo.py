@@ -16,7 +16,8 @@ def _recovery(client, trace_id, count=None):
 def test_wal_recovered_count_sums_the_recovered_counts(client):
     _recovery(client, "slo-wal-1", 3)
     _recovery(client, "slo-wal-2", 4)
-    _recovery(client, "slo-wal-3")  # no count given: it is a plain recovery event, not zero
+    # no count given: it is a plain recovery event, not zero
+    _recovery(client, "slo-wal-3")
 
     ingest = client.get("/v1/slo").json()["pipeline"]["ingest"]
     assert ingest["wal_recovered_count"] == 3 + 4

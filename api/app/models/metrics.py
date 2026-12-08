@@ -97,7 +97,8 @@ class MonthlyUsage(Base):
     org_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
     )
-    year_month: Mapped[str] = mapped_column(String(7), nullable=False)  # e.g. "2024-01"
+    # e.g. "2024-01"
+    year_month: Mapped[str] = mapped_column(String(7), nullable=False)
     event_count: Mapped[int | None] = mapped_column(Integer, default=0)
     total_cost_usd: Mapped[float | None] = mapped_column(Float, default=0.0)
     updated_at: Mapped[datetime.datetime | None] = mapped_column(

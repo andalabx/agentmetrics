@@ -12,8 +12,10 @@ from agentmetrics.http_client import HttpClient, validate_base_url
         "http://192.168.1.20:8099",
         "http://10.0.0.5",
         "http://172.16.4.2:8099",
-        "http://100.101.102.103:8099",  # Tailscale-style overlay address
-        "http://agentmetrics:8099",  # compose service name
+        # Tailscale-style overlay address
+        "http://100.101.102.103:8099",
+        # compose service name
+        "http://agentmetrics:8099",
         "http://metrics.internal:8099",
         "http://nas.local",
         "https://metrics.example.com",
