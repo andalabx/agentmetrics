@@ -21,7 +21,9 @@ export function scrub(text) {
 // Scrubbed text cut to `limit` characters, with a marker when something was cut.
 export function clean(value, limit) {
   const text = scrub(typeof value === "string" ? value : safeJson(value));
-  return text.length > limit ? `${text.slice(0, limit)}… [${text.length - limit} more characters]` : text;
+  return text.length > limit
+    ? `${text.slice(0, limit)}… [${text.length - limit} more characters]`
+    : text;
 }
 
 function safeJson(value) {

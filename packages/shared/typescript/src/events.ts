@@ -2,11 +2,11 @@ export interface AgentEndEvent {
   event_id: string;
   trace_id: string;
   ts: number;
-  event_name: 'agent_end';
+  event_name: "agent_end";
   agent_id: string;
   platform: string;
   redaction_policy_version: string;
-  status: 'success' | 'failed' | 'cancelled';
+  status: "success" | "failed" | "cancelled";
   duration_ms: number;
   host_id?: string;
   model?: string;
@@ -48,7 +48,7 @@ export interface LlmOutputEvent {
   event_id: string;
   trace_id: string;
   ts: number;
-  event_name: 'llm_output';
+  event_name: "llm_output";
   agent_id: string;
   platform: string;
   model: string;
@@ -66,13 +66,13 @@ export interface ToolEndEvent {
   event_id: string;
   trace_id: string;
   ts: number;
-  event_name: 'tool_end';
+  event_name: "tool_end";
   agent_id: string;
   platform: string;
   tool_name: string;
   tool_call_id?: string;
   duration_ms: number;
-  status: 'success' | 'failed';
+  status: "success" | "failed";
   error?: string;
   span_id?: string;
 }

@@ -1,8 +1,6 @@
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL}/v1`
-  : "/v1";
+const API_URL = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/v1` : "/v1";
 
 export const API_KEY_STORAGE_KEY = "agentmetrics_api_key";
 
@@ -44,15 +42,21 @@ client.interceptors.response.use(
   (res) => res,
   (err) => {
     const status = err.response?.status;
-    if (status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/setup")) {
+    if (
+      status === 401 &&
+      typeof window !== "undefined" &&
+      !window.location.pathname.startsWith("/setup")
+    ) {
       // Dispatch event so the app can react gracefully (e.g. show a banner)
       // rather than doing a hard page reload that destroys React state.
       window.dispatchEvent(new CustomEvent("api:unauthorized"));
     }
     if (status >= 500 && typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("api:error", {
-        detail: { status, url: err.config?.url },
-      }));
+      window.dispatchEvent(
+        new CustomEvent("api:error", {
+          detail: { status, url: err.config?.url },
+        })
+      );
     }
     return Promise.reject(err);
   }

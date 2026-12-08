@@ -5,7 +5,14 @@ import { getAgents, getAgentNames } from "../api/agents";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
 import usePolling from "../hooks/usePolling";
-import { agentDisplayName, fmtDur, fmtRunCost, fmtTokens, timeSince, shortId } from "../lib/helpers";
+import {
+  agentDisplayName,
+  fmtDur,
+  fmtRunCost,
+  fmtTokens,
+  timeSince,
+  shortId,
+} from "../lib/helpers";
 import { PageHeader, Card, Dot, Tabs, Button, Empty, Skeleton, th } from "../components/ui";
 
 const PAGE = 50;
@@ -16,17 +23,26 @@ export default function TracesPage() {
   const [total, setTotal] = useState(0);
   const [agents, setAgents] = useState([]);
   const [names, setNames] = useState({});
-  const [agent, setAgent] = useState(() => new URLSearchParams(window.location.search).get("agent") || "");
+  const [agent, setAgent] = useState(
+    () => new URLSearchParams(window.location.search).get("agent") || ""
+  );
   // Overview links arrive with ?status=failed so the list opens already filtered.
-  const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get("status") || "all");
+  const [status, setStatus] = useState(
+    () => new URLSearchParams(window.location.search).get("status") || "all"
+  );
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
   const [exporting, setExporting] = useState("");
   const [error, setError] = useState(null);
 
   const params = useCallback(
-    (offset) => ({ limit: PAGE, offset, ...(agent ? { agent_id: agent } : {}), ...(status !== "all" ? { status } : {}) }),
-    [agent, status],
+    (offset) => ({
+      limit: PAGE,
+      offset,
+      ...(agent ? { agent_id: agent } : {}),
+      ...(status !== "all" ? { status } : {}),
+    }),
+    [agent, status]
   );
 
   const refresh = useCallback(async () => {
@@ -54,7 +70,10 @@ export default function TracesPage() {
 
   useEffect(() => {
     Promise.all([getAgents(), getAgentNames()])
-      .then(([a, n]) => { setAgents(a.data); setNames(n.data); })
+      .then(([a, n]) => {
+        setAgents(a.data);
+        setNames(n.data);
+      })
       .catch(() => {});
   }, []);
 
@@ -81,11 +100,18 @@ export default function TracesPage() {
     }
   };
 
-  const open = (r) => navigate(`/traces/${encodeURIComponent(r.trace_id)}?agent=${encodeURIComponent(r.agent_id)}`);
+  const open = (r) =>
+    navigate(`/traces/${encodeURIComponent(r.trace_id)}?agent=${encodeURIComponent(r.agent_id)}`);
 
   return (
     <AppLayout>
-      <Seo title="Traces | AgentMetrics" description="Every run your agents made, with the steps inside it." path="/traces" app robots="noindex,nofollow" />
+      <Seo
+        title="Traces | AgentMetrics"
+        description="Every run your agents made, with the steps inside it."
+        path="/traces"
+        app
+        robots="noindex,nofollow"
+      />
 
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
         <PageHeader title="Traces" />
@@ -94,7 +120,10 @@ export default function TracesPage() {
           <Tabs
             value={status}
             onChange={setStatus}
-            items={[{ id: "all", label: "All" }, { id: "failed", label: "Failed" }]}
+            items={[
+              { id: "all", label: "All" },
+              { id: "failed", label: "Failed" },
+            ]}
           />
           <select
             value={agent}
@@ -104,19 +133,33 @@ export default function TracesPage() {
           >
             <option value="">All agents</option>
             {agents.map((a) => (
-              <option key={a.agent_id} value={a.agent_id}>{agentDisplayName(a.agent_id, names)}</option>
+              <option key={a.agent_id} value={a.agent_id}>
+                {agentDisplayName(a.agent_id, names)}
+              </option>
             ))}
           </select>
           {/* Exports what the filters above select, up to 10,000 runs. JSON includes each run's steps. */}
-          <Button onClick={() => exportAs("csv")} disabled={!!exporting || total === 0}>{exporting === "csv" ? "Preparing…" : "Export CSV"}</Button>
-          <Button onClick={() => exportAs("jsonl")} disabled={!!exporting || total === 0}>{exporting === "jsonl" ? "Preparing…" : "Export JSON"}</Button>
+          <Button onClick={() => exportAs("csv")} disabled={!!exporting || total === 0}>
+            {exporting === "csv" ? "Preparing…" : "Export CSV"}
+          </Button>
+          <Button onClick={() => exportAs("jsonl")} disabled={!!exporting || total === 0}>
+            {exporting === "jsonl" ? "Preparing…" : "Export JSON"}
+          </Button>
         </div>
 
-        {error && <p className="rounded-lg border border-danger/30 px-3 py-2 text-[13px] text-danger">{error}</p>}
+        {error && (
+          <p className="rounded-lg border border-danger/30 px-3 py-2 text-[13px] text-danger">
+            {error}
+          </p>
+        )}
 
         <Card pad={false}>
           {loading ? (
-            <div className="space-y-2 p-4">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-9" />)}</div>
+            <div className="space-y-2 p-4">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="h-9" />
+              ))}
+            </div>
           ) : runs.length === 0 ? (
             <Empty>No traces yet.</Empty>
           ) : (
@@ -144,17 +187,31 @@ export default function TracesPage() {
                         <span className="inline-flex items-center gap-2.5">
                           <Dot tone={r.status === "success" ? "ok" : "bad"} />
                           <span className="font-mono text-xs text-t1">{shortId(r.trace_id)}</span>
-                          {r.status !== "success" && <span className="text-xs text-danger">{r.status}</span>}
+                          {r.status !== "success" && (
+                            <span className="text-xs text-danger">{r.status}</span>
+                          )}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-[13px] text-t2">{agentDisplayName(r.agent_id, names)}</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{r.span_count || r.step_count || "—"}</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{fmtDur(r.duration_ms)}</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
-                        {r.input_tokens != null || r.output_tokens != null ? `${fmtTokens(r.input_tokens)} → ${fmtTokens(r.output_tokens)}` : "—"}
+                      <td className="px-4 py-2.5 text-[13px] text-t2">
+                        {agentDisplayName(r.agent_id, names)}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{fmtRunCost(r, 4)}</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t3">{r.timestamp ? timeSince(r.timestamp) : "—"}</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
+                        {r.span_count || r.step_count || "—"}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
+                        {fmtDur(r.duration_ms)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
+                        {r.input_tokens != null || r.output_tokens != null
+                          ? `${fmtTokens(r.input_tokens)} → ${fmtTokens(r.output_tokens)}`
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
+                        {fmtRunCost(r, 4)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t3">
+                        {r.timestamp ? timeSince(r.timestamp) : "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -165,8 +222,12 @@ export default function TracesPage() {
 
         {runs.length < total && (
           <div className="flex items-center justify-center gap-3 text-xs text-t3">
-            <span>{runs.length} of {total}</span>
-            <Button onClick={loadMore} disabled={more}>{more ? "Loading…" : "Load more"}</Button>
+            <span>
+              {runs.length} of {total}
+            </span>
+            <Button onClick={loadMore} disabled={more}>
+              {more ? "Loading…" : "Load more"}
+            </Button>
           </div>
         )}
       </div>

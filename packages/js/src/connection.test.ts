@@ -36,7 +36,10 @@ describe("the connection", () => {
     vi.stubEnv("AGENTMETRICS_CONNECTION_FILE", "");
     vi.stubEnv("XDG_CONFIG_HOME", "");
     vi.stubEnv("APPDATA", "");
-    const base = process.platform === "win32" ? join(homedir(), "AppData", "Roaming") : join(homedir(), ".config");
+    const base =
+      process.platform === "win32"
+        ? join(homedir(), "AppData", "Roaming")
+        : join(homedir(), ".config");
     expect(connectionPath()).toBe(join(base, "agentmetrics", "connection.json"));
   });
 
@@ -55,7 +58,10 @@ describe("the connection", () => {
     vi.stubEnv("AGENTMETRICS_API_KEY", "from-env");
     vi.stubEnv("AGENTMETRICS_URL", "http://env:2");
     expect(resolveConnection()).toEqual({ apiKey: "from-env", baseUrl: "http://env:2" });
-    expect(resolveConnection("from-code", "http://code:3")).toEqual({ apiKey: "from-code", baseUrl: "http://code:3" });
+    expect(resolveConnection("from-code", "http://code:3")).toEqual({
+      apiKey: "from-code",
+      baseUrl: "http://code:3",
+    });
   });
 });
 

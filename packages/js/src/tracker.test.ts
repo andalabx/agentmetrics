@@ -3,7 +3,9 @@ import { AgentMetrics, observeStream } from "./tracker.js";
 
 function sentEvents(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown>[] {
   return fetchMock.mock.calls.flatMap(([, init]) => {
-    const body = JSON.parse((init as { body: string }).body) as { events?: Record<string, unknown>[] };
+    const body = JSON.parse((init as { body: string }).body) as {
+      events?: Record<string, unknown>[];
+    };
     return body.events ?? [];
   });
 }
@@ -57,7 +59,6 @@ describe("AgentMetrics", () => {
   });
 });
 
-
 describe("observeStream", () => {
   async function* chunks() {
     yield { id: 1 };
@@ -70,8 +71,10 @@ describe("observeStream", () => {
     const ended = vi.fn();
     observeStream<{ id: number; usage?: { prompt_tokens: number } }>(
       stream,
-      (chunk) => { if (chunk.usage) usage = chunk.usage; },
-      ended,
+      (chunk) => {
+        if (chunk.usage) usage = chunk.usage;
+      },
+      ended
     );
 
     const seen: number[] = [];

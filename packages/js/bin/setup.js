@@ -15,7 +15,15 @@ const DEFAULT_URL = "http://localhost:8099";
 
 function parseArgs(argv) {
   const rest = argv.filter((a) => a !== "--node-only" && a !== "--no-install");
-  const opts = { rest, nodeOnly: false, yes: false, dryRun: false, url: null, key: null, noInstall: false };
+  const opts = {
+    rest,
+    nodeOnly: false,
+    yes: false,
+    dryRun: false,
+    url: null,
+    key: null,
+    noInstall: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--node-only") opts.nodeOnly = true;
@@ -32,23 +40,42 @@ function connectionFile(env, platform, home) {
   const file = env.AGENTMETRICS_CONNECTION_FILE;
   if (file) {
     // Same rule as the SDKs: a leading ~ is the home folder.
-    return file === "~" || file.startsWith("~/") || file.startsWith("~\\") ? nodePath.join(home, file.slice(1)) : file;
+    return file === "~" || file.startsWith("~/") || file.startsWith("~\\")
+      ? nodePath.join(home, file.slice(1))
+      : file;
   }
   if (platform === "win32") {
-    return nodePath.join(env.APPDATA || nodePath.join(home, "AppData", "Roaming"), "agentmetrics", "connection.json");
+    return nodePath.join(
+      env.APPDATA || nodePath.join(home, "AppData", "Roaming"),
+      "agentmetrics",
+      "connection.json"
+    );
   }
-  return nodePath.join(env.XDG_CONFIG_HOME || nodePath.join(home, ".config"), "agentmetrics", "connection.json");
+  return nodePath.join(
+    env.XDG_CONFIG_HOME || nodePath.join(home, ".config"),
+    "agentmetrics",
+    "connection.json"
+  );
 }
 
 function detectManager(fs, cwd) {
-  for (const [lock, manager] of [["pnpm-lock.yaml", "pnpm"], ["yarn.lock", "yarn"], ["bun.lockb", "bun"]]) {
+  for (const [lock, manager] of [
+    ["pnpm-lock.yaml", "pnpm"],
+    ["yarn.lock", "yarn"],
+    ["bun.lockb", "bun"],
+  ]) {
     if (fs.existsSync(nodePath.join(cwd, lock))) return manager;
   }
   return "npm";
 }
 
 function installCommand(manager, spec) {
-  return { npm: ["npm", "install", spec], pnpm: ["pnpm", "add", spec], yarn: ["yarn", "add", spec], bun: ["bun", "add", spec] }[manager];
+  return {
+    npm: ["npm", "install", spec],
+    pnpm: ["pnpm", "add", spec],
+    yarn: ["yarn", "add", spec],
+    bun: ["bun", "add", spec],
+  }[manager];
 }
 
 function defaultDeps() {
@@ -102,7 +129,11 @@ function defaultDeps() {
           signal: AbortSignal.timeout(8000),
         });
         let data = null;
-        try { data = await res.json(); } catch { /* no body */ }
+        try {
+          data = await res.json();
+        } catch {
+          /* no body */
+        }
         return { status: res.status, body: data };
       } catch {
         return { status: 0, body: null };
@@ -114,7 +145,9 @@ function defaultDeps() {
 // Python can be 3.9 or newer for the wizard itself. The server is checked inside it.
 function findPython(deps) {
   for (const py of deps.platform === "win32" ? ["python", "py"] : ["python3", "python"]) {
-    const r = deps.run(py, ["-c", "import sys;print(sys.version_info[0], sys.version_info[1])"], { capture: true });
+    const r = deps.run(py, ["-c", "import sys;print(sys.version_info[0], sys.version_info[1])"], {
+      capture: true,
+    });
     if (r.code !== 0) continue;
     const [major, minor] = r.out.trim().split(/\s+/).map(Number);
     if (major > 3 || (major === 3 && minor >= 9)) return py;
@@ -131,7 +164,8 @@ function delegate(deps, args) {
     return deps.run("agentmetrics", ["setup", ...args]).code;
   }
   if (has("uvx", ["--version"])) return deps.run("uvx", ["agentmetrics", "setup", ...args]).code;
-  if (has("pipx", ["--version"])) return deps.run("pipx", ["run", "agentmetrics", "setup", ...args]).code;
+  if (has("pipx", ["--version"]))
+    return deps.run("pipx", ["run", "agentmetrics", "setup", ...args]).code;
   const py = findPython(deps);
   if (!py) return null;
   let dir;
@@ -151,18 +185,26 @@ function delegate(deps, args) {
     if (installed.code !== 0) return null;
     return deps.run(exe, ["-m", "agentmetrics", "setup", ...args]).code;
   } finally {
-    try { deps.fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp folder, harmless */ }
+    try {
+      deps.fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* temp folder, harmless */
+    }
   }
 }
 
 async function nodeOnly(deps, opts) {
   const { log, env } = deps;
-  log("AgentMetrics setup (no Python found, so this connects an app to a server that already runs)");
+  log(
+    "AgentMetrics setup (no Python found, so this connects an app to a server that already runs)"
+  );
   let url = opts.url || env.AGENTMETRICS_URL;
   let key = opts.key || env.AGENTMETRICS_API_KEY;
   if (!url) {
     if (!deps.interactive || opts.yes) {
-      log("Stopped: I need the address of your AgentMetrics server. Run again with --url http://host:8099 --key am_...");
+      log(
+        "Stopped: I need the address of your AgentMetrics server. Run again with --url http://host:8099 --key am_..."
+      );
       return 2;
     }
     url = (await deps.ask(`Server address [${DEFAULT_URL}]:`)) || DEFAULT_URL;
@@ -192,7 +234,8 @@ async function nodeOnly(deps, opts) {
   log(opts.dryRun ? "This would:" : "This will:");
   log(`  1. Make a key that can only send runs, if your key is the main one`);
   log(`  2. Save the connection to ${file} (only you can read it)`);
-  if (hasPackage && !opts.noInstall) log(`  3. ${installCommand(manager, "agentmetrics").join(" ")}`);
+  if (hasPackage && !opts.noInstall)
+    log(`  3. ${installCommand(manager, "agentmetrics").join(" ")}`);
   if (opts.dryRun) return 0;
   if (deps.interactive && !opts.yes) {
     const answer = (await deps.ask("Go ahead? [Y/n]")).toLowerCase();
@@ -203,23 +246,46 @@ async function nodeOnly(deps, opts) {
   }
   let sendKey = key;
   if (me.status === 200 && me.body && me.body.scope === "admin") {
-    const made = await deps.request("POST", url + "/v1/keys", { "X-API-Key": key }, { name: `SDK on ${nodeOs.hostname()}`, scope: "ingest" });
+    const made = await deps.request(
+      "POST",
+      url + "/v1/keys",
+      { "X-API-Key": key },
+      { name: `SDK on ${nodeOs.hostname()}`, scope: "ingest" }
+    );
     if (made.status === 201 && made.body && made.body.api_key) sendKey = made.body.api_key;
-    else log("Note: this server could not make a send-only key, so the main key was saved. Update the server and run setup again.");
+    else
+      log(
+        "Note: this server could not make a send-only key, so the main key was saved. Update the server and run setup again."
+      );
   }
-  const sent = await deps.request("POST", url + "/v1/events", { "X-API-Key": sendKey }, {
-    trace_id: "agentmetrics-setup-node", event_id: "agentmetrics-setup-node", agent_id: "agentmetrics-setup",
-    event_name: "agent_end", status: "success", duration_ms: 1,
-  });
+  const sent = await deps.request(
+    "POST",
+    url + "/v1/events",
+    { "X-API-Key": sendKey },
+    {
+      trace_id: "agentmetrics-setup-node",
+      event_id: "agentmetrics-setup-node",
+      agent_id: "agentmetrics-setup",
+      event_name: "agent_end",
+      status: "success",
+      duration_ms: 1,
+    }
+  );
   if (![200, 201, 202].includes(sent.status)) {
     log(`Stopped: a test run was not accepted (HTTP ${sent.status || "no answer"}).`);
     return 2;
   }
   deps.fs.mkdirSync(nodePath.dirname(file), { recursive: true });
   const tmp = file + ".tmp";
-  deps.fs.writeFileSync(tmp, JSON.stringify({ url, api_key: sendKey }, null, 2) + "\n", { mode: 0o600 });
+  deps.fs.writeFileSync(tmp, JSON.stringify({ url, api_key: sendKey }, null, 2) + "\n", {
+    mode: 0o600,
+  });
   deps.fs.renameSync(tmp, file);
-  try { deps.fs.chmodSync(file, 0o600); } catch { /* not supported on this system */ }
+  try {
+    deps.fs.chmodSync(file, 0o600);
+  } catch {
+    /* not supported on this system */
+  }
   log("");
   log("Done.");
   log(`Changed:\n  connection saved to ${file}`);
@@ -229,9 +295,13 @@ async function nodeOnly(deps, opts) {
       log(`Note: ${cmd} failed. Install it yourself:  ${[cmd, ...args].join(" ")}`);
     }
   } else {
-    log(`Next: install the SDK in your project:  ${installCommand(manager, "agentmetrics").join(" ")}`);
+    log(
+      `Next: install the SDK in your project:  ${installCommand(manager, "agentmetrics").join(" ")}`
+    );
   }
-  log('Add to your agent:\n      import agentmetrics from "agentmetrics";\n      agentmetrics.configure();\n      agentmetrics.instrument();');
+  log(
+    'Add to your agent:\n      import agentmetrics from "agentmetrics";\n      agentmetrics.configure();\n      agentmetrics.instrument();'
+  );
   log("A test run named agentmetrics-setup was sent. It should appear under Traces.");
   return 0;
 }

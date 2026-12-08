@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 3099,
     proxy: {
-      "/v1":    { target: "http://localhost:8099", changeOrigin: true },
+      "/v1": { target: "http://localhost:8099", changeOrigin: true },
       "/health": { target: "http://localhost:8099", changeOrigin: true },
     },
   },

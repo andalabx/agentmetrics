@@ -131,7 +131,9 @@ export class Transport {
       // A client error other than "slow down" will not succeed on retry.
       if (result.status && result.status >= 400 && result.status < 500 && result.status !== 429) {
         this.dropped += batch.length;
-        this.log(`server answered ${result.status}; dropping ${batch.length} event(s) (check the API key)`);
+        this.log(
+          `server answered ${result.status}; dropping ${batch.length} event(s) (check the API key)`
+        );
         return;
       }
       if (attempt < this.backoff.length && !this.stopped) {

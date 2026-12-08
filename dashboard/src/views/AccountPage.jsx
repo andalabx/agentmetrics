@@ -7,7 +7,8 @@ import AppLayout from "../components/layout/AppLayout";
 import { useAuth } from "../context/AuthContext";
 import { PageHeader, Card, Button, Skeleton } from "../components/ui";
 
-const input = "h-8 w-full max-w-xs rounded-lg border border-[var(--border-strong)] bg-transparent px-2.5 text-[13px] text-t1 focus:border-accent focus:outline-none";
+const input =
+  "h-8 w-full max-w-xs rounded-lg border border-[var(--border-strong)] bg-transparent px-2.5 text-[13px] text-t1 focus:border-accent focus:outline-none";
 
 function Row({ label, children }) {
   return (
@@ -33,7 +34,10 @@ function Profile({ org }) {
 
   const save = async () => {
     const trimmed = value.trim();
-    if (!trimmed || trimmed === name) { setEditing(false); return; }
+    if (!trimmed || trimmed === name) {
+      setEditing(false);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -57,16 +61,31 @@ function Profile({ org }) {
                 autoFocus
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") save();
+                  if (e.key === "Escape") setEditing(false);
+                }}
                 className={input}
               />
-              <Button variant="primary" onClick={save} disabled={saving}>Save</Button>
-              <Button onClick={() => { setEditing(false); setValue(name || ""); setError(null); }}>Cancel</Button>
+              <Button variant="primary" onClick={save} disabled={saving}>
+                Save
+              </Button>
+              <Button
+                onClick={() => {
+                  setEditing(false);
+                  setValue(name || "");
+                  setError(null);
+                }}
+              >
+                Cancel
+              </Button>
             </span>
           ) : (
             <span className="flex items-center gap-3">
               {name}
-              <button onClick={() => setEditing(true)} className="text-xs text-t3 hover:text-t1">Edit</button>
+              <button onClick={() => setEditing(true)} className="text-xs text-t3 hover:text-t1">
+                Edit
+              </button>
             </span>
           )}
           {error && <p className="mt-1 text-xs text-danger">{error}</p>}
@@ -101,7 +120,11 @@ function ApiKey() {
   };
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(newKey); } finally { setCopied(true); }
+    try {
+      await navigator.clipboard.writeText(newKey);
+    } finally {
+      setCopied(true);
+    }
   };
 
   return (
@@ -112,10 +135,14 @@ function ApiKey() {
         <div className="mt-4 rounded-lg border border-[var(--border-strong)] p-3">
           <p className="text-xs text-t2">Shown once. Copy it now.</p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="flex-1 break-all rounded-md bg-[var(--surface-2)] px-2.5 py-2 font-mono text-xs text-t1">{newKey}</code>
+            <code className="flex-1 break-all rounded-md bg-[var(--surface-2)] px-2.5 py-2 font-mono text-xs text-t1">
+              {newKey}
+            </code>
             <Button onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
           </div>
-          <Button className="mt-3" onClick={() => setNewKey(null)}>Done</Button>
+          <Button className="mt-3" onClick={() => setNewKey(null)}>
+            Done
+          </Button>
         </div>
       )}
 
@@ -125,7 +152,9 @@ function ApiKey() {
         <div className="mt-4">
           {confirming ? (
             <div className="rounded-lg border border-danger/30 p-3">
-              <p className="text-[13px] text-t1">Rotating invalidates the current key. SDKs using it stop working until updated.</p>
+              <p className="text-[13px] text-t1">
+                Rotating invalidates the current key. SDKs using it stop working until updated.
+              </p>
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={rotate}
@@ -134,7 +163,14 @@ function ApiKey() {
                 >
                   {rotating ? "Rotating…" : "Rotate key"}
                 </button>
-                <Button onClick={() => { setConfirming(false); setError(null); }}>Cancel</Button>
+                <Button
+                  onClick={() => {
+                    setConfirming(false);
+                    setError(null);
+                  }}
+                >
+                  Cancel
+                </Button>
               </div>
             </div>
           ) : (
@@ -148,14 +184,25 @@ function ApiKey() {
 
 export default function AccountPage() {
   const { org, loading, refreshOrg } = useAuth();
-  const seo = <Seo title="Account | AgentMetrics" description="Workspace profile." path="/account" app robots="noindex,nofollow" />;
+  const seo = (
+    <Seo
+      title="Account | AgentMetrics"
+      description="Workspace profile."
+      path="/account"
+      app
+      robots="noindex,nofollow"
+    />
+  );
   const wrap = "mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6";
 
   if (loading) {
     return (
       <AppLayout>
         {seo}
-        <div className={wrap}><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+        <div className={wrap}>
+          <Skeleton className="h-24" />
+          <Skeleton className="h-24" />
+        </div>
       </AppLayout>
     );
   }
@@ -167,7 +214,9 @@ export default function AccountPage() {
         <div className={wrap}>
           <Card>
             <p className="text-[13px] text-t2">Could not reach the backend.</p>
-            <Button className="mt-3" variant="primary" onClick={refreshOrg}>Retry</Button>
+            <Button className="mt-3" variant="primary" onClick={refreshOrg}>
+              Retry
+            </Button>
           </Card>
         </div>
       </AppLayout>

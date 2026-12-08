@@ -4,8 +4,7 @@
 const { execSync, spawnSync } = require("child_process");
 const path = require("path");
 
-const [,, command = "help"] = process.argv;
-
+const [, , command = "help"] = process.argv;
 
 function hasDockerCompose() {
   try {
@@ -21,7 +20,9 @@ function pythonBin() {
     try {
       execSync(`${py} --version`, { stdio: "ignore" });
       return py;
-    } catch { /* keep trying */ }
+    } catch {
+      /* keep trying */
+    }
   }
   return null;
 }
@@ -42,7 +43,6 @@ function ensureServer(py) {
   }
 }
 
-
 function cmdDashboard() {
   console.log("AgentMetrics\n");
 
@@ -58,10 +58,10 @@ function cmdDashboard() {
   if (!py) {
     console.error(
       "Neither Docker nor Python found.\n\n" +
-      "Install Docker: https://docs.docker.com/get-docker/\n" +
-      "  then run:     docker compose up\n\n" +
-      "Install Python: https://python.org\n" +
-      "  then run:     pip install agentmetrics-server && agentmetrics-server"
+        "Install Docker: https://docs.docker.com/get-docker/\n" +
+        "  then run:     docker compose up\n\n" +
+        "Install Python: https://python.org\n" +
+        "  then run:     pip install agentmetrics-server && agentmetrics-server"
     );
     process.exit(1);
   }
@@ -89,9 +89,14 @@ function cmdService(subcmd) {
   // for ever. The marked probe makes it answer no, so only the Python command is used.
   let pythonCommand = false;
   try {
-    execSync("agentmetrics --help", { stdio: "ignore", env: { ...process.env, AGENTMETRICS_SETUP_PROBE: "1" } });
+    execSync("agentmetrics --help", {
+      stdio: "ignore",
+      env: { ...process.env, AGENTMETRICS_SETUP_PROBE: "1" },
+    });
     pythonCommand = true;
-  } catch { /* not the Python command: use python -m */ }
+  } catch {
+    /* not the Python command: use python -m */
+  }
   const result = pythonCommand
     ? spawnSync("agentmetrics", [subcmd, ...extraArgs], { stdio: "inherit" })
     : spawnSync(py, ["-m", "agentmetrics", subcmd, ...extraArgs], { stdio: "inherit" });
@@ -101,24 +106,23 @@ function cmdService(subcmd) {
 function cmdHelp() {
   console.log(
     "AgentMetrics CLI\n\n" +
-    "Get started:\n" +
-    "  agentmetrics setup                Set up the server, connect agents, wire MCP\n\n" +
-    "Server commands:\n" +
-    "  agentmetrics dashboard            Start the server and open the dashboard\n\n" +
-    "Service management (keeps server running 24/7):\n" +
-    "  agentmetrics install              Install as OS service (auto-starts on boot)\n" +
-    "  agentmetrics install --port 9000  Custom port\n" +
-    "  agentmetrics install --db <url>   Custom database URL\n" +
-    "  agentmetrics uninstall            Remove the installed service\n" +
-    "  agentmetrics start                Start the installed service\n" +
-    "  agentmetrics stop                 Stop the installed service\n" +
-    "  agentmetrics restart              Restart the installed service\n" +
-    "  agentmetrics status               Show service state and health check\n\n" +
-    "Or with Docker directly:\n" +
-    "  docker compose up\n"
+      "Get started:\n" +
+      "  agentmetrics setup                Set up the server, connect agents, wire MCP\n\n" +
+      "Server commands:\n" +
+      "  agentmetrics dashboard            Start the server and open the dashboard\n\n" +
+      "Service management (keeps server running 24/7):\n" +
+      "  agentmetrics install              Install as OS service (auto-starts on boot)\n" +
+      "  agentmetrics install --port 9000  Custom port\n" +
+      "  agentmetrics install --db <url>   Custom database URL\n" +
+      "  agentmetrics uninstall            Remove the installed service\n" +
+      "  agentmetrics start                Start the installed service\n" +
+      "  agentmetrics stop                 Stop the installed service\n" +
+      "  agentmetrics restart              Restart the installed service\n" +
+      "  agentmetrics status               Show service state and health check\n\n" +
+      "Or with Docker directly:\n" +
+      "  docker compose up\n"
   );
 }
-
 
 if (process.env.AGENTMETRICS_SETUP_PROBE) {
   // Another launcher is checking whether the `agentmetrics` on its PATH is the Python command.
@@ -128,18 +132,19 @@ if (process.env.AGENTMETRICS_SETUP_PROBE) {
   require("./setup")
     .main(process.argv.slice(3))
     .then((code) => process.exit(code));
-} else switch (command) {
-  case "dashboard":
-  case "start":
-    cmdDashboard();
-    break;
-  case "install":
-  case "uninstall":
-  case "stop":
-  case "restart":
-  case "status":
-    cmdService(command);
-    break;
-  default:
-    cmdHelp();
-}
+} else
+  switch (command) {
+    case "dashboard":
+    case "start":
+      cmdDashboard();
+      break;
+    case "install":
+    case "uninstall":
+    case "stop":
+    case "restart":
+    case "status":
+      cmdService(command);
+      break;
+    default:
+      cmdHelp();
+  }

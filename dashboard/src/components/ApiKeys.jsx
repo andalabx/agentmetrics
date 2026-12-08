@@ -4,8 +4,16 @@ import { timeSince } from "../lib/helpers";
 import { Button, Card, Empty, Meta, Skeleton, Tag } from "./ui";
 
 const SCOPES = [
-  { id: "read", label: "Read only", help: "Lets an agent read everything except keys and the audit log. Use it to connect agents with MCP." },
-  { id: "ingest", label: "Send events only", help: "Lets an agent send its runs, and nothing else." },
+  {
+    id: "read",
+    label: "Read only",
+    help: "Lets an agent read everything except keys and the audit log. Use it to connect agents with MCP.",
+  },
+  {
+    id: "ingest",
+    label: "Send events only",
+    help: "Lets an agent send its runs, and nothing else.",
+  },
   { id: "admin", label: "Full access", help: "Can do everything, like the main key." },
 ];
 const SCOPE_LABEL = Object.fromEntries(SCOPES.map((s) => [s.id, s.label]));
@@ -13,7 +21,8 @@ const SCOPE_LABEL = Object.fromEntries(SCOPES.map((s) => [s.id, s.label]));
 // The guide ships with the repository, so the link points at the copy on GitHub.
 const GUIDE_URL = "https://github.com/andalabx/agentmetrics/blob/main/docs/mcp.md#2-connect-it";
 
-const input = "h-9 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 text-[13px] text-t1 placeholder:text-t3 focus:border-accent focus:outline-none";
+const input =
+  "h-9 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 text-[13px] text-t1 placeholder:text-t3 focus:border-accent focus:outline-none";
 
 // One choice of access, shown with what it is for, so nothing has to be picked from a list.
 function Choice({ scope, selected, onSelect }) {
@@ -24,11 +33,15 @@ function Choice({ scope, selected, onSelect }) {
       aria-checked={selected}
       onClick={() => onSelect(scope.id)}
       className={`flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors ${
-        selected ? "border-accent bg-[var(--accent-bg)]" : "border-[var(--border)] hover:bg-[var(--surface-2)]"
+        selected
+          ? "border-accent bg-[var(--accent-bg)]"
+          : "border-[var(--border)] hover:bg-[var(--surface-2)]"
       }`}
     >
       <span className="flex items-center gap-2 text-[13px] font-medium text-t1">
-        <span className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${selected ? "border-accent" : "border-[var(--border-strong)]"}`}>
+        <span
+          className={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${selected ? "border-accent" : "border-[var(--border-strong)]"}`}
+        >
           {selected && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
         </span>
         {scope.label}
@@ -60,9 +73,12 @@ export default function ApiKeys() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const detail = (err, fallback) => (typeof err.response?.data?.detail === "string" ? err.response.data.detail : fallback);
+  const detail = (err, fallback) =>
+    typeof err.response?.data?.detail === "string" ? err.response.data.detail : fallback;
 
   const create = async (e) => {
     e.preventDefault();
@@ -96,7 +112,11 @@ export default function ApiKeys() {
   };
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(made.api_key); } finally { setCopied(true); }
+    try {
+      await navigator.clipboard.writeText(made.api_key);
+    } finally {
+      setCopied(true);
+    }
   };
 
   return (
@@ -106,28 +126,39 @@ export default function ApiKeys() {
           <p className="text-[13px] font-medium text-t1">{made.name} is ready</p>
           <p className="mt-0.5 text-xs text-t2">Shown once. Copy it now.</p>
           <div className="mt-3 flex items-center gap-2">
-            <code className="flex-1 break-all rounded-md bg-[var(--surface-2)] px-3 py-2.5 font-mono text-xs text-t1">{made.api_key}</code>
+            <code className="flex-1 break-all rounded-md bg-[var(--surface-2)] px-3 py-2.5 font-mono text-xs text-t1">
+              {made.api_key}
+            </code>
             <Button onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
           </div>
-          <Button className="mt-3" onClick={() => setMade(null)}>Done</Button>
+          <Button className="mt-3" onClick={() => setMade(null)}>
+            Done
+          </Button>
         </div>
       )}
 
       <div className="mt-3">
         {keys === null ? (
-          <div className="px-5 pb-4"><Skeleton className="h-12" /></div>
+          <div className="px-5 pb-4">
+            <Skeleton className="h-12" />
+          </div>
         ) : keys.length === 0 ? (
           <Empty>No access keys yet</Empty>
         ) : (
           <ul>
             {keys.map((k) => (
-              <li key={k.id} className="flex items-center justify-between gap-4 border-t border-[var(--border-muted)] px-5 py-4">
+              <li
+                key={k.id}
+                className="flex items-center justify-between gap-4 border-t border-[var(--border-muted)] px-5 py-4"
+              >
                 <div className="min-w-0">
                   <p className="text-[13px] font-medium text-t1">{k.name}</p>
                   <Meta
                     className="mt-1.5 text-xs text-t3"
                     items={[
-                      <span key="p" className="font-mono">{k.prefix}…</span>,
+                      <span key="p" className="font-mono">
+                        {k.prefix}…
+                      </span>,
                       <Tag key="s">{SCOPE_LABEL[k.scope] ?? k.scope}</Tag>,
                       k.last_used_at ? `Used ${timeSince(k.last_used_at)}` : "Never used",
                     ]}
@@ -156,27 +187,49 @@ export default function ApiKeys() {
       <form onSubmit={create} className="border-t border-[var(--border)] px-5 py-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-[13px] font-medium text-t1">New key</h3>
-          <a href={GUIDE_URL} target="_blank" rel="noreferrer" className="text-xs text-t2 underline decoration-dotted underline-offset-4 hover:text-t1">
+          <a
+            href={GUIDE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-t2 underline decoration-dotted underline-offset-4 hover:text-t1"
+          >
             Connect agents with MCP
           </a>
         </div>
 
         <label className="mt-4 block text-xs text-t2">
           Name
-          <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="Reporting agent" className={`${input} mt-1.5`} />
+          <input
+            required
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Reporting agent"
+            className={`${input} mt-1.5`}
+          />
         </label>
 
         <div className="mt-4">
-          <p id="access-label" className="text-xs text-t2">Access</p>
-          <div role="radiogroup" aria-labelledby="access-label" className="mt-1.5 grid gap-2 sm:grid-cols-3">
-            {SCOPES.map((s) => <Choice key={s.id} scope={s} selected={scope === s.id} onSelect={setScope} />)}
+          <p id="access-label" className="text-xs text-t2">
+            Access
+          </p>
+          <div
+            role="radiogroup"
+            aria-labelledby="access-label"
+            className="mt-1.5 grid gap-2 sm:grid-cols-3"
+          >
+            {SCOPES.map((s) => (
+              <Choice key={s.id} scope={s} selected={scope === s.id} onSelect={setScope} />
+            ))}
           </div>
         </div>
 
         {error && <p className="mt-3 text-xs text-danger">{error}</p>}
 
         <div className="mt-5 flex justify-end">
-          <Button type="submit" variant="primary" disabled={busy || !name.trim()}>Create key</Button>
+          <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
+            Create key
+          </Button>
         </div>
       </form>
     </Card>

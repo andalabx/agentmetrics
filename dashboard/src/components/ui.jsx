@@ -22,13 +22,21 @@ export function Card({ title, action, children, footer, className = "", pad = tr
         </header>
       )}
       <div className={pad ? "p-4" : ""}>{children}</div>
-      {footer && <footer className="flex justify-end border-t border-[var(--border)] px-4 py-2.5">{footer}</footer>}
+      {footer && (
+        <footer className="flex justify-end border-t border-[var(--border)] px-4 py-2.5">
+          {footer}
+        </footer>
+      )}
     </section>
   );
 }
 Card.propTypes = {
-  title: PropTypes.string, action: PropTypes.node, children: PropTypes.node, footer: PropTypes.node,
-  className: PropTypes.string, pad: PropTypes.bool,
+  title: PropTypes.string,
+  action: PropTypes.node,
+  children: PropTypes.node,
+  footer: PropTypes.node,
+  className: PropTypes.string,
+  pad: PropTypes.bool,
 };
 
 // Healthy is neutral: color is spent only on things that need a look.
@@ -42,7 +50,11 @@ const TONES = {
 export function Dot({ tone = "ok", pulse = false }) {
   return (
     <span className="relative inline-flex h-2 w-2 shrink-0">
-      {pulse && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${TONES[tone]}`} />}
+      {pulse && (
+        <span
+          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${TONES[tone]}`}
+        />
+      )}
       <span className={`relative inline-flex h-2 w-2 rounded-full ${TONES[tone]}`} />
     </span>
   );
@@ -54,19 +66,33 @@ export function Stat({ label, value, delta, tone, to }) {
   const body = (
     <>
       <p className="text-xs text-t2">{label}</p>
-      <p className={`mt-1 font-mono text-2xl font-medium tabular-nums tracking-tight ${color}`}>{value}</p>
-      {delta != null && <p className="mt-0.5 font-mono text-[11px] tabular-nums text-t3">{delta}</p>}
+      <p className={`mt-1 font-mono text-2xl font-medium tabular-nums tracking-tight ${color}`}>
+        {value}
+      </p>
+      {delta != null && (
+        <p className="mt-0.5 font-mono text-[11px] tabular-nums text-t3">{delta}</p>
+      )}
     </>
   );
   // A stat with a destination is a whole-tile link: a hover tint shows it is clickable, never an underline.
   if (to) {
-    return <Link to={to} className="block min-w-0 px-4 py-3.5 no-underline transition-colors hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)] focus-visible:outline-none">{body}</Link>;
+    return (
+      <Link
+        to={to}
+        className="block min-w-0 px-4 py-3.5 no-underline transition-colors hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)] focus-visible:outline-none"
+      >
+        {body}
+      </Link>
+    );
   }
   return <div className="min-w-0 px-4 py-3.5">{body}</div>;
 }
 Stat.propTypes = {
-  label: PropTypes.string.isRequired, value: PropTypes.node.isRequired,
-  delta: PropTypes.node, tone: PropTypes.string, to: PropTypes.string,
+  label: PropTypes.string.isRequired,
+  value: PropTypes.node.isRequired,
+  delta: PropTypes.node,
+  tone: PropTypes.string,
+  to: PropTypes.string,
 };
 
 // A $0 total with runs behind it means every model was free or missing from the price table, so
@@ -75,7 +101,11 @@ export function Spend({ cost, runs, format }) {
   if (!cost && runs > 0) return <span className="text-base text-t2">free or unpriced</span>;
   return format(cost);
 }
-Spend.propTypes = { cost: PropTypes.number, runs: PropTypes.number, format: PropTypes.func.isRequired };
+Spend.propTypes = {
+  cost: PropTypes.number,
+  runs: PropTypes.number,
+  format: PropTypes.func.isRequired,
+};
 
 export function StatStrip({ children }) {
   return (
@@ -87,9 +117,10 @@ export function StatStrip({ children }) {
 StatStrip.propTypes = { children: PropTypes.node };
 
 export function Button({ variant = "ghost", className = "", ...props }) {
-  const v = variant === "primary"
-    ? "bg-t1 text-[var(--bg)] hover:opacity-90"
-    : "border border-[var(--border)] text-t2 hover:bg-[var(--surface-2)] hover:text-t1";
+  const v =
+    variant === "primary"
+      ? "bg-t1 text-[var(--bg)] hover:opacity-90"
+      : "border border-[var(--border)] text-t2 hover:bg-[var(--surface-2)] hover:text-t1";
   return (
     <button
       {...props}
@@ -151,11 +182,18 @@ export function Switch({ checked, onChange, label, disabled = false }) {
       onClick={() => onChange(!checked)}
       className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-[var(--border-strong)]"}`}
     >
-      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${checked ? "left-[18px]" : "left-0.5"}`} />
+      <span
+        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${checked ? "left-[18px]" : "left-0.5"}`}
+      />
     </button>
   );
 }
-Switch.propTypes = { checked: PropTypes.bool, onChange: PropTypes.func, label: PropTypes.string, disabled: PropTypes.bool };
+Switch.propTypes = {
+  checked: PropTypes.bool,
+  onChange: PropTypes.func,
+  label: PropTypes.string,
+  disabled: PropTypes.bool,
+};
 
 export function Tabs({ value, onChange, items }) {
   return (
@@ -169,7 +207,9 @@ export function Tabs({ value, onChange, items }) {
           }`}
         >
           {it.label}
-          {it.count != null && <span className="ml-1.5 font-mono text-[11px] text-t3">{it.count}</span>}
+          {it.count != null && (
+            <span className="ml-1.5 font-mono text-[11px] text-t3">{it.count}</span>
+          )}
         </button>
       ))}
     </div>

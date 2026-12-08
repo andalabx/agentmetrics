@@ -9,7 +9,12 @@ export function runScenario() {
   const events = [];
   const clock = { now: 1_700_000_000_000 };
   const cfg = loadConfig({ apiKey: "am_test_key_1234567890", agentId: "openclaw-demo" }, {});
-  const h = new Collector(cfg, { emit: (e) => events.push(e) }, () => clock.now, () => {}).handlers();
+  const h = new Collector(
+    cfg,
+    { emit: (e) => events.push(e) },
+    () => clock.now,
+    () => {}
+  ).handlers();
   const SESSION = "agent:main:main";
   const CHILD = "agent:helper:subagent:1";
   const ctx = { runId: "run-golden", sessionKey: SESSION, agentId: "main", channel: "telegram" };
@@ -19,22 +24,93 @@ export function runScenario() {
   const call = (callId, runId, context, ms) => {
     h.model_call_started({ runId, callId, ...base }, context);
     clock.now += ms;
-    h.model_call_ended({ runId, callId, ...base, durationMs: ms, outcome: "completed", timeToFirstByteMs: 500 }, context);
+    h.model_call_ended(
+      { runId, callId, ...base, durationMs: ms, outcome: "completed", timeToFirstByteMs: 500 },
+      context
+    );
   };
 
-  h.llm_input({ runId: "run-golden", sessionId: "s", ...base, prompt: "hi", historyMessages: [], imagesCount: 0 }, ctx);
+  h.llm_input(
+    {
+      runId: "run-golden",
+      sessionId: "s",
+      ...base,
+      prompt: "hi",
+      historyMessages: [],
+      imagesCount: 0,
+    },
+    ctx
+  );
   call("c1", "run-golden", ctx, 2000);
   clock.now += 300;
-  h.after_tool_call({ toolName: "exec", params: { cmd: "ls" }, runId: "run-golden", toolCallId: "t1", durationMs: 300 }, ctx);
-  h.subagent_spawned({ childSessionKey: CHILD, agentId: "helper", label: "researcher", mode: "run", runId: "run-child", threadRequested: false }, { requesterSessionKey: SESSION, childSessionKey: CHILD });
-  h.llm_input({ runId: "run-child", sessionId: "k", ...base, prompt: "sub", historyMessages: [], imagesCount: 0 }, kid);
+  h.after_tool_call(
+    {
+      toolName: "exec",
+      params: { cmd: "ls" },
+      runId: "run-golden",
+      toolCallId: "t1",
+      durationMs: 300,
+    },
+    ctx
+  );
+  h.subagent_spawned(
+    {
+      childSessionKey: CHILD,
+      agentId: "helper",
+      label: "researcher",
+      mode: "run",
+      runId: "run-child",
+      threadRequested: false,
+    },
+    { requesterSessionKey: SESSION, childSessionKey: CHILD }
+  );
+  h.llm_input(
+    {
+      runId: "run-child",
+      sessionId: "k",
+      ...base,
+      prompt: "sub",
+      historyMessages: [],
+      imagesCount: 0,
+    },
+    kid
+  );
   call("cc1", "run-child", kid, 2000);
   h.agent_end({ runId: "run-child", messages: [], success: true, durationMs: 2500 }, kid);
-  h.llm_output({ runId: "run-child", sessionId: "k", ...base, assistantTexts: ["done"], usage: { input: 1_000_000, output: 100_000 } }, kid);
+  h.llm_output(
+    {
+      runId: "run-child",
+      sessionId: "k",
+      ...base,
+      assistantTexts: ["done"],
+      usage: { input: 1_000_000, output: 100_000 },
+    },
+    kid
+  );
   clock.now += 100;
-  h.subagent_ended({ targetSessionKey: CHILD, targetKind: "subagent", reason: "completed", outcome: "ok", runId: "run-child", endedAt: clock.now }, { requesterSessionKey: SESSION });
+  h.subagent_ended(
+    {
+      targetSessionKey: CHILD,
+      targetKind: "subagent",
+      reason: "completed",
+      outcome: "ok",
+      runId: "run-child",
+      endedAt: clock.now,
+    },
+    { requesterSessionKey: SESSION }
+  );
   call("c2", "run-golden", ctx, 2000);
   h.agent_end({ runId: "run-golden", messages: [], success: true, durationMs: 7400 }, ctx);
-  h.llm_output({ runId: "run-golden", sessionId: "s", ...base, assistantTexts: ["ok"], usage: { input: 2_000_000, output: 200_000 }, lastAssistant: { stopReason: "stop" } }, ctx);
+  h.llm_output(
+    {
+      runId: "run-golden",
+      sessionId: "s",
+      ...base,
+      assistantTexts: ["ok"],
+      usage: { input: 2_000_000, output: 200_000 },
+      lastAssistant: { stopReason: "stop" },
+    },
+    ctx
+  );
   return events;
 }

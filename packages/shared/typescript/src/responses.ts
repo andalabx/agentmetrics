@@ -1,9 +1,8 @@
-
 export interface RunResponse {
   trace_id: string;
   agent_id: string;
   platform: string;
-  status: 'success' | 'failed' | 'running';
+  status: "success" | "failed" | "running";
   timestamp: string;
   duration_ms: number | null;
   cost_usd: number | null;

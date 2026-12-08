@@ -16,7 +16,7 @@ export function scrubSecrets(str: string): string {
 export function hashToolName(name: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < name.length; i++) {
-    h = (Math.imul(h ^ name.charCodeAt(i), 0x01000193)) >>> 0;
+    h = Math.imul(h ^ name.charCodeAt(i), 0x01000193) >>> 0;
   }
   return `t_${h.toString(16).padStart(8, "0")}`;
 }

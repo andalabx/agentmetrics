@@ -7,7 +7,9 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 
-const { main, parseArgs, detectManager, connectionFile } = createRequire(import.meta.url)("./setup.js");
+const { main, parseArgs, detectManager, connectionFile } = createRequire(import.meta.url)(
+  "./setup.js"
+);
 
 const MAIN = "am_main_" + "a".repeat(32);
 
@@ -28,7 +30,7 @@ function makeDeps(dir, over = {}) {
     log: (t = "") => log.push(t),
     run: (cmd, args) => {
       runs.push([cmd, ...args]);
-      return (over.run ? over.run(cmd, args) : { code: 127, out: "" });
+      return over.run ? over.run(cmd, args) : { code: 127, out: "" };
     },
     ask: async () => "",
     request: async (method, url, headers, body) => {
@@ -36,7 +38,10 @@ function makeDeps(dir, over = {}) {
       if (!state.up) return { status: 0, body: null };
       const key = headers["X-API-Key"];
       if (p === "/health") return { status: 200, body: {} };
-      if (p === "/v1/auth/me") return keys[key] ? { status: 200, body: { scope: keys[key] } } : { status: 401, body: null };
+      if (p === "/v1/auth/me")
+        return keys[key]
+          ? { status: 200, body: { scope: keys[key] } }
+          : { status: 401, body: null };
       if (p === "/v1/keys") {
         if (state.oldServer) return { status: 404, body: null };
         const k = `am_${body.scope}_${Object.keys(keys).length}`.padEnd(40, "x");
@@ -44,7 +49,10 @@ function makeDeps(dir, over = {}) {
         return { status: 201, body: { api_key: k } };
       }
       if (p === "/v1/events") {
-        if (keys[key] === "admin" || keys[key] === "ingest") { events.push(body); return { status: 201, body: {} }; }
+        if (keys[key] === "admin" || keys[key] === "ingest") {
+          events.push(body);
+          return { status: 201, body: {} };
+        }
         return { status: 401, body: null };
       }
       return { status: 404, body: null };
@@ -60,7 +68,8 @@ beforeEach(() => {
   fs.mkdirSync(path.join(dir, "app"));
 });
 
-const saved = () => JSON.parse(fs.readFileSync(path.join(dir, ".config", "agentmetrics", "connection.json"), "utf8"));
+const saved = () =>
+  JSON.parse(fs.readFileSync(path.join(dir, ".config", "agentmetrics", "connection.json"), "utf8"));
 const text = (t) => t.log.join("\n");
 
 describe("arguments", () => {
@@ -76,12 +85,20 @@ describe("arguments", () => {
   });
   it("uses APPDATA on Windows and the config folder elsewhere", () => {
     expect(connectionFile({ APPDATA: "C:\\A" }, "win32", "C:\\H")).toContain("agentmetrics");
-    expect(connectionFile({}, "linux", "/h")).toBe(path.join("/h", ".config", "agentmetrics", "connection.json"));
-    expect(connectionFile({ AGENTMETRICS_CONNECTION_FILE: "/x.json" }, "linux", "/h")).toBe("/x.json");
+    expect(connectionFile({}, "linux", "/h")).toBe(
+      path.join("/h", ".config", "agentmetrics", "connection.json")
+    );
+    expect(connectionFile({ AGENTMETRICS_CONNECTION_FILE: "/x.json" }, "linux", "/h")).toBe(
+      "/x.json"
+    );
   });
   it("expands ~ and treats an empty variable as unset, like the Python SDK", () => {
-    expect(connectionFile({ AGENTMETRICS_CONNECTION_FILE: "~/am.json" }, "linux", "/h")).toBe(path.join("/h", "am.json"));
-    expect(connectionFile({ XDG_CONFIG_HOME: "" }, "linux", "/h")).toBe(path.join("/h", ".config", "agentmetrics", "connection.json"));
+    expect(connectionFile({ AGENTMETRICS_CONNECTION_FILE: "~/am.json" }, "linux", "/h")).toBe(
+      path.join("/h", "am.json")
+    );
+    expect(connectionFile({ XDG_CONFIG_HOME: "" }, "linux", "/h")).toBe(
+      path.join("/h", ".config", "agentmetrics", "connection.json")
+    );
   });
 });
 
@@ -100,17 +117,23 @@ describe("the launcher never calls itself", () => {
 
 describe("handing over to Python", () => {
   it("runs the installed agentmetrics command when it has setup", async () => {
-    const t = makeDeps(dir, { run: (cmd) => (cmd === "agentmetrics" ? { code: 0, out: "" } : { code: 127, out: "" }) });
+    const t = makeDeps(dir, {
+      run: (cmd) => (cmd === "agentmetrics" ? { code: 0, out: "" } : { code: 127, out: "" }),
+    });
     expect(await main(["--yes", "--agent", "hermes"], t.deps)).toBe(0);
     expect(t.runs).toContainEqual(["agentmetrics", "setup", "--yes", "--agent", "hermes"]);
   });
   it("uses uvx when there is no installed command", async () => {
-    const t = makeDeps(dir, { run: (cmd) => (cmd === "uvx" ? { code: 0, out: "" } : { code: 127, out: "" }) });
+    const t = makeDeps(dir, {
+      run: (cmd) => (cmd === "uvx" ? { code: 0, out: "" } : { code: 127, out: "" }),
+    });
     expect(await main(["--yes"], t.deps)).toBe(0);
     expect(t.runs).toContainEqual(["uvx", "agentmetrics", "setup", "--yes"]);
   });
   it("uses pipx when there is no uvx", async () => {
-    const t = makeDeps(dir, { run: (cmd) => (cmd === "pipx" ? { code: 0, out: "" } : { code: 127, out: "" }) });
+    const t = makeDeps(dir, {
+      run: (cmd) => (cmd === "pipx" ? { code: 0, out: "" } : { code: 127, out: "" }),
+    });
     await main([], t.deps);
     expect(t.runs).toContainEqual(["pipx", "run", "agentmetrics", "setup"]);
   });
@@ -129,7 +152,10 @@ describe("handing over to Python", () => {
   });
   it("passes the exit code of the wizard back", async () => {
     const t = makeDeps(dir, {
-      run: (cmd, args) => (cmd === "agentmetrics" ? { code: args.includes("--help") ? 0 : 2, out: "" } : { code: 127, out: "" }),
+      run: (cmd, args) =>
+        cmd === "agentmetrics"
+          ? { code: args.includes("--help") ? 0 : 2, out: "" }
+          : { code: 127, out: "" },
     });
     expect(await main(["--yes"], t.deps)).toBe(2);
   });
@@ -147,7 +173,9 @@ describe("Node only (scenario 3)", () => {
     expect(t.events[0].agent_id).toBe("agentmetrics-setup");
     expect(t.runs).toContainEqual(["npm", "install", "agentmetrics"]);
     if (process.platform !== "win32") {
-      expect(fs.statSync(path.join(dir, ".config", "agentmetrics", "connection.json")).mode & 0o077).toBe(0);
+      expect(
+        fs.statSync(path.join(dir, ".config", "agentmetrics", "connection.json")).mode & 0o077
+      ).toBe(0);
     }
     expect(text(t)).toContain('import agentmetrics from "agentmetrics"');
   });
@@ -172,7 +200,9 @@ describe("Node only (scenario 3)", () => {
     expect(text(t)).toContain("could not make a send-only key");
   });
   it("reads the address and key from the environment", async () => {
-    const t = makeDeps(dir, { deps: { env: { AGENTMETRICS_URL: "http://e:1", AGENTMETRICS_API_KEY: MAIN } } });
+    const t = makeDeps(dir, {
+      deps: { env: { AGENTMETRICS_URL: "http://e:1", AGENTMETRICS_API_KEY: MAIN } },
+    });
     expect(await main(["--yes"], t.deps)).toBe(0);
     expect(saved().url).toBe("http://e:1");
   });

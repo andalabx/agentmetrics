@@ -65,7 +65,10 @@ export function loadConnection(n: Node | null = node()): Connection {
   }
 }
 
-export function resolveConnection(apiKey?: string, baseUrl?: string): { apiKey: string; baseUrl: string } {
+export function resolveConnection(
+  apiKey?: string,
+  baseUrl?: string
+): { apiKey: string; baseUrl: string } {
   const n = node();
   const env = n?.env ?? {};
   const stored = loadConnection(n);

@@ -60,7 +60,8 @@ export function fmtRunCost(run, digits = 5) {
   const cost = run?.cost_usd || 0;
   if (cost === 0) {
     if (run?.price_status === "free") return "free";
-    if (run?.price_status === "unpriced" && (run?.input_tokens || run?.output_tokens)) return "unpriced";
+    if (run?.price_status === "unpriced" && (run?.input_tokens || run?.output_tokens))
+      return "unpriced";
   }
   return `$${cost.toFixed(digits)}`;
 }

@@ -2,11 +2,14 @@ import { Link } from "react-router-dom";
 import { fmtDur, fmtModel, fmtRunCost, timeSince } from "../lib/helpers";
 
 function StatusPill({ status }) {
-  const tone = status === "success"
-    ? "border-savings/25 bg-savings/10 text-savings"
-    : "border-danger/25 bg-danger/10 text-danger";
+  const tone =
+    status === "success"
+      ? "border-savings/25 bg-savings/10 text-savings"
+      : "border-danger/25 bg-danger/10 text-danger";
   return (
-    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide ${tone}`}>
+    <span
+      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide ${tone}`}
+    >
       {status}
     </span>
   );
@@ -18,7 +21,14 @@ function fmtTok(n) {
   return String(n);
 }
 
-export default function RunsTable({ runs, onSelectRun, loadingMore, onLoadMore, hasMore, linkState }) {
+export default function RunsTable({
+  runs,
+  onSelectRun,
+  loadingMore,
+  onLoadMore,
+  hasMore,
+  linkState,
+}) {
   if (!runs?.length) {
     return <p className="py-8 text-center text-sm text-t2">No runs recorded yet.</p>;
   }
@@ -35,7 +45,9 @@ export default function RunsTable({ runs, onSelectRun, loadingMore, onLoadMore, 
               <th className="px-4 py-3 font-semibold text-right">Duration</th>
               <th className="px-4 py-3 font-semibold text-right">Cost</th>
               <th className="hidden lg:table-cell px-4 py-3 font-semibold text-right">Tokens in</th>
-              <th className="hidden lg:table-cell px-4 py-3 font-semibold text-right">Tokens out</th>
+              <th className="hidden lg:table-cell px-4 py-3 font-semibold text-right">
+                Tokens out
+              </th>
               <th className="hidden md:table-cell px-4 py-3 font-semibold text-right">Steps</th>
               <th className="px-4 py-3 font-semibold text-right">Time</th>
             </tr>

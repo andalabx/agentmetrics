@@ -28,7 +28,9 @@ const adaptive = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fi
 `;
 fs.writeFileSync(`${pub}/favicon.svg`, adaptive);
 
-const tile = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
+const tile = (
+  size
+) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none">
   <rect width="24" height="24" rx="5.4" fill="#09090b"/>
   <g transform="translate(3.6 3.6) scale(0.7)">${mark("#fafafa", "#fafafa")}</g>
 </svg>`;
@@ -43,7 +45,10 @@ const page = await b.newPage();
 async function png(size, file, svg) {
   await page.setViewport({ width: size, height: size, deviceScaleFactor: 1 });
   await page.setContent(`<body style="margin:0;background:transparent">${svg}</body>`);
-  const buf = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+  const buf = await page.screenshot({
+    omitBackground: true,
+    clip: { x: 0, y: 0, width: size, height: size },
+  });
   fs.writeFileSync(`${pub}/${file}`, buf);
   return buf;
 }
@@ -73,7 +78,10 @@ const entries = frames.map(({ s, buf }) => {
   offset += buf.length;
   return e;
 });
-fs.writeFileSync(`${pub}/favicon.ico`, Buffer.concat([header, ...entries, ...frames.map((f) => f.buf)]));
+fs.writeFileSync(
+  `${pub}/favicon.ico`,
+  Buffer.concat([header, ...entries, ...frames.map((f) => f.buf)])
+);
 for (const s of [16, 32, 48]) fs.unlinkSync(`${pub}/.tmp-${s}.png`);
 
 await b.close();

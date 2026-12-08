@@ -3,47 +3,43 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFi
 import { gzipSync } from "zlib";
 import { dirname } from "path";
 
-
 export const _cfg = {
-  apiKey:            undefined as string | undefined,
-  baseUrl:           "http://localhost:8099",
-  enabled:           true,
-  redactionMode:     "strict"    as "strict" | "moderate" | "debug",
+  apiKey: undefined as string | undefined,
+  baseUrl: "http://localhost:8099",
+  enabled: true,
+  redactionMode: "strict" as "strict" | "moderate" | "debug",
   exportedToolNames: "blocklist" as "allowlist" | "blocklist" | "hash" | "off",
-  redactToolNames:   [] as string[],
-  debugExpiresAt:    null as number | null,
-  flushIntervalMs:   10_000,
-  maxBatchSize:      100,
-  maxQueueSize:      10_000,
-  retryMaxAttempts:  5,
-  compressPayloads:  false,
+  redactToolNames: [] as string[],
+  debugExpiresAt: null as number | null,
+  flushIntervalMs: 10_000,
+  maxBatchSize: 100,
+  maxQueueSize: 10_000,
+  retryMaxAttempts: 5,
+  compressPayloads: false,
   costProviderTable: {} as Record<string, [number, number, number?, number?]>,
-  walPath:           null as string | null,
-  flushTimer:        null as ReturnType<typeof setInterval> | null,
-  registered:        false,
+  walPath: null as string | null,
+  flushTimer: null as ReturnType<typeof setInterval> | null,
+  registered: false,
 };
-
 
 export const _metrics = { sent: 0, failed: 0, dropped: 0 };
 
 export interface QueuedEvent {
-  payload:    Record<string, unknown>;
-  attempt:    number;
+  payload: Record<string, unknown>;
+  attempt: number;
   enqueuedAt: number;
 }
 export const _queue: QueuedEvent[] = [];
-export const _dlq:   QueuedEvent[] = [];
-
+export const _dlq: QueuedEvent[] = [];
 
 export const CB_THRESHOLD = 10;
-export const CB_PROBE_MS  = 5 * 60_000;
+export const CB_PROBE_MS = 5 * 60_000;
 export type CbState = "closed" | "open" | "half-open";
 export const _cb = {
-  state:       "closed" as CbState,
+  state: "closed" as CbState,
   consecFails: 0,
-  openAt:      null as number | null,
+  openAt: null as number | null,
 };
-
 
 function _walKey(): Buffer | null {
   if (!_cfg.apiKey) return null;
@@ -56,12 +52,12 @@ export function _walAppend(payload: Record<string, unknown>): void {
     const key = _walKey();
     let line: string;
     if (key) {
-      const iv      = randomBytes(12);
-      const cipher  = createCipheriv("aes-256-gcm", key, iv);
-      const enc     = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", key, iv);
+      const enc = Buffer.concat([cipher.update(JSON.stringify(payload), "utf8"), cipher.final()]);
       line = JSON.stringify({
-        iv:   iv.toString("base64"),
-        tag:  cipher.getAuthTag().toString("base64"),
+        iv: iv.toString("base64"),
+        tag: cipher.getAuthTag().toString("base64"),
         data: enc.toString("base64"),
       });
     } else {
@@ -69,7 +65,9 @@ export function _walAppend(payload: Record<string, unknown>): void {
     }
     appendFileSync(_cfg.walPath, line + "\n", "utf8");
   } catch (err) {
-    logWarn(`AgentMetrics: WAL append failed - ${err instanceof Error ? err.message : String(err)}`);
+    logWarn(
+      `AgentMetrics: WAL append failed - ${err instanceof Error ? err.message : String(err)}`
+    );
   }
 }
 
@@ -77,10 +75,18 @@ function _walDecryptLine(line: string): Record<string, unknown> | null {
   const key = _walKey();
   try {
     const parsed = JSON.parse(line) as Record<string, unknown>;
-    if (key && typeof parsed.iv === "string" && typeof parsed.tag === "string" && typeof parsed.data === "string") {
+    if (
+      key &&
+      typeof parsed.iv === "string" &&
+      typeof parsed.tag === "string" &&
+      typeof parsed.data === "string"
+    ) {
       const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(parsed.iv, "base64"));
       decipher.setAuthTag(Buffer.from(parsed.tag, "base64"));
-      const dec = Buffer.concat([decipher.update(Buffer.from(parsed.data, "base64")), decipher.final()]);
+      const dec = Buffer.concat([
+        decipher.update(Buffer.from(parsed.data, "base64")),
+        decipher.final(),
+      ]);
       return JSON.parse(dec.toString("utf8")) as Record<string, unknown>;
     }
     return parsed as Record<string, unknown>;
@@ -93,13 +99,15 @@ export function _walCompact(sentIds: Set<string>): void {
   if (!_cfg.walPath || !existsSync(_cfg.walPath)) return;
   try {
     const lines = readFileSync(_cfg.walPath, "utf8").split("\n").filter(Boolean);
-    const kept  = lines.filter((line) => {
+    const kept = lines.filter((line) => {
       const ev = _walDecryptLine(line);
       return ev !== null && !sentIds.has(String(ev.event_id ?? ""));
     });
     writeFileSync(_cfg.walPath, kept.length ? kept.join("\n") + "\n" : "", "utf8");
   } catch (err) {
-    logWarn(`AgentMetrics: WAL compact failed - ${err instanceof Error ? err.message : String(err)}`);
+    logWarn(
+      `AgentMetrics: WAL compact failed - ${err instanceof Error ? err.message : String(err)}`
+    );
   }
 }
 
@@ -115,21 +123,26 @@ export function _walRecover(): void {
       logInfo(`AgentMetrics: recovered ${lines.length} event(s) from WAL`);
     }
   } catch (err) {
-    logWarn(`AgentMetrics: WAL recovery failed - ${err instanceof Error ? err.message : String(err)}`);
+    logWarn(
+      `AgentMetrics: WAL recovery failed - ${err instanceof Error ? err.message : String(err)}`
+    );
   }
 }
 
 export function _walInit(walFilePath: string): void {
   try {
     mkdirSync(dirname(walFilePath), { recursive: true });
-    try { chmodSync(dirname(walFilePath), 0o700); } catch { /* best-effort */ }
+    try {
+      chmodSync(dirname(walFilePath), 0o700);
+    } catch {
+      /* best-effort */
+    }
     _cfg.walPath = walFilePath;
     _walRecover();
   } catch {
     _cfg.walPath = null;
   }
 }
-
 
 export function _enqueue(payload: Record<string, unknown>, fromWal = false): void {
   if (_queue.length >= _cfg.maxQueueSize) {
@@ -139,7 +152,6 @@ export function _enqueue(payload: Record<string, unknown>, fromWal = false): voi
   _queue.push({ payload, attempt: 0, enqueuedAt: Date.now() });
   if (!fromWal) _walAppend(payload);
 }
-
 
 export function _cbIsOpen(): boolean {
   if (_cb.state === "closed") return false;
@@ -157,46 +169,50 @@ export function _cbOnSuccess(): void {
   if (_cb.state !== "closed") {
     logInfo("AgentMetrics: circuit breaker closed - delivery resumed");
   }
-  _cb.state       = "closed";
+  _cb.state = "closed";
   _cb.consecFails = 0;
-  _cb.openAt      = null;
+  _cb.openAt = null;
 }
 
 export function _cbOnFailure(): void {
   _cb.consecFails += 1;
   if (_cb.state === "half-open" || _cb.consecFails >= CB_THRESHOLD) {
-    _cb.state  = "open";
+    _cb.state = "open";
     _cb.openAt = Date.now();
     logInfo(
       `AgentMetrics: circuit breaker opened after ${_cb.consecFails} consecutive failures - ` +
-      `probing again in ${CB_PROBE_MS / 60_000}min`,
+        `probing again in ${CB_PROBE_MS / 60_000}min`
     );
   }
 }
 
-
 export function _buildHeaders(): Record<string, string> {
   return {
-    "Content-Type":  "application/json",
-    "Authorization": `Bearer ${_cfg.apiKey}`,
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${_cfg.apiKey}`,
   };
 }
 
-export function _maybeGzip(body: string): { body: string | Uint8Array; extra: Record<string, string> } {
+export function _maybeGzip(body: string): {
+  body: string | Uint8Array;
+  extra: Record<string, string>;
+} {
   if (_cfg.compressPayloads && body.length > 1024) {
     try {
       return {
-        body:  gzipSync(Buffer.from(body, "utf8")),
+        body: gzipSync(Buffer.from(body, "utf8")),
         extra: { "Content-Encoding": "gzip" },
       };
-    } catch { /* fall through */ }
+    } catch {
+      /* fall through */
+    }
   }
   return { body, extra: {} };
 }
 
 export function _requeue(batch: QueuedEvent[]): void {
   for (const item of batch) {
-    item.attempt    += 1;
+    item.attempt += 1;
     _metrics.failed += 1;
     if (item.attempt >= _cfg.retryMaxAttempts) {
       _dlq.push(item);
@@ -207,11 +223,11 @@ export function _requeue(batch: QueuedEvent[]): void {
 }
 
 export async function _flushBatch(batch: QueuedEvent[]): Promise<void> {
-  const rawBody         = JSON.stringify({ events: batch.map((e) => e.payload) });
+  const rawBody = JSON.stringify({ events: batch.map((e) => e.payload) });
   const { body, extra } = _maybeGzip(rawBody);
   try {
     const resp = await fetch(`${_cfg.baseUrl}/v1/events/batch`, {
-      method:  "POST",
+      method: "POST",
       headers: { ..._buildHeaders(), ...extra },
       body: body as BodyInit,
     });
@@ -233,11 +249,11 @@ export async function _flushBatch(batch: QueuedEvent[]): Promise<void> {
 
 export async function _flushIndividual(batch: QueuedEvent[]): Promise<void> {
   for (const item of batch) {
-    const rawBody         = JSON.stringify(item.payload);
+    const rawBody = JSON.stringify(item.payload);
     const { body, extra } = _maybeGzip(rawBody);
     try {
       const resp = await fetch(`${_cfg.baseUrl}/v1/events`, {
-        method:  "POST",
+        method: "POST",
         headers: { ..._buildHeaders(), ...extra },
         body: body as BodyInit,
       });

@@ -10,13 +10,13 @@ import { getAlertHistory } from "../../api/alerts";
 import { getAgents, getAgentNames } from "../../api/agents";
 
 export default function AppLayout({ children }) {
-  const [isMobileOpen, setIsMobileOpen]   = useState(false);
-  const [isCollapsed, setIsCollapsed]     = useState(false);
-  const [alertCount, setAlertCount]       = useState(0);
-  const [paletteOpen, setPaletteOpen]     = useState(false);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [alertCount, setAlertCount] = useState(0);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteAgents, setPaletteAgents] = useState([]);
-  const [paletteNames, setPaletteNames]   = useState({});
-  const alertIntervalRef                  = useRef(null);
+  const [paletteNames, setPaletteNames] = useState({});
+  const alertIntervalRef = useRef(null);
   const { addToast } = useToast();
 
   useEffect(() => {
@@ -44,7 +44,9 @@ export default function AppLayout({ children }) {
 
   const toggleCollapsed = () => {
     setIsCollapsed((prev) => {
-      try { localStorage.setItem("sidebar_collapsed", String(!prev)); } catch {}
+      try {
+        localStorage.setItem("sidebar_collapsed", String(!prev));
+      } catch {}
       return !prev;
     });
   };
@@ -53,7 +55,9 @@ export default function AppLayout({ children }) {
     if (!isMobileOpen) return undefined;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
+    return () => {
+      document.body.style.overflow = prev;
+    };
   }, [isMobileOpen]);
 
   useEffect(() => {
@@ -99,7 +103,9 @@ export default function AppLayout({ children }) {
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3 backdrop-blur md:hidden">
-          <Link to="/dashboard"><Logo markSize={22} showWordmark /></Link>
+          <Link to="/dashboard">
+            <Logo markSize={22} showWordmark />
+          </Link>
           <button
             type="button"
             onClick={() => setIsMobileOpen(true)}
@@ -107,7 +113,12 @@ export default function AppLayout({ children }) {
             aria-label="Open navigation"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 7h16M4 12h16M4 17h16" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.5}
+                d="M4 7h16M4 12h16M4 17h16"
+              />
             </svg>
           </button>
         </header>

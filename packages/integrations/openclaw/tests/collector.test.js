@@ -15,31 +15,91 @@ function setup(overrides = {}) {
   const clock = { now: 1_700_000_000_000 };
   const timers = [];
   const cfg = { ...loadConfig({ apiKey: "am_test_key_1234567890" }, {}), ...overrides };
-  const hooks = new Collector(cfg, { emit: (e) => events.push(e) }, () => clock.now, (fn) => timers.push(fn)).handlers();
+  const hooks = new Collector(
+    cfg,
+    { emit: (e) => events.push(e) },
+    () => clock.now,
+    (fn) => timers.push(fn)
+  ).handlers();
   const byName = (name) => events.filter((e) => e.event_name === name);
   // Run the "wait for the tokens" timers, as if the grace period had passed.
   const fire = () => timers.splice(0).forEach((fn) => fn());
   return { events, clock, hooks, byName, fire };
 }
 
-const ctx = (extra = {}) => ({ runId: RUN, sessionKey: SESSION, agentId: "main", channel: "telegram", ...extra });
+const ctx = (extra = {}) => ({
+  runId: RUN,
+  sessionKey: SESSION,
+  agentId: "main",
+  channel: "telegram",
+  ...extra,
+});
 const USAGE = { input: 1000, output: 200, cacheRead: 500, cacheWrite: 100, total: 1800 };
 
 function input(h, runId = RUN, context = ctx(), extra = {}) {
-  h.llm_input({ runId, sessionId: "s1", provider: "anthropic", model: "claude-sonnet-4-5", prompt: "hello", historyMessages: [], imagesCount: 0, ...extra }, context);
+  h.llm_input(
+    {
+      runId,
+      sessionId: "s1",
+      provider: "anthropic",
+      model: "claude-sonnet-4-5",
+      prompt: "hello",
+      historyMessages: [],
+      imagesCount: 0,
+      ...extra,
+    },
+    context
+  );
 }
 
-function modelCall(h, clock, { callId = "c1", durationMs = 2500, outcome = "completed", runId = RUN, context = ctx(), extra = {} } = {}) {
-  h.model_call_started({ runId, callId, provider: "anthropic", model: "claude-sonnet-4-5" }, context);
+function modelCall(
+  h,
+  clock,
+  {
+    callId = "c1",
+    durationMs = 2500,
+    outcome = "completed",
+    runId = RUN,
+    context = ctx(),
+    extra = {},
+  } = {}
+) {
+  h.model_call_started(
+    { runId, callId, provider: "anthropic", model: "claude-sonnet-4-5" },
+    context
+  );
   clock.now += durationMs;
   h.model_call_ended(
-    { runId, callId, provider: "anthropic", model: "claude-sonnet-4-5", durationMs, outcome, timeToFirstByteMs: 600, api: "messages", transport: "sse", ...extra },
-    context,
+    {
+      runId,
+      callId,
+      provider: "anthropic",
+      model: "claude-sonnet-4-5",
+      durationMs,
+      outcome,
+      timeToFirstByteMs: 600,
+      api: "messages",
+      transport: "sse",
+      ...extra,
+    },
+    context
   );
 }
 
 function output(h, runId = RUN, context = ctx(), usage = USAGE, extra = {}) {
-  h.llm_output({ runId, sessionId: "s1", provider: "anthropic", model: "claude-sonnet-4-5", assistantTexts: ["hi there"], usage, lastAssistant: { stopReason: "stop", usage: { reasoningTokens: 7 } }, ...extra }, context);
+  h.llm_output(
+    {
+      runId,
+      sessionId: "s1",
+      provider: "anthropic",
+      model: "claude-sonnet-4-5",
+      assistantTexts: ["hi there"],
+      usage,
+      lastAssistant: { stopReason: "stop", usage: { reasoningTokens: 7 } },
+      ...extra,
+    },
+    context
+  );
 }
 
 test("a plain run: one model step, and the run carries the tokens that arrive after agent_end", () => {
@@ -92,8 +152,28 @@ test("a tool turn: two model calls, one tool, one set of run totals", () => {
   const { clock, hooks, byName } = setup();
   input(hooks);
   modelCall(hooks, clock, { callId: "c1" });
-  hooks.after_tool_call({ toolName: "exec", params: { cmd: "ls" }, runId: RUN, toolCallId: "t1", result: "a b", durationMs: 800 }, ctx({ toolName: "exec" }));
-  hooks.after_tool_call({ toolName: "exec", params: {}, runId: RUN, toolCallId: "t2", error: "permission denied", durationMs: 5 }, ctx({ toolName: "exec" }));
+  hooks.after_tool_call(
+    {
+      toolName: "exec",
+      params: { cmd: "ls" },
+      runId: RUN,
+      toolCallId: "t1",
+      result: "a b",
+      durationMs: 800,
+    },
+    ctx({ toolName: "exec" })
+  );
+  hooks.after_tool_call(
+    {
+      toolName: "exec",
+      params: {},
+      runId: RUN,
+      toolCallId: "t2",
+      error: "permission denied",
+      durationMs: 5,
+    },
+    ctx({ toolName: "exec" })
+  );
   modelCall(hooks, clock, { callId: "c2" });
   hooks.agent_end({ runId: RUN, messages: [], success: true, durationMs: 9000 }, ctx());
   output(hooks);
@@ -148,7 +228,11 @@ test("a run whose tokens never arrive is closed after the grace period, without 
 
 test("a failed model call is a failed step and the run still succeeds if another call worked", () => {
   const { clock, hooks, byName } = setup();
-  modelCall(hooks, clock, { callId: "bad", outcome: "error", extra: { errorCategory: "rate_limit", failureKind: "timeout" } });
+  modelCall(hooks, clock, {
+    callId: "bad",
+    outcome: "error",
+    extra: { errorCategory: "rate_limit", failureKind: "timeout" },
+  });
   modelCall(hooks, clock, { callId: "good" });
   hooks.agent_end({ runId: RUN, messages: [], success: true, durationMs: 6000 }, ctx());
   const [failed, ok] = byName("chat");
@@ -160,7 +244,11 @@ test("a failed model call is a failed step and the run still succeeds if another
 
 test("a run where every model call failed is a failed run even if OpenClaw calls it a success", () => {
   const { clock, hooks, byName } = setup();
-  modelCall(hooks, clock, { callId: "bad", outcome: "error", extra: { errorCategory: "model_not_found" } });
+  modelCall(hooks, clock, {
+    callId: "bad",
+    outcome: "error",
+    extra: { errorCategory: "model_not_found" },
+  });
   hooks.agent_end({ runId: RUN, messages: [], success: true, durationMs: 5000 }, ctx());
   const run = byName("agent_end")[0];
   assert.equal(run.status, "failed");
@@ -169,7 +257,16 @@ test("a run where every model call failed is a failed run even if OpenClaw calls
 
 test("a failed run carries its error, scrubbed", () => {
   const { hooks, byName } = setup();
-  hooks.agent_end({ runId: RUN, messages: [], success: false, error: "boom with key sk-abcdefghijklmnopqrstuv", durationMs: 50 }, ctx());
+  hooks.agent_end(
+    {
+      runId: RUN,
+      messages: [],
+      success: false,
+      error: "boom with key sk-abcdefghijklmnopqrstuv",
+      durationMs: 50,
+    },
+    ctx()
+  );
   const run = byName("agent_end")[0];
   assert.equal(run.status, "failed");
   assert.match(run.error, /boom/);
@@ -181,7 +278,11 @@ test("billed cost from OpenClaw is passed on", () => {
   input(hooks);
   modelCall(hooks, clock);
   hooks.agent_end({ runId: RUN, messages: [], success: true, durationMs: 10 }, ctx());
-  output(hooks, RUN, ctx(), { input: 5, output: 6, cost: { total: 0.0042, totalOrigin: "provider-billed" } });
+  output(hooks, RUN, ctx(), {
+    input: 5,
+    output: 6,
+    cost: { total: 0.0042, totalOrigin: "provider-billed" },
+  });
   assert.equal(byName("agent_end")[0].cost_usd, 0.0042);
 });
 
@@ -190,17 +291,40 @@ test("a subagent nests under the run and its usage rolls up into it", () => {
   const CHILD = "agent:helper:subagent:1";
   input(hooks);
   modelCall(hooks, clock);
-  hooks.subagent_spawned({ childSessionKey: CHILD, agentId: "helper", label: "researcher", mode: "run", runId: "child-run", threadRequested: false }, { requesterSessionKey: SESSION, childSessionKey: CHILD, runId: "child-run" });
+  hooks.subagent_spawned(
+    {
+      childSessionKey: CHILD,
+      agentId: "helper",
+      label: "researcher",
+      mode: "run",
+      runId: "child-run",
+      threadRequested: false,
+    },
+    { requesterSessionKey: SESSION, childSessionKey: CHILD, runId: "child-run" }
+  );
 
   const kid = { runId: "child-run", sessionKey: CHILD, agentId: "helper" };
   input(hooks, "child-run", kid);
   modelCall(hooks, clock, { callId: "cc", durationMs: 700, runId: "child-run", context: kid });
-  hooks.after_tool_call({ toolName: "grep", params: {}, runId: "child-run", toolCallId: "ct", durationMs: 20 }, kid);
+  hooks.after_tool_call(
+    { toolName: "grep", params: {}, runId: "child-run", toolCallId: "ct", durationMs: 20 },
+    kid
+  );
   hooks.agent_end({ runId: "child-run", messages: [], success: true, durationMs: 900 }, kid);
   output(hooks, "child-run", kid, { input: 300, output: 30 });
 
   clock.now += 1000;
-  hooks.subagent_ended({ targetSessionKey: CHILD, targetKind: "subagent", reason: "completed", outcome: "ok", runId: "child-run", endedAt: clock.now }, { requesterSessionKey: SESSION, childSessionKey: CHILD });
+  hooks.subagent_ended(
+    {
+      targetSessionKey: CHILD,
+      targetKind: "subagent",
+      reason: "completed",
+      outcome: "ok",
+      runId: "child-run",
+      endedAt: clock.now,
+    },
+    { requesterSessionKey: SESSION, childSessionKey: CHILD }
+  );
   hooks.agent_end({ runId: RUN, messages: [], success: true, durationMs: 5000 }, ctx());
   output(hooks);
 
@@ -221,11 +345,21 @@ test("a subagent nests under the run and its usage rolls up into it", () => {
 });
 
 test("subagent outcomes map to statuses", () => {
-  for (const [outcome, status] of [["error", "failed"], ["timeout", "timeout"], ["killed", "cancelled"]]) {
+  for (const [outcome, status] of [
+    ["error", "failed"],
+    ["timeout", "timeout"],
+    ["killed", "cancelled"],
+  ]) {
     const { hooks, byName } = setup();
     hooks.model_call_started({ runId: RUN, callId: "x", provider: "p", model: "m" }, ctx());
-    hooks.subagent_spawned({ childSessionKey: "k", agentId: "a", mode: "run", runId: "r2", threadRequested: false }, { requesterSessionKey: SESSION });
-    hooks.subagent_ended({ targetSessionKey: "k", targetKind: "subagent", reason: "r", outcome, error: "bad" }, {});
+    hooks.subagent_spawned(
+      { childSessionKey: "k", agentId: "a", mode: "run", runId: "r2", threadRequested: false },
+      { requesterSessionKey: SESSION }
+    );
+    hooks.subagent_ended(
+      { targetSessionKey: "k", targetKind: "subagent", reason: "r", outcome, error: "bad" },
+      {}
+    );
     assert.equal(byName("invoke_agent")[0].status, status);
   }
 });
@@ -234,7 +368,17 @@ test("content is sent scrubbed and cut only when enabled", () => {
   const { clock, hooks, byName } = setup({ captureContent: true });
   input(hooks, RUN, ctx(), { prompt: "my key is sk-abcdefghijklmnopqrstuvwx" });
   modelCall(hooks, clock);
-  hooks.after_tool_call({ toolName: "t", params: { password: "hunter2hunter2" }, runId: RUN, toolCallId: "c", result: "x".repeat(5000), durationMs: 1 }, ctx());
+  hooks.after_tool_call(
+    {
+      toolName: "t",
+      params: { password: "hunter2hunter2" },
+      runId: RUN,
+      toolCallId: "c",
+      result: "x".repeat(5000),
+      durationMs: 1,
+    },
+    ctx()
+  );
   output(hooks);
   hooks.agent_end({ runId: RUN, messages: [], success: true, durationMs: 10 }, ctx());
   const run = byName("agent_end")[0];
@@ -267,7 +411,11 @@ test("hooks never throw and always return undefined", () => {
   for (const [name, hook] of Object.entries(hooks)) {
     assert.equal(hook(), undefined, name);
     assert.equal(hook(null, null), undefined, name);
-    assert.equal(hook({ runId: {}, usage: "x", durationMs: "y", params: 1 }, { sessionKey: 5 }), undefined, name);
+    assert.equal(
+      hook({ runId: {}, usage: "x", durationMs: "y", params: 1 }, { sessionKey: 5 }),
+      undefined,
+      name
+    );
   }
 });
 

@@ -12,9 +12,15 @@ export default function AgentRecommendations({ agentId }) {
   useEffect(() => {
     let live = true;
     getAgentRecommendations(agentId)
-      .then(({ data }) => { if (live) setRecs(data); })
-      .catch(() => { if (live) setRecs([]); });
-    return () => { live = false; };
+      .then(({ data }) => {
+        if (live) setRecs(data);
+      })
+      .catch(() => {
+        if (live) setRecs([]);
+      });
+    return () => {
+      live = false;
+    };
   }, [agentId]);
 
   if (recs === null) return null;
@@ -29,13 +35,22 @@ export default function AgentRecommendations({ agentId }) {
         <ul className="mt-1">
           {shown.map((r) => (
             <li key={r.id} className="border-t border-[var(--border-muted)] first:border-0">
-              <Link to={recPath(r)} className="flex items-start gap-2.5 px-3 py-2.5 no-underline hover:bg-[var(--surface-2)]">
-                <span className="mt-[6px]"><Dot tone={SEVERITY_TONE[r.priority] ?? "ok"} /></span>
+              <Link
+                to={recPath(r)}
+                className="flex items-start gap-2.5 px-3 py-2.5 no-underline hover:bg-[var(--surface-2)]"
+              >
+                <span className="mt-[6px]">
+                  <Dot tone={SEVERITY_TONE[r.priority] ?? "ok"} />
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] text-t1">{r.title}</span>
                   <span className="mt-0.5 line-clamp-2 block text-xs text-t2">{r.summary}</span>
                 </span>
-                {r.estimated_savings_usd > 0 && <span className="shrink-0 font-mono text-xs text-t1">{fmtSaving(r.estimated_savings_usd)}</span>}
+                {r.estimated_savings_usd > 0 && (
+                  <span className="shrink-0 font-mono text-xs text-t1">
+                    {fmtSaving(r.estimated_savings_usd)}
+                  </span>
+                )}
               </Link>
             </li>
           ))}

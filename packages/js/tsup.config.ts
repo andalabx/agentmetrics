@@ -9,6 +9,8 @@ export default defineConfig({
   // native ES module does not have, so importing the SDK from ESM crashed on load.
   banner: ({ format }) =>
     format === "esm"
-      ? { js: 'import { createRequire as __amCreateRequire } from "node:module"; const require = __amCreateRequire(import.meta.url);' }
+      ? {
+          js: 'import { createRequire as __amCreateRequire } from "node:module"; const require = __amCreateRequire(import.meta.url);',
+        }
       : {},
 });

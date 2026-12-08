@@ -27,7 +27,7 @@ export default {
     if (api.config?.plugins?.entries?.agentmetrics?.hooks?.allowConversationAccess !== true) {
       warn(
         "conversation hooks are blocked, so runs will NOT appear (only their steps). Set " +
-          "plugins.entries.agentmetrics.hooks.allowConversationAccess to true and restart the gateway",
+          "plugins.entries.agentmetrics.hooks.allowConversationAccess to true and restart the gateway"
       );
     }
     const transport = new Transport(cfg, { log: warn });

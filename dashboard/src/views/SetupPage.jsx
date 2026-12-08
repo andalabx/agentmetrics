@@ -41,11 +41,12 @@ export default function SetupPage() {
           <p className="text-gray-400 text-sm">Enter your API key to continue</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-gray-900 rounded-xl border border-gray-800 p-6 space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          className="bg-gray-900 rounded-xl border border-gray-800 p-6 space-y-4"
+        >
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
-              API Key
-            </label>
+            <label className="block text-sm font-medium text-gray-300 mb-1">API Key</label>
             <input
               type="password"
               value={key}
@@ -60,9 +61,7 @@ export default function SetupPage() {
             </p>
           </div>
 
-          {error && (
-            <p className="text-red-400 text-sm">{error}</p>
-          )}
+          {error && <p className="text-red-400 text-sm">{error}</p>}
 
           <button
             type="submit"
@@ -75,8 +74,7 @@ export default function SetupPage() {
         </form>
 
         <p className="mt-4 text-center text-xs text-gray-600">
-          Key not working?{" "}
-          The first-run key is saved in{" "}
+          Key not working? The first-run key is saved in{" "}
           <code className="text-gray-500">~/.config/agentmetrics/initial_api_key</code>.
         </p>
       </div>

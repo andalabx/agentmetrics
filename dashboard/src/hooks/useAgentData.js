@@ -5,11 +5,11 @@ import usePolling from "./usePolling";
 // Fetches and polls the core agent data set: stats, display names, hourly volume.
 // Extra fetches (recommendations, runs list) stay in the calling page.
 export function useAgentData(agentId, pollMs = 10_000) {
-  const [agent, setAgent]         = useState(null);
-  const [namesMap, setNamesMap]   = useState({});
+  const [agent, setAgent] = useState(null);
+  const [namesMap, setNamesMap] = useState({});
   const [hourlyData, setHourlyData] = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [error, setError]         = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const fetchData = useCallback(async () => {
     if (!agentId) return null;
@@ -40,8 +40,8 @@ export function useAgentData(agentId, pollMs = 10_000) {
 // Manages agent rename UI state. Requires setNamesMap from useAgentData so the
 // displayed name updates immediately without a refetch.
 export function useAgentRename(agentId, namesMap, setNamesMap) {
-  const [renaming, setRenaming]     = useState(false);
-  const [nameInput, setNameInput]   = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
 
   const startRename = () => {

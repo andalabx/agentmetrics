@@ -93,7 +93,7 @@ OpenAIAgentsInstrumentor().instrument(tracer_provider=provider)`,
     code: `from openinference.instrumentation.anthropic import AnthropicInstrumentor
 
 AnthropicInstrumentor().instrument(tracer_provider=provider)`,
-    note: "A model call with nothing around it is recorded as a run of one call. To make a loop of calls one run, wrap the loop in a span: with trace.get_tracer(\"agent\").start_as_current_span(\"my-agent\"): ...",
+    note: 'A model call with nothing around it is recorded as a run of one call. To make a loop of calls one run, wrap the loop in a span: with trace.get_tracer("agent").start_as_current_span("my-agent"): ...',
   },
   llamaindex: {
     label: "LlamaIndex",
@@ -133,22 +133,47 @@ const GROUPS = [
   {
     title: "Agent platforms",
     items: [
-      { id: "hermes", label: "Hermes", status: "verified", logo: <img src="/logos/hermes.png" className="h-4 w-4" alt="" /> },
-      { id: "openclaw", label: "OpenClaw", status: "verified", logo: <img src="/logos/openclaw.svg" className="h-4 w-4" alt="" /> },
+      {
+        id: "hermes",
+        label: "Hermes",
+        status: "verified",
+        logo: <img src="/logos/hermes.png" className="h-4 w-4" alt="" />,
+      },
+      {
+        id: "openclaw",
+        label: "OpenClaw",
+        status: "verified",
+        logo: <img src="/logos/openclaw.svg" className="h-4 w-4" alt="" />,
+      },
     ],
   },
   {
     title: "OpenTelemetry",
     items: [
-      ...Object.entries(FRAMEWORKS).map(([id, f]) => ({ id, label: f.label, status: f.status, logo: f.logo })),
+      ...Object.entries(FRAMEWORKS).map(([id, f]) => ({
+        id,
+        label: f.label,
+        status: f.status,
+        logo: f.logo,
+      })),
       { id: "otlp", label: "Any OTel app", status: "verified", logo: null },
     ],
   },
   {
     title: "SDKs",
     items: [
-      { id: "python", label: "Python", status: "verified", logo: <img src="/logos/python.svg" className="h-4 w-4" alt="" /> },
-      { id: "javascript", label: "JavaScript", status: "verified", logo: <img src="/logos/javascript.svg" className="h-4 w-4" alt="" /> },
+      {
+        id: "python",
+        label: "Python",
+        status: "verified",
+        logo: <img src="/logos/python.svg" className="h-4 w-4" alt="" />,
+      },
+      {
+        id: "javascript",
+        label: "JavaScript",
+        status: "verified",
+        logo: <img src="/logos/javascript.svg" className="h-4 w-4" alt="" />,
+      },
     ],
   },
 ];
@@ -176,7 +201,10 @@ def my_agent(task):
 
   return (
     <div className="space-y-0">
-      <p className="mb-5 text-[13px] text-t2">For code you write yourself. If you use a framework, the OpenTelemetry route needs no changes to your code.</p>
+      <p className="mb-5 text-[13px] text-t2">
+        For code you write yourself. If you use a framework, the OpenTelemetry route needs no
+        changes to your code.
+      </p>
       <Step number={1} title="Install the SDK">
         <CodeBlock code={install} />
       </Step>
@@ -185,7 +213,9 @@ def my_agent(task):
       </Step>
       <Step number={3} title="Wrap your agent function">
         <CodeBlock code={track} />
-        <p className="text-xs text-t2">Every call to <Code>my_agent()</Code> is tracked: duration, status, cost, and errors.</p>
+        <p className="text-xs text-t2">
+          Every call to <Code>my_agent()</Code> is tracked: duration, status, cost, and errors.
+        </p>
       </Step>
       <Step number={4} title="Optional: auto-capture tokens and trace steps">
         <CodeBlock code={advanced} />
@@ -213,13 +243,18 @@ await myAgent(task);`;
 
   return (
     <div className="space-y-0">
-      <p className="mb-5 text-[13px] text-t2">For code you write yourself. Requires Node.js 18 or later.</p>
+      <p className="mb-5 text-[13px] text-t2">
+        For code you write yourself. Requires Node.js 18 or later.
+      </p>
       <Step number={1} title="Install the SDK">
         <CodeBlock code={install} />
       </Step>
       <Step number={2} title="Configure and instrument">
         <CodeBlock code={configure} />
-        <p className="text-xs text-t2"><Code>instrument()</Code> patches the OpenAI and Anthropic SDKs to capture token usage, so your LLM calls need no changes. Streamed responses are not counted.</p>
+        <p className="text-xs text-t2">
+          <Code>instrument()</Code> patches the OpenAI and Anthropic SDKs to capture token usage, so
+          your LLM calls need no changes. Streamed responses are not counted.
+        </p>
       </Step>
       <Step number={3} title="Wrap your agent function">
         <CodeBlock code={track} />
@@ -252,20 +287,33 @@ openclaw plugins inspect agentmetrics`;
 
   return (
     <div className="space-y-0">
-      <p className="mb-5 text-[13px] text-t2">Each agent run becomes one run with a step for every model call, tool call and subagent. No code changes.</p>
+      <p className="mb-5 text-[13px] text-t2">
+        Each agent run becomes one run with a step for every model call, tool call and subagent. No
+        code changes.
+      </p>
       <Step number={1} title="Install the plugin">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">It is plain JavaScript with no build step and no dependencies. Requires OpenClaw 2026.3.2 or later.</p>
+        <p className="text-xs text-t2">
+          It is plain JavaScript with no build step and no dependencies. Requires OpenClaw 2026.3.2
+          or later.
+        </p>
       </Step>
       <Step number={2} title="Enable it and point it at your server">
         <CodeBlock code={config} />
         <p className="text-xs text-t2">
-          <Code>allowConversationAccess</Code> is required: OpenClaw only delivers <Code>agent_end</Code> and the token usage to plugins that have it. <Code>agentId</Code> is optional; without it the OpenClaw agent's own id is used. <Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the file.
+          <Code>allowConversationAccess</Code> is required: OpenClaw only delivers{" "}
+          <Code>agent_end</Code> and the token usage to plugins that have it. <Code>agentId</Code>{" "}
+          is optional; without it the OpenClaw agent's own id is used. <Code>AGENTMETRICS_URL</Code>
+          , <Code>AGENTMETRICS_API_KEY</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the
+          file.
         </p>
       </Step>
       <Step number={3} title="Restart the gateway and run your agent">
         <CodeBlock code={restart} />
-        <p className="text-xs text-t2">The run appears under Traces within a few seconds. Set <Code>captureContent: true</Code> in the plugin config to also send prompts, answers and tool arguments (secrets scrubbed).</p>
+        <p className="text-xs text-t2">
+          The run appears under Traces within a few seconds. Set <Code>captureContent: true</Code>{" "}
+          in the plugin config to also send prompts, answers and tool arguments (secrets scrubbed).
+        </p>
       </Step>
     </div>
   );
@@ -285,14 +333,24 @@ hermes plugins list      # agentmetrics should show as enabled`;
 
   return (
     <div className="space-y-0">
-      <p className="mb-5 text-[13px] text-t2">Each turn becomes one run with a step for every model request, tool call and subagent. Nothing to install in Hermes's environment.</p>
+      <p className="mb-5 text-[13px] text-t2">
+        Each turn becomes one run with a step for every model request, tool call and subagent.
+        Nothing to install in Hermes's environment.
+      </p>
       <Step number={1} title="Install the plugin">
         <CodeBlock code={install} />
-        <p className="text-xs text-t2">Hermes fetches it from the repository, installs it into <Code>~/.hermes/plugins/agentmetrics</Code> and enables it. Update with <Code>hermes plugins update agentmetrics</Code>.</p>
+        <p className="text-xs text-t2">
+          Hermes fetches it from the repository, installs it into{" "}
+          <Code>~/.hermes/plugins/agentmetrics</Code> and enables it. Update with{" "}
+          <Code>hermes plugins update agentmetrics</Code>.
+        </p>
       </Step>
       <Step number={2} title="Point it at your server">
         <CodeBlock code={config} />
-        <p className="text-xs text-t2"><Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the file.</p>
+        <p className="text-xs text-t2">
+          <Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and{" "}
+          <Code>AGENTMETRICS_AGENT_ID</Code> override the file.
+        </p>
       </Step>
       <Step number={3} title="Restart and talk to your agent">
         <CodeBlock code={restart} />
@@ -332,7 +390,9 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"`;
       <Step number={2} title="Point it at this server">
         <CodeBlock code={env} />
         <p className="text-xs text-t2">
-          The agent shows up under its <Code>service.name</Code>, or under a <Code>agentmetrics.agent_id</Code> resource attribute if you set one. The endpoint takes protobuf or JSON over HTTP at <Code>/v1/traces</Code>.
+          The agent shows up under its <Code>service.name</Code>, or under a{" "}
+          <Code>agentmetrics.agent_id</Code> resource attribute if you set one. The endpoint takes
+          protobuf or JSON over HTTP at <Code>/v1/traces</Code>.
         </p>
       </Step>
       <Step number={3} title="Turn tracing on">
@@ -345,7 +405,8 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"`;
         </Step>
       )}
       <p className="text-xs text-t2">
-        Prompts, answers and tool arguments are never read from the spans. Only names, ids, token counts, timings and outcomes are stored.
+        Prompts, answers and tool arguments are never read from the spans. Only names, ids, token
+        counts, timings and outcomes are stored.
       </p>
     </div>
   );
@@ -355,7 +416,10 @@ function ConnectCard({ agents, loaded }) {
   const [shown, setShown] = useState(false);
   const key = getStoredKey();
   const endpoint = typeof window === "undefined" ? "" : window.location.origin;
-  const latest = agents.reduce((max, a) => Math.max(max, parseTime(a.last_seen)?.getTime() ?? 0), 0);
+  const latest = agents.reduce(
+    (max, a) => Math.max(max, parseTime(a.last_seen)?.getTime() ?? 0),
+    0
+  );
   const masked = key ? `${key.slice(0, 6)}${"•".repeat(10)}` : "";
 
   return (
@@ -366,15 +430,26 @@ function ConnectCard({ agents, loaded }) {
           label="API key"
           value={shown ? key : masked}
           copyValue={key}
-          action={<button onClick={() => setShown((s) => !s)} className="text-xs text-t2 hover:text-t1">{shown ? "Hide" : "Show"}</button>}
+          action={
+            <button onClick={() => setShown((s) => !s)} className="text-xs text-t2 hover:text-t1">
+              {shown ? "Hide" : "Show"}
+            </button>
+          }
         />
         <div className="flex items-center gap-2 text-[13px] text-t2 sm:pb-1.5">
           {loaded && (
             <>
               <Dot tone={agents.length ? "ok" : "idle"} />
-              {agents.length
-                ? <Meta items={[`${agents.length} agent${agents.length === 1 ? "" : "s"} reporting`, `last run ${timeSince(new Date(latest).toISOString())}`]} />
-                : "Waiting for the first run"}
+              {agents.length ? (
+                <Meta
+                  items={[
+                    `${agents.length} agent${agents.length === 1 ? "" : "s"} reporting`,
+                    `last run ${timeSince(new Date(latest).toISOString())}`,
+                  ]}
+                />
+              ) : (
+                "Waiting for the first run"
+              )}
             </>
           )}
         </div>
@@ -391,7 +466,9 @@ function Field({ label, value, copyValue, action }) {
         {action}
       </div>
       <div className="mt-1 flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-mono text-xs text-t1">{value || "—"}</code>
+        <code className="min-w-0 flex-1 truncate rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 font-mono text-xs text-t1">
+          {value || "—"}
+        </code>
         <CopyButton text={copyValue ?? value} />
       </div>
     </div>
@@ -445,7 +522,11 @@ export default function IntegrationsPage() {
                   >
                     {p.logo}
                     {p.label}
-                    {p.status !== "verified" && <span className="rounded border border-[var(--border)] px-1 text-[10px] font-normal text-t3">{STATUS[p.status].label}</span>}
+                    {p.status !== "verified" && (
+                      <span className="rounded border border-[var(--border)] px-1 text-[10px] font-normal text-t3">
+                        {STATUS[p.status].label}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -456,7 +537,9 @@ export default function IntegrationsPage() {
             {platform === "hermes" && <HermesContent />}
             {platform === "openclaw" && <OpenClawContent />}
             {platform === "otlp" && <OpenTelemetryContent endpoint={endpoint} />}
-            {FRAMEWORKS[platform] && <OpenTelemetryContent framework={FRAMEWORKS[platform]} endpoint={endpoint} />}
+            {FRAMEWORKS[platform] && (
+              <OpenTelemetryContent framework={FRAMEWORKS[platform]} endpoint={endpoint} />
+            )}
             {platform === "python" && <PythonContent />}
             {platform === "javascript" && <JavaScriptContent />}
           </div>

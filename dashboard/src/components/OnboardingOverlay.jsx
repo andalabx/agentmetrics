@@ -27,7 +27,9 @@ function CodeBlock({ code, language }) {
       {language && (
         <p className="mb-2 font-mono text-[10px] uppercase tracking-wide text-t3">{language}</p>
       )}
-      <pre className="overflow-x-auto font-mono text-xs leading-6 text-accent whitespace-pre-wrap break-all sm:break-normal sm:whitespace-pre">{code}</pre>
+      <pre className="overflow-x-auto font-mono text-xs leading-6 text-accent whitespace-pre-wrap break-all sm:break-normal sm:whitespace-pre">
+        {code}
+      </pre>
       <div className="absolute right-3 top-3">
         <CopyButton text={code} />
       </div>
@@ -36,11 +38,16 @@ function CodeBlock({ code, language }) {
 }
 
 const FRAMEWORKS = [
-  { id: "python",    label: "Python",     desc: "Custom agent or script",         icon: "🐍" },
-  { id: "node",      label: "Node.js",    desc: "JavaScript / TypeScript agent",   icon: "⬡" },
-  { id: "otel",      label: "OpenTelemetry", desc: "LangChain, CrewAI, LlamaIndex and more", icon: "📡" },
-  { id: "openclaw",  label: "OpenClaw",   desc: "No code changes needed",          icon: "🔌" },
-  { id: "hermes",    label: "Hermes",     desc: "Hermes agent runtime",            icon: "⚡" },
+  { id: "python", label: "Python", desc: "Custom agent or script", icon: "🐍" },
+  { id: "node", label: "Node.js", desc: "JavaScript / TypeScript agent", icon: "⬡" },
+  {
+    id: "otel",
+    label: "OpenTelemetry",
+    desc: "LangChain, CrewAI, LlamaIndex and more",
+    icon: "📡",
+  },
+  { id: "openclaw", label: "OpenClaw", desc: "No code changes needed", icon: "🔌" },
+  { id: "hermes", label: "Hermes", desc: "Hermes agent runtime", icon: "⚡" },
 ];
 
 function getInstructions(framework) {
@@ -48,55 +55,76 @@ function getInstructions(framework) {
     case "python":
       return [
         { label: "1. Install", code: "pip install agentmetrics" },
-        { label: "2. Configure & track", code: `import agentmetrics
+        {
+          label: "2. Configure & track",
+          code: `import agentmetrics
 agentmetrics.configure(api_key="am_your_key", base_url="http://localhost:8099")
 
 @agentmetrics.track(agent_id="my_agent")
 def my_agent(task):
     # your agent logic
-    return result` },
+    return result`,
+        },
       ];
     case "node":
       return [
         { label: "1. Install", code: "npm install agentmetrics" },
-        { label: "2. Configure & track", code: `import agentmetrics from "agentmetrics";
+        {
+          label: "2. Configure & track",
+          code: `import agentmetrics from "agentmetrics";
 agentmetrics.configure({ apiKey: "am_your_key", baseUrl: "http://localhost:8099" });
 
 const result = await agentmetrics.track("my_agent", async () => {
   // your agent logic
-});` },
+});`,
+        },
       ];
     case "otel":
       return [
-        { label: "1. Install the exporter", code: "pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http" },
-        { label: "2. Point it at this server", code: `export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:8099
+        {
+          label: "1. Install the exporter",
+          code: "pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http",
+        },
+        {
+          label: "2. Point it at this server",
+          code: `export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:8099
 export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
 
 # Then turn tracing on and add your framework's instrumentor:
-# the Integrations page has the code for each one.` },
+# the Integrations page has the code for each one.`,
+        },
       ];
     case "openclaw":
       return [
-        { label: "1. Install plugin", code: "openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities" },
-        { label: "2. Enable and configure", code: `# ~/.openclaw/openclaw.json
+        {
+          label: "1. Install plugin",
+          code: "openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities",
+        },
+        {
+          label: "2. Enable and configure",
+          code: `# ~/.openclaw/openclaw.json
 "plugins": { "entries": { "agentmetrics": {
   "enabled": true,
   "hooks": { "allowConversationAccess": true },
   "config": { "endpoint": "http://localhost:8099", "apiKey": "am_your_key" }
 } } }
 
-# Then: openclaw gateway restart` },
+# Then: openclaw gateway restart`,
+        },
       ];
     case "hermes":
       return [
         { label: "1. Install the plugin", code: "hermes plugins install agentmetrics --enable" },
-        { label: "2. Configure", code: `# ~/.hermes/config.yaml
+        {
+          label: "2. Configure",
+          code: `# ~/.hermes/config.yaml
 plugins:
   agentmetrics:
     endpoint: http://localhost:8099
     api_key: am_your_key
 
-# Then restart the gateway.` },
+# Then restart the gateway.`,
+        },
       ];
     default:
       return [{ label: "Install", code: "pip install agentmetrics" }];
@@ -124,10 +152,13 @@ export default function OnboardingOverlay({ onDismiss }) {
         }
       } catch {}
     }, 3000);
-    timeoutRef.current = setTimeout(() => {
-      clearInterval(pollRef.current);
-      setPollTimedOut(true);
-    }, 5 * 60 * 1000);
+    timeoutRef.current = setTimeout(
+      () => {
+        clearInterval(pollRef.current);
+        setPollTimedOut(true);
+      },
+      5 * 60 * 1000
+    );
     return () => {
       clearInterval(pollRef.current);
       clearTimeout(timeoutRef.current);
@@ -140,17 +171,23 @@ export default function OnboardingOverlay({ onDismiss }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:items-center sm:pb-0">
       <div className="glass-panel fade-in-up w-full max-w-lg rounded-xl px-7 py-8 space-y-6 max-h-[90vh] overflow-y-auto">
-
         <div className="flex items-center gap-2">
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
             <div
               key={i}
               className={`h-1.5 rounded-full transition-all duration-500 ${
-                i === step ? "w-10 bg-accent" : i < step ? "w-5 bg-accent/40" : "w-5 bg-[var(--border)]"
+                i === step
+                  ? "w-10 bg-accent"
+                  : i < step
+                    ? "w-5 bg-accent/40"
+                    : "w-5 bg-[var(--border)]"
               }`}
             />
           ))}
-          <button onClick={onDismiss} className="ml-auto text-xs text-t3 transition-colors hover:text-t2">
+          <button
+            onClick={onDismiss}
+            className="ml-auto text-xs text-t3 transition-colors hover:text-t2"
+          >
             Skip for now
           </button>
         </div>
@@ -158,9 +195,13 @@ export default function OnboardingOverlay({ onDismiss }) {
         {step === 0 && (
           <div className="space-y-5">
             <div>
-              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">Step 1 of {TOTAL_STEPS}</p>
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">
+                Step 1 of {TOTAL_STEPS}
+              </p>
               <h2 className="text-2xl font-bold tracking-tight text-t1">Where is your agent?</h2>
-              <p className="mt-2 text-sm text-t2">Pick your framework and we'll show you exactly what to add.</p>
+              <p className="mt-2 text-sm text-t2">
+                Pick your framework and we'll show you exactly what to add.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -176,7 +217,11 @@ export default function OnboardingOverlay({ onDismiss }) {
                 >
                   <span className="text-xl leading-none mt-0.5">{fw.icon}</span>
                   <div>
-                    <p className={`text-sm font-semibold ${framework === fw.id ? "text-accent" : "text-t1"}`}>{fw.label}</p>
+                    <p
+                      className={`text-sm font-semibold ${framework === fw.id ? "text-accent" : "text-t1"}`}
+                    >
+                      {fw.label}
+                    </p>
                     <p className="text-[11px] text-t2 leading-4 mt-0.5">{fw.desc}</p>
                   </div>
                 </button>
@@ -196,10 +241,10 @@ export default function OnboardingOverlay({ onDismiss }) {
         {step === 1 && (
           <div className="space-y-5">
             <div>
-              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">Step 2 of {TOTAL_STEPS}</p>
-              <h2 className="text-2xl font-bold tracking-tight text-t1">
-                Instrument your agent
-              </h2>
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">
+                Step 2 of {TOTAL_STEPS}
+              </p>
+              <h2 className="text-2xl font-bold tracking-tight text-t1">Instrument your agent</h2>
               <p className="mt-2 text-sm text-t2">
                 {framework === "openclaw" || framework === "hermes"
                   ? "Plugin-based. Zero code changes required."
@@ -233,24 +278,40 @@ export default function OnboardingOverlay({ onDismiss }) {
         {step === 2 && (
           <div className="space-y-5">
             <div>
-              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">Step 3 of {TOTAL_STEPS}</p>
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wide text-accent">
+                Step 3 of {TOTAL_STEPS}
+              </p>
               <h2 className="text-2xl font-bold tracking-tight text-t1">
-                {connected ? "Agent connected!" : pollTimedOut ? "No agent detected" : "Waiting for your first run..."}
+                {connected
+                  ? "Agent connected!"
+                  : pollTimedOut
+                    ? "No agent detected"
+                    : "Waiting for your first run..."}
               </h2>
               <p className="mt-2 text-sm text-t2">
                 {connected
                   ? "Your dashboard is now live. AgentMetrics is tracking your agent."
                   : pollTimedOut
-                  ? "Make sure your server URL is correct and your agent ran at least once."
-                  : "Run your agent once with the SDK configured. We detect it automatically."}
+                    ? "Make sure your server URL is correct and your agent ran at least once."
+                    : "Run your agent once with the SDK configured. We detect it automatically."}
               </p>
             </div>
 
             {connected ? (
               <div className="flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3.5">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/20">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
-                    <path d="M20 6 9 17l-5-5"/>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-accent"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
                   </svg>
                 </div>
                 <p className="text-sm font-semibold text-accent">First agent run detected</p>

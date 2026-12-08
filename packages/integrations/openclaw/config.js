@@ -4,7 +4,9 @@ export const DEFAULT_ENDPOINT = "http://localhost:8099";
 
 // The server address without a trailing slash, or the default (with a warning) for a bad value.
 export function cleanEndpoint(value, warn = () => {}) {
-  const text = String(value || DEFAULT_ENDPOINT).trim().replace(/\/+$/, "");
+  const text = String(value || DEFAULT_ENDPOINT)
+    .trim()
+    .replace(/\/+$/, "");
   let url;
   try {
     url = new URL(text);
@@ -18,7 +20,9 @@ export function cleanEndpoint(value, warn = () => {}) {
   }
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (url.protocol === "http:" && !local) {
-    warn(`${url.hostname} is plain HTTP to a remote host; the API key and run data are not encrypted`);
+    warn(
+      `${url.hostname} is plain HTTP to a remote host; the API key and run data are not encrypted`
+    );
   }
   return text;
 }
@@ -42,7 +46,9 @@ function heartbeatMs(value) {
  */
 export function loadConfig(raw, env = process.env, warn = () => {}) {
   const cfg = raw ?? {};
-  const agentId = String(env.AGENTMETRICS_AGENT_ID || cfg.agentId || "").trim().slice(0, 255);
+  const agentId = String(env.AGENTMETRICS_AGENT_ID || cfg.agentId || "")
+    .trim()
+    .slice(0, 255);
   return {
     enabled: cfg.enabled !== false,
     endpoint: cleanEndpoint(env.AGENTMETRICS_URL || cfg.endpoint, warn),

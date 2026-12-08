@@ -2,14 +2,14 @@ export const docsNav = [
   {
     section: "Getting Started",
     items: [
-      { title: "Overview",   href: "/docs" },
+      { title: "Overview", href: "/docs" },
       { title: "Quickstart", href: "/docs/quickstart" },
     ],
   },
   {
     section: "SDK Reference",
     items: [
-      { title: "Python SDK",     href: "/docs/sdk/python" },
+      { title: "Python SDK", href: "/docs/sdk/python" },
       { title: "JavaScript SDK", href: "/docs/sdk/javascript" },
     ],
   },
@@ -17,16 +17,16 @@ export const docsNav = [
     section: "Integrations",
     items: [
       { title: "OpenClaw plugin", href: "/docs/integrations/openclaw" },
-      { title: "Hermes",          href: "/docs/integrations/hermes" },
-      { title: "OpenTelemetry",   href: "/docs/integrations/opentelemetry" },
+      { title: "Hermes", href: "/docs/integrations/hermes" },
+      { title: "OpenTelemetry", href: "/docs/integrations/opentelemetry" },
     ],
   },
   {
     section: "API Reference",
     items: [
-      { title: "Overview",       href: "/docs/api/overview" },
+      { title: "Overview", href: "/docs/api/overview" },
       { title: "Authentication", href: "/docs/api/authentication" },
-      { title: "Events",         href: "/docs/api/events" },
+      { title: "Events", href: "/docs/api/events" },
     ],
   },
 ];

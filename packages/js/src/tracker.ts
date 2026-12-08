@@ -4,7 +4,6 @@ import { logWarn } from "./log";
 import type { AgentEndEvent } from "@agentmetrics/core";
 import { estimateCost } from "@agentmetrics/core";
 
-
 export interface AgentMetricsOptions {
   apiKey?: string;
   baseUrl?: string;
@@ -68,8 +67,7 @@ try {
     };
   };
   _als = new ah.AsyncLocalStorage<RunContext>();
-} catch {
-}
+} catch {}
 
 const _stack: RunContext[] = [];
 
@@ -87,7 +85,9 @@ function _runInCtx<T>(ctx: RunContext, fn: () => T): T {
   }
 }
 
-type ClientClass = new (options: { apiKey: string }) => Record<string, Record<string, unknown> | undefined>;
+type ClientClass = new (options: {
+  apiKey: string;
+}) => Record<string, Record<string, unknown> | undefined>;
 
 const BATCH_SIZE = 20;
 const FLUSH_INTERVAL_MS = 2000;
@@ -147,7 +147,11 @@ function _roundMs(ms: number): number {
 
 // Reads token usage from a streamed response as its chunks go by. The caller still receives every
 // chunk untouched, and the stream object keeps its own methods because only the iterator is wrapped.
-export function observeStream<T>(stream: unknown, onChunk: (chunk: T) => void, onEnd: () => void): void {
+export function observeStream<T>(
+  stream: unknown,
+  onChunk: (chunk: T) => void,
+  onEnd: () => void
+): void {
   const target = stream as { [Symbol.asyncIterator]?: () => AsyncIterator<T> };
   const original = target[Symbol.asyncIterator];
   if (typeof original !== "function") return;
@@ -185,7 +189,7 @@ function stepEvent(
   ctx: RunContext,
   name: "step" | "execute_tool",
   index: number,
-  data: StepData | ToolData,
+  data: StepData | ToolData
 ): Record<string, unknown> {
   const startedAt = Math.round(data.startedAtMs);
   const durationMs = _roundMs(data.durationMs);
@@ -222,7 +226,9 @@ export class AgentMetrics {
    */
   configure(options: AgentMetricsOptions = {}): void {
     if (this._client !== null) {
-      logWarn("agentmetrics: configure() called more than once; overwriting previous configuration");
+      logWarn(
+        "agentmetrics: configure() called more than once; overwriting previous configuration"
+      );
     }
     this._sampleRate = options.sampleRate ?? 1.0;
     // With no options the key and address come from the environment or the file that
@@ -277,14 +283,16 @@ export class AgentMetrics {
           let usage: OpenAIChunk["usage"];
           observeStream<OpenAIChunk>(
             result,
-            (chunk) => { if (chunk.usage) usage = chunk.usage; },
+            (chunk) => {
+              if (chunk.usage) usage = chunk.usage;
+            },
             () => {
               if (!ctx) return;
               ctx.inputTokens += usage?.prompt_tokens ?? 0;
               ctx.outputTokens += usage?.completion_tokens ?? 0;
               ctx.llmCalls += 1;
               if (!ctx.model && req.model) ctx.model = req.model;
-            },
+            }
           );
           return result;
         }
@@ -297,13 +305,18 @@ export class AgentMetrics {
         }
         return result;
       };
-    } catch { /* openai not installed */ }
+    } catch {
+      /* openai not installed */
+    }
   }
 
   private _patchAnthropic(): void {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional peer dependency, patched only when it is installed
-      const mod = require("@anthropic-ai/sdk") as { Anthropic?: ClientClass; default?: ClientClass };
+      const mod = require("@anthropic-ai/sdk") as {
+        Anthropic?: ClientClass;
+        default?: ClientClass;
+      };
       const Cls = mod.Anthropic ?? mod.default;
       if (!Cls) return;
       const resource = new Cls({ apiKey: "agentmetrics-probe" })["messages"];
@@ -335,7 +348,7 @@ export class AgentMetrics {
               ctx.cacheWriteTokens += seen.cache_creation_input_tokens ?? 0;
               ctx.llmCalls += 1;
               if (!ctx.model && req.model) ctx.model = req.model;
-            },
+            }
           );
           return result;
         }
@@ -350,7 +363,9 @@ export class AgentMetrics {
         }
         return result;
       };
-    } catch { /* @anthropic-ai/sdk not installed */ }
+    } catch {
+      /* @anthropic-ai/sdk not installed */
+    }
   }
 
   score(name: string, value: number): void {
@@ -422,14 +437,14 @@ export class AgentMetrics {
     fn: T
   ): (...args: Parameters<T>) => Promise<Awaited<ReturnType<T>>> {
     const opts: TrackOptions =
-      typeof agentIdOrOptions === "string"
-        ? { agentId: agentIdOrOptions }
-        : agentIdOrOptions;
+      typeof agentIdOrOptions === "string" ? { agentId: agentIdOrOptions } : agentIdOrOptions;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     return async function (...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> {
       if (!self.isConfigured) {
-        logWarn(`agentmetrics: configure() was not called before tracking agent "${opts.agentId}". Call agentmetrics.configure() at startup.`);
+        logWarn(
+          `agentmetrics: configure() was not called before tracking agent "${opts.agentId}". Call agentmetrics.configure() at startup.`
+        );
         return (await fn(...args)) as Awaited<ReturnType<T>>;
       }
       const effectiveRate = opts.sampleRate ?? self._sampleRate;
@@ -468,31 +483,31 @@ export class AgentMetrics {
           ctx.inputTokens,
           ctx.outputTokens,
           ctx.cacheReadTokens,
-          ctx.cacheWriteTokens,
+          ctx.cacheWriteTokens
         );
         const event: AgentEndEvent = {
-          event_id:                 _randomUUID(),
-          trace_id:                 ctx.traceId,
-          agent_id:                 ctx.agentId,
-          platform:                 "javascript",
-          event_name:               "agent_end",
-          ts:                       Date.now(),
+          event_id: _randomUUID(),
+          trace_id: ctx.traceId,
+          agent_id: ctx.agentId,
+          platform: "javascript",
+          event_name: "agent_end",
+          ts: Date.now(),
           redaction_policy_version: "v1-strict",
           status,
-          duration_ms:  durationMs,
-          input_tokens:  ctx.inputTokens,
+          duration_ms: durationMs,
+          input_tokens: ctx.inputTokens,
           output_tokens: ctx.outputTokens,
-          tool_calls:   ctx.tools.length,
-          tool_errors:  toolErrors,
-          tool_names:   toolNames,
-          ...(errorMsg         ? { error:              errorMsg             } : {}),
-          ...(ctx.steps.length ? { step_count:         ctx.steps.length     } : {}),
-          ...(parentCtx        ? { parent_trace_id:    parentCtx.traceId    } : {}),
-          ...(ctx.model        ? { model:              ctx.model            } : {}),
-          ...(ctx.cacheReadTokens  ? { cache_read_tokens:  ctx.cacheReadTokens  } : {}),
+          tool_calls: ctx.tools.length,
+          tool_errors: toolErrors,
+          tool_names: toolNames,
+          ...(errorMsg ? { error: errorMsg } : {}),
+          ...(ctx.steps.length ? { step_count: ctx.steps.length } : {}),
+          ...(parentCtx ? { parent_trace_id: parentCtx.traceId } : {}),
+          ...(ctx.model ? { model: ctx.model } : {}),
+          ...(ctx.cacheReadTokens ? { cache_read_tokens: ctx.cacheReadTokens } : {}),
           ...(ctx.cacheWriteTokens ? { cache_write_tokens: ctx.cacheWriteTokens } : {}),
-          ...(ctx.llmCalls     ? { llm_calls:          ctx.llmCalls         } : {}),
-          ...(est != null      ? { estimated_cost_usd: est                  } : {}),
+          ...(ctx.llmCalls ? { llm_calls: ctx.llmCalls } : {}),
+          ...(est != null ? { estimated_cost_usd: est } : {}),
         };
         const meta: Record<string, unknown> = { ...(opts.metadata ?? {}) };
         if (ctx.steps.length) {
@@ -545,7 +560,8 @@ export class AgentMetrics {
       return;
     }
     const intervalMs = options.intervalMs ?? 60_000;
-    if (intervalMs < 5_000) throw new Error("agentmetrics: heartbeat interval must be at least 5 seconds");
+    if (intervalMs < 5_000)
+      throw new Error("agentmetrics: heartbeat interval must be at least 5 seconds");
     if (this._heartbeats.has(agentId)) return;
     void client.sendHeartbeat(agentId, "running");
     // unref: a heartbeat alone must not keep a finished program alive.

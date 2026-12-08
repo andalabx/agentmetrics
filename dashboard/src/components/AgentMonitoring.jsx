@@ -8,15 +8,22 @@ const MODES = [
   ["learned", "Work it out from past runs"],
 ];
 
-const fmtMinutes = (m) => (m < 120 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`);
+const fmtMinutes = (m) =>
+  m < 120 ? `${m} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
 
 function statusLine(info) {
   if (info.status === "silent") {
-    const quiet = info.last_activity_at ? `Nothing heard for ${fmtMinutes(Math.max(1, Math.round((Date.now() - Date.parse(info.last_activity_at)) / 60000)))}, over your threshold of ${fmtMinutes(info.limit_minutes)}.` : "Nothing heard yet.";
+    const quiet = info.last_activity_at
+      ? `Nothing heard for ${fmtMinutes(Math.max(1, Math.round((Date.now() - Date.parse(info.last_activity_at)) / 60000)))}, over your threshold of ${fmtMinutes(info.limit_minutes)}.`
+      : "Nothing heard yet.";
     return { text: `Silent. ${quiet}`, tone: "text-danger" };
   }
   if (info.status === "stopped") return { text: "Stopped. It shut down cleanly.", tone: "text-t2" };
-  if (info.status === "learning") return { text: "Not enough runs yet. It needs 20 runs to work out a threshold.", tone: "text-t2" };
+  if (info.status === "learning")
+    return {
+      text: "Not enough runs yet. It needs 20 runs to work out a threshold.",
+      tone: "text-t2",
+    };
   return { text: "Reporting normally", tone: "text-t2" };
 }
 
@@ -37,7 +44,9 @@ export default function AgentMonitoring({ agentId }) {
     }
   }, [agentId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const save = async (patch) => {
     setSaving(true);
@@ -62,7 +71,9 @@ export default function AgentMonitoring({ agentId }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[13px] font-medium text-t1">Alert if this agent goes quiet</p>
-          <p className="mt-0.5 text-xs text-t3">Tells your notification channels when this agent stops reporting, and when it is back.</p>
+          <p className="mt-0.5 text-xs text-t3">
+            Tells your notification channels when this agent stops reporting, and when it is back.
+          </p>
         </div>
         <button
           role="switch"
@@ -72,7 +83,9 @@ export default function AgentMonitoring({ agentId }) {
           onClick={() => save({ enabled: !info.enabled })}
           className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${info.enabled ? "bg-accent" : "bg-[var(--border-strong)]"}`}
         >
-          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${info.enabled ? "left-[18px]" : "left-0.5"}`} />
+          <span
+            className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${info.enabled ? "left-[18px]" : "left-0.5"}`}
+          />
         </button>
       </div>
 
@@ -85,7 +98,11 @@ export default function AgentMonitoring({ agentId }) {
               aria-label="How the threshold is set"
               className="h-8 rounded-lg border border-[var(--border)] bg-surface pl-2 pr-6 text-[13px] text-t1 focus:border-accent focus:outline-none"
             >
-              {MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {MODES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
             </select>
             {info.mode === "fixed" ? (
               <label className="flex items-center gap-2 text-[13px] text-t2">
@@ -96,7 +113,10 @@ export default function AgentMonitoring({ agentId }) {
                   max={10080}
                   value={minutes}
                   onChange={(e) => setMinutes(e.target.value)}
-                  onBlur={() => Number(minutes) !== info.threshold_minutes && save({ threshold_minutes: Number(minutes) })}
+                  onBlur={() =>
+                    Number(minutes) !== info.threshold_minutes &&
+                    save({ threshold_minutes: Number(minutes) })
+                  }
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                   className="h-8 w-20 rounded-lg border border-[var(--border)] bg-transparent px-2 font-mono text-[13px] text-t1 focus:border-accent focus:outline-none"
                 />
@@ -112,8 +132,14 @@ export default function AgentMonitoring({ agentId }) {
           </div>
           <p className={`text-[13px] ${status.tone}`}>{status.text}</p>
           <div className="font-mono text-[11px] text-t3">
-            <p>{info.last_activity_at ? `Last heard ${timeSince(info.last_activity_at)}` : "Never heard"}</p>
-            <p>{info.heartbeat_state ? `Heartbeat ${info.heartbeat_state}` : "No heartbeat set up"}</p>
+            <p>
+              {info.last_activity_at
+                ? `Last heard ${timeSince(info.last_activity_at)}`
+                : "Never heard"}
+            </p>
+            <p>
+              {info.heartbeat_state ? `Heartbeat ${info.heartbeat_state}` : "No heartbeat set up"}
+            </p>
           </div>
         </div>
       )}

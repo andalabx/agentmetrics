@@ -4,8 +4,26 @@ import { getRun } from "../api/runs";
 import { getAgentNames } from "../api/agents";
 import Seo from "../components/Seo";
 import AppLayout from "../components/layout/AppLayout";
-import { agentDisplayName, fmtDur, fmtRunCost, fmtTokens, parseTime, timeSince, shortId } from "../lib/helpers";
-import { PageHeader, Card, Dot, Meta, Stat, StatStrip, Empty, Skeleton, th } from "../components/ui";
+import {
+  agentDisplayName,
+  fmtDur,
+  fmtRunCost,
+  fmtTokens,
+  parseTime,
+  timeSince,
+  shortId,
+} from "../lib/helpers";
+import {
+  PageHeader,
+  Card,
+  Dot,
+  Meta,
+  Stat,
+  StatStrip,
+  Empty,
+  Skeleton,
+  th,
+} from "../components/ui";
 
 const STEP_LABELS = {
   llm_input: "LLM request",
@@ -62,7 +80,11 @@ function Detail({ label, value, mono }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-[var(--border-muted)] px-4 py-2.5 last:border-0">
       <span className="text-[13px] text-t2">{label}</span>
-      <span className={`break-all text-right text-[13px] text-t1 ${mono ? "font-mono text-xs" : ""}`}>{String(value)}</span>
+      <span
+        className={`break-all text-right text-[13px] text-t1 ${mono ? "font-mono text-xs" : ""}`}
+      >
+        {String(value)}
+      </span>
     </div>
   );
 }
@@ -79,10 +101,17 @@ export default function RunDetailPage() {
   useEffect(() => {
     setLoading(true);
     getRun(traceId, agentId)
-      .then((res) => { setRun(res.data); setError(null); })
-      .catch((err) => setError(err.response?.status === 404 ? "Trace not found." : "Failed to load the trace."))
+      .then((res) => {
+        setRun(res.data);
+        setError(null);
+      })
+      .catch((err) =>
+        setError(err.response?.status === 404 ? "Trace not found." : "Failed to load the trace.")
+      )
       .finally(() => setLoading(false));
-    getAgentNames().then((r) => setNames(r.data)).catch(() => {});
+    getAgentNames()
+      .then((r) => setNames(r.data))
+      .catch(() => {});
   }, [traceId, agentId]);
 
   const rows = useMemo(() => arrange(run?.steps || []), [run]);
@@ -91,34 +120,53 @@ export default function RunDetailPage() {
     return starts.length ? Math.min(...starts) : null;
   }, [run]);
 
-  const tokens = run && (run.input_tokens != null || run.output_tokens != null)
-    ? `${fmtTokens(run.input_tokens)} → ${fmtTokens(run.output_tokens)}`
-    : "—";
+  const tokens =
+    run && (run.input_tokens != null || run.output_tokens != null)
+      ? `${fmtTokens(run.input_tokens)} → ${fmtTokens(run.output_tokens)}`
+      : "—";
 
   return (
     <AppLayout>
-      <Seo title={`Trace ${shortId(traceId)} | AgentMetrics`} description="One run with the steps inside it." path={`/traces/${traceId}`} app robots="noindex,nofollow" />
+      <Seo
+        title={`Trace ${shortId(traceId)} | AgentMetrics`}
+        description="One run with the steps inside it."
+        path={`/traces/${traceId}`}
+        app
+        robots="noindex,nofollow"
+      />
 
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
-        <p className="text-xs text-t3"><Link to="/traces" className="hover:text-t1">Traces</Link></p>
+        <p className="text-xs text-t3">
+          <Link to="/traces" className="hover:text-t1">
+            Traces
+          </Link>
+        </p>
         <PageHeader title={`Run ${shortId(traceId)}`} />
 
         {loading ? (
           <Skeleton className="h-40" />
         ) : error ? (
-          <Card><Empty>{error}</Empty></Card>
+          <Card>
+            <Empty>{error}</Empty>
+          </Card>
         ) : (
           <>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-t2">
-              <span className="inline-flex items-center gap-2 text-t1"><Dot tone={run.status === "success" ? "ok" : "bad"} />{run.status}</span>
-              <Link to={`/agents/${encodeURIComponent(run.agent_id)}`} className="hover:text-t1">{agentDisplayName(run.agent_id, names)}</Link>
+              <span className="inline-flex items-center gap-2 text-t1">
+                <Dot tone={run.status === "success" ? "ok" : "bad"} />
+                {run.status}
+              </span>
+              <Link to={`/agents/${encodeURIComponent(run.agent_id)}`} className="hover:text-t1">
+                {agentDisplayName(run.agent_id, names)}
+              </Link>
               {run.model && <span className="font-mono text-xs">{run.model}</span>}
               {run.timestamp && <span>{timeSince(run.timestamp)}</span>}
             </p>
 
             {run.kind !== "run" && (
               <p className="rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] text-t2">
-                This run has not finished or never reported its summary, so the totals below are for one step only.
+                This run has not finished or never reported its summary, so the totals below are for
+                one step only.
               </p>
             )}
 
@@ -126,12 +174,18 @@ export default function RunDetailPage() {
               <Stat label="Duration" value={fmtDur(run.duration_ms)} />
               <Stat label="Cost" value={fmtRunCost(run, 4)} />
               <Stat label="Tokens" value={tokens} />
-              <Stat label="Steps" value={rows.filter((s) => s.kind === "span").length || run.step_count || "—"} delta={run.tool_calls ? `${run.tool_calls} tool calls` : null} />
+              <Stat
+                label="Steps"
+                value={rows.filter((s) => s.kind === "span").length || run.step_count || "—"}
+                delta={run.tool_calls ? `${run.tool_calls} tool calls` : null}
+              />
             </StatStrip>
 
             {run.error_message && (
               <Card title="Error">
-                <p className="whitespace-pre-wrap break-words font-mono text-xs text-danger">{run.error_message}</p>
+                <p className="whitespace-pre-wrap break-words font-mono text-xs text-danger">
+                  {run.error_message}
+                </p>
               </Card>
             )}
 
@@ -140,13 +194,17 @@ export default function RunDetailPage() {
                 {run.metadata.input && (
                   <div>
                     <p className="text-xs text-t3">Input</p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-t1">{run.metadata.input}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-t1">
+                      {run.metadata.input}
+                    </p>
                   </div>
                 )}
                 {run.metadata.output && (
                   <div className={run.metadata.input ? "mt-4" : ""}>
                     <p className="text-xs text-t3">Output</p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-t1">{run.metadata.output}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-t1">
+                      {run.metadata.output}
+                    </p>
                   </div>
                 )}
               </Card>
@@ -172,35 +230,72 @@ export default function RunDetailPage() {
                         const begun = startOf(s);
                         const at = origin != null && begun != null ? begun - origin : null;
                         return (
-                          <tr key={s.id} className="border-b border-[var(--border-muted)] last:border-0">
-                            <td className="px-4 py-2.5 text-[13px]" style={{ paddingLeft: 16 + s.depth * 18 }}>
+                          <tr
+                            key={s.id}
+                            className="border-b border-[var(--border-muted)] last:border-0"
+                          >
+                            <td
+                              className="px-4 py-2.5 text-[13px]"
+                              style={{ paddingLeft: 16 + s.depth * 18 }}
+                            >
                               <span className="inline-flex items-center gap-2.5">
-                                <Dot tone={s.status === "success" ? (s.kind === "note" ? "idle" : "ok") : "bad"} />
-                                <span className={s.kind === "note" ? "text-t3" : "text-t1"}>{stepLabel(s)}</span>
-                                {s.model && <span className="font-mono text-[11px] text-t3">{s.model}</span>}
-                                {s.tool_names?.length > 0 && <span className="font-mono text-[11px] text-t3">{s.tool_names.join(", ")}</span>}
+                                <Dot
+                                  tone={
+                                    s.status === "success"
+                                      ? s.kind === "note"
+                                        ? "idle"
+                                        : "ok"
+                                      : "bad"
+                                  }
+                                />
+                                <span className={s.kind === "note" ? "text-t3" : "text-t1"}>
+                                  {stepLabel(s)}
+                                </span>
+                                {s.model && (
+                                  <span className="font-mono text-[11px] text-t3">{s.model}</span>
+                                )}
+                                {s.tool_names?.length > 0 && (
+                                  <span className="font-mono text-[11px] text-t3">
+                                    {s.tool_names.join(", ")}
+                                  </span>
+                                )}
                               </span>
                               {Object.keys(s.details || {}).length > 0 && (
                                 <Meta
                                   className="mt-0.5 font-mono text-[11px] text-t3"
                                   items={[
                                     s.details.finish_reason,
-                                    s.details.first_chunk_ms != null && `first token ${fmtDur(s.details.first_chunk_ms)}`,
+                                    s.details.first_chunk_ms != null &&
+                                      `first token ${fmtDur(s.details.first_chunk_ms)}`,
                                     s.details.aux_task && `aux: ${s.details.aux_task}`,
                                     s.details.status_code && `HTTP ${s.details.status_code}`,
-                                    s.details.outcome && s.details.outcome !== "ok" && s.details.outcome,
+                                    s.details.outcome &&
+                                      s.details.outcome !== "ok" &&
+                                      s.details.outcome,
                                     s.details.child_role,
                                   ]}
                                 />
                               )}
-                              {s.error_message && <p className="mt-1 font-mono text-[11px] text-danger">{s.error_message}</p>}
+                              {s.error_message && (
+                                <p className="mt-1 font-mono text-[11px] text-danger">
+                                  {s.error_message}
+                                </p>
+                              )}
                             </td>
-                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t3">{at != null ? `+${fmtDur(at)}` : "—"}</td>
-                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{s.duration_ms != null ? fmtDur(s.duration_ms) : "—"}</td>
+                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t3">
+                              {at != null ? `+${fmtDur(at)}` : "—"}
+                            </td>
                             <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
-                              {s.input_tokens != null || s.output_tokens != null ? `${fmtTokens(s.input_tokens)} → ${fmtTokens(s.output_tokens)}` : "—"}
+                              {s.duration_ms != null ? fmtDur(s.duration_ms) : "—"}
                             </td>
-                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">{s.cost_usd ? `$${s.cost_usd.toFixed(4)}` : "—"}</td>
+                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
+                              {s.input_tokens != null || s.output_tokens != null
+                                ? `${fmtTokens(s.input_tokens)} → ${fmtTokens(s.output_tokens)}`
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-t2">
+                              {s.cost_usd ? `$${s.cost_usd.toFixed(4)}` : "—"}
+                            </td>
                           </tr>
                         );
                       })}

@@ -24,7 +24,15 @@ function _tryGzip(data: string): { body: RequestBody; encoding?: string } {
   }
 }
 
-const PRIVATE_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa", ".svc", ".cluster.local"];
+const PRIVATE_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".internal",
+  ".lan",
+  ".home.arpa",
+  ".svc",
+  ".cluster.local",
+];
 
 function isPrivateHost(rawHost: string): boolean {
   const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
@@ -34,7 +42,10 @@ function isPrivateHost(rawHost: string): boolean {
   if (v4) {
     const [a, b] = [Number(v4[1]), Number(v4[2])];
     return (
-      a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
       // 100.64.0.0/10 is the carrier-grade NAT range that Tailscale-style overlay networks use.
       (a === 100 && b >= 64 && b <= 127)
@@ -67,7 +78,7 @@ export function validateBaseUrl(baseUrl: string, allowInsecure = false): string 
   if (parsed.protocol === "http:" && !isPrivateHost(parsed.hostname) && !insecureOk) {
     throw new Error(
       `agentmetrics: refusing plain HTTP to "${parsed.hostname}", which is outside the local network; ` +
-        "use https, or set allowInsecure (or AGENTMETRICS_ALLOW_INSECURE=1) to override",
+        "use https, or set allowInsecure (or AGENTMETRICS_ALLOW_INSECURE=1) to override"
     );
   }
   return baseUrl;
@@ -79,7 +90,12 @@ export class HttpClient {
   private readonly compress: boolean;
   private pending: Promise<void>[] = [];
 
-  constructor(options: { apiKey: string; baseUrl: string; compress?: boolean; allowInsecure?: boolean }) {
+  constructor(options: {
+    apiKey: string;
+    baseUrl: string;
+    compress?: boolean;
+    allowInsecure?: boolean;
+  }) {
     validateBaseUrl(options.baseUrl, options.allowInsecure ?? false);
     this.apiKey = options.apiKey;
     // Normalise: strip trailing slash and any /v1 suffix so callers can pass
@@ -90,25 +106,24 @@ export class HttpClient {
   }
 
   fireAndForget(payload: Record<string, unknown>): void {
-    const safe = payload["error"] != null
-      ? { ...payload, error: sanitizeError(payload["error"]) }
-      : payload;
+    const safe =
+      payload["error"] != null ? { ...payload, error: sanitizeError(payload["error"]) } : payload;
     this._track(this._post(`${this.baseUrl}/v1/events`, safe));
   }
 
   fireAndForgetBatch(events: Record<string, unknown>[]): void {
     if (!events.length) return;
     const safe = events.map((e) =>
-      e["error"] != null
-        ? { ...e, error: sanitizeError(e["error"]) }
-        : e
+      e["error"] != null ? { ...e, error: sanitizeError(e["error"]) } : e
     );
     this._track(this._post(`${this.baseUrl}/v1/events/batch`, { events: safe }));
   }
 
   private _track(p: Promise<void>): void {
     const tracked = p.catch((err) => {
-      logWarn(`[agentmetrics] unexpected delivery error: ${err instanceof Error ? err.message : String(err)}`);
+      logWarn(
+        `[agentmetrics] unexpected delivery error: ${err instanceof Error ? err.message : String(err)}`
+      );
     });
     this.pending.push(tracked);
     void tracked.finally(() => {
@@ -116,11 +131,7 @@ export class HttpClient {
     });
   }
 
-  private async _post(
-    url: string,
-    payload: Record<string, unknown>,
-    retries = 3
-  ): Promise<void> {
+  private async _post(url: string, payload: Record<string, unknown>, retries = 3): Promise<void> {
     const raw = JSON.stringify(payload);
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
@@ -140,13 +151,17 @@ export class HttpClient {
         });
         if (resp.ok) return;
         if (attempt === retries - 1) {
-          logWarn(`[agentmetrics] failed to deliver event after ${retries} attempts (HTTP ${resp.status}): ${url}`);
+          logWarn(
+            `[agentmetrics] failed to deliver event after ${retries} attempts (HTTP ${resp.status}): ${url}`
+          );
         }
       } catch (err) {
         if (attempt < retries - 1) {
           await new Promise((r) => setTimeout(r, backoff(attempt)));
         } else {
-          logWarn(`[agentmetrics] failed to deliver event after ${retries} attempts: ${err instanceof Error ? err.message : String(err)}`);
+          logWarn(
+            `[agentmetrics] failed to deliver event after ${retries} attempts: ${err instanceof Error ? err.message : String(err)}`
+          );
         }
       }
     }

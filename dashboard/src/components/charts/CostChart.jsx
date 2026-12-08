@@ -1,6 +1,11 @@
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
 } from "recharts";
 
 const ACCENT = "#6366f1";
@@ -8,13 +13,15 @@ const ACCENT = "#6366f1";
 function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{
-      background: "var(--surface)",
-      border: "1px solid var(--border)",
-      borderRadius: "12px",
-      padding: "8px 12px",
-      fontSize: "12px",
-    }}>
+    <div
+      style={{
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        borderRadius: "12px",
+        padding: "8px 12px",
+        fontSize: "12px",
+      }}
+    >
       <p style={{ color: "var(--text-3)", marginBottom: 4 }}>{label}</p>
       <p style={{ color: ACCENT, fontWeight: 600 }}>${payload[0].value?.toFixed(6)}</p>
       {payload[1]?.value != null && (
@@ -38,7 +45,7 @@ export default function CostChart({ data }) {
       <AreaChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="costGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor={ACCENT} stopOpacity={0.2} />
+            <stop offset="5%" stopColor={ACCENT} stopOpacity={0.2} />
             <stop offset="95%" stopColor={ACCENT} stopOpacity={0} />
           </linearGradient>
         </defs>

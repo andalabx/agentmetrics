@@ -80,14 +80,14 @@ describe("validateBaseUrl", () => {
     "refuses plain HTTP to %s",
     (url) => {
       expect(() => validateBaseUrl(url)).toThrow(/plain HTTP/);
-    },
+    }
   );
 
   it.each(["ftp://metrics.example.com", "file:///etc/passwd", "metrics.example.com", ""])(
     "refuses %j",
     (url) => {
       expect(() => validateBaseUrl(url)).toThrow(/http/);
-    },
+    }
   );
 
   it("refuses credentials in the URL", () => {

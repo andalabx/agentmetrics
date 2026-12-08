@@ -45,8 +45,10 @@ function defaultSchedule(fn, ms) {
 }
 
 const spanId = (...parts) => createHash("sha1").update(parts.join(":")).digest("hex").slice(0, 16);
-const eventId = (traceId, span) => createHash("sha1").update(`${traceId}:${span}`).digest("hex").slice(0, 32);
-const count = (value) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : 0);
+const eventId = (traceId, span) =>
+  createHash("sha1").update(`${traceId}:${span}`).digest("hex").slice(0, 32);
+const count = (value) =>
+  Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : 0;
 const orNull = (value) => (value === undefined || value === "" ? null : value);
 
 // The hooks this plugin registers. The manifest test keeps this and the docs in step.
@@ -104,15 +106,17 @@ export class Collector {
           } catch (error) {
             if (!this.warned.has(name)) {
               this.warned.add(name);
-              console.warn(`[agentmetrics] hook ${name} failed; further failures are not logged:`, error);
+              console.warn(
+                `[agentmetrics] hook ${name} failed; further failures are not logged:`,
+                error
+              );
             }
           }
           return undefined;
         },
-      ]),
+      ])
     );
   }
-
 
   // An agent seen in a run is one the server should hear heartbeats for. The transport ignores
   // ids it already reports (and does nothing at all when heartbeats are off).
@@ -124,7 +128,8 @@ export class Collector {
   #run(event, ctx, create = true) {
     const sessionKey = String(ctx.sessionKey ?? event.sessionKey ?? "");
     let runId = String(event.runId ?? ctx.runId ?? "");
-    if (!runId) runId = this.bySession.get(sessionKey) ?? (sessionKey ? `session:${sessionKey}` : "");
+    if (!runId)
+      runId = this.bySession.get(sessionKey) ?? (sessionKey ? `session:${sessionKey}` : "");
     if (!runId) return null;
     let run = this.runs.get(runId);
     if (!run && this.finished.has(runId)) return null;
@@ -137,7 +142,9 @@ export class Collector {
         rootSpan: child ? child.span : spanId(runId, "root"),
         rollup: child ? child.parent : null,
         startedAt: this.clock(),
-        agentId: this.#reported(String(this.cfg.agentId || ctx.agentId || "openclaw").slice(0, 255)),
+        agentId: this.#reported(
+          String(this.cfg.agentId || ctx.agentId || "openclaw").slice(0, 255)
+        ),
         provider: "",
         model: "",
         input: 0,
@@ -193,7 +200,10 @@ export class Collector {
     for (let r = run; r; r = r.rollup) fn(r);
   }
 
-  #emit(run, { kind, name, span, parent, status, started, ended, durationMs, metadata, ...fields }) {
+  #emit(
+    run,
+    { kind, name, span, parent, status, started, ended, durationMs, metadata, ...fields }
+  ) {
     const meta = { operation: name, started_at_ms: started, ...metadata };
     const event = {
       trace_id: run.traceId,
@@ -212,12 +222,15 @@ export class Collector {
       environment: this.cfg.environment || null,
       sdk_version: SDK_VERSION,
       redaction_policy_version: this.cfg.captureContent ? "v2-content" : "v2-strict",
-      metadata: Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== null && v !== undefined)),
+      metadata: Object.fromEntries(
+        Object.entries(meta).filter(([, v]) => v !== null && v !== undefined)
+      ),
       ...fields,
     };
-    this.out.emit(Object.fromEntries(Object.entries(event).filter(([, v]) => v !== null && v !== undefined)));
+    this.out.emit(
+      Object.fromEntries(Object.entries(event).filter(([, v]) => v !== null && v !== undefined))
+    );
   }
-
 
   #modelEnded(event, ctx) {
     const run = this.#run(event, ctx);
@@ -275,7 +288,8 @@ export class Collector {
       run.model = String(event.model);
       run.provider = String(event.provider ?? "");
     }
-    if (this.cfg.captureContent && event.prompt && !run.prompt) run.prompt = clean(event.prompt, TEXT_LIMIT);
+    if (this.cfg.captureContent && event.prompt && !run.prompt)
+      run.prompt = clean(event.prompt, TEXT_LIMIT);
   }
 
   #llmOutput(event, ctx) {
@@ -299,12 +313,15 @@ export class Collector {
     });
     run.usageSeen = true;
     run.finishReason = String(event.lastAssistant?.stopReason ?? run.finishReason);
-    if (this.cfg.captureContent && Array.isArray(event.assistantTexts) && event.assistantTexts.length) {
+    if (
+      this.cfg.captureContent &&
+      Array.isArray(event.assistantTexts) &&
+      event.assistantTexts.length
+    ) {
       run.answer = clean(event.assistantTexts.join("\n"), TEXT_LIMIT);
     }
     this.#maybeFinish(run, false);
   }
-
 
   #toolEnded(event, ctx) {
     const run = this.#run(event, ctx);
@@ -345,7 +362,6 @@ export class Collector {
     });
   }
 
-
   #subagentSpawned(event, ctx) {
     const child = String(event.childSessionKey ?? ctx.childSessionKey ?? "");
     const parentSession = String(ctx.requesterSessionKey ?? "");
@@ -376,18 +392,22 @@ export class Collector {
       started: entry.startedAt,
       ended,
       durationMs: Math.max(0, ended - entry.startedAt),
-      metadata: { child_role: orNull(entry.role), child_session_id: child, reason: orNull(event.reason) },
+      metadata: {
+        child_role: orNull(entry.role),
+        child_session_id: child,
+        reason: orNull(event.reason),
+      },
       error: event.error ? clean(event.error, 500) : null,
     });
   }
-
 
   #agentEnd(event, ctx) {
     const run = this.#run(event, ctx);
     if (!run || run.done || run.ending) return;
     run.ending = { event };
     // The tokens arrive in `llm_output`, after this hook: wait for them, but not forever.
-    if (run.expectsUsage && !run.usageSeen) this.schedule(() => this.#maybeFinish(run, true), GRACE_MS);
+    if (run.expectsUsage && !run.usageSeen)
+      this.schedule(() => this.#maybeFinish(run, true), GRACE_MS);
     this.#maybeFinish(run, false);
   }
 
@@ -406,7 +426,9 @@ export class Collector {
       return;
     }
     const now = this.clock();
-    const durationMs = Number.isFinite(Number(event.durationMs)) ? Number(event.durationMs) : now - run.startedAt;
+    const durationMs = Number.isFinite(Number(event.durationMs))
+      ? Number(event.durationMs)
+      : now - run.startedAt;
     // OpenClaw can report a run as successful when it delivered an error message as the reply, so
     // a run where every model call failed is failed too: it produced no answer.
     const failed = event.success === false || (run.errors > 0 && run.okCalls === 0);

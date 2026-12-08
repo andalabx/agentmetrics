@@ -19,15 +19,31 @@ async function server(statuses = []) {
       requests.push({ url: req.url, headers: req.headers, body: parsed });
       const status = queue.length ? queue.shift() : 201;
       res.writeHead(status, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ status: "accepted", accepted: (parsed.events ?? []).length, rejected: 0 }));
+      res.end(
+        JSON.stringify({ status: "accepted", accepted: (parsed.events ?? []).length, rejected: 0 })
+      );
     });
   });
   await new Promise((resolve) => httpd.listen(0, "127.0.0.1", resolve));
-  return { requests, url: `http://127.0.0.1:${httpd.address().port}`, close: () => new Promise((r) => httpd.close(r)) };
+  return {
+    requests,
+    url: `http://127.0.0.1:${httpd.address().port}`,
+    close: () => new Promise((r) => httpd.close(r)),
+  };
 }
 
 const transport = (url, extra = {}, options = {}) =>
-  new Transport({ endpoint: url, apiKey: "am_test_key_1234567890", flushIntervalMs: 20, batchSize: 50, queueSize: 5000, ...extra }, { backoff: [10, 10], ...options });
+  new Transport(
+    {
+      endpoint: url,
+      apiKey: "am_test_key_1234567890",
+      flushIntervalMs: 20,
+      batchSize: 50,
+      queueSize: 5000,
+      ...extra,
+    },
+    { backoff: [10, 10], ...options }
+  );
 
 test("events are batched and sent with the key", async () => {
   const s = await server();
@@ -37,7 +53,10 @@ test("events are batched and sent with the key", async () => {
   assert.equal(t.sent, 25);
   assert.equal(t.dropped, 0);
   const sizes = s.requests.map((r) => r.body.events.length);
-  assert.equal(sizes.reduce((a, b) => a + b, 0), 25);
+  assert.equal(
+    sizes.reduce((a, b) => a + b, 0),
+    25
+  );
   assert.ok(Math.max(...sizes) <= 10);
   assert.equal(s.requests[0].url, "/v1/events/batch");
   assert.equal(s.requests[0].headers.authorization, "Bearer am_test_key_1234567890");
@@ -83,7 +102,11 @@ test("an unreachable server never blocks and drops after the retries", async () 
 });
 
 test("a full queue drops new events instead of blocking", () => {
-  const t = transport("http://127.0.0.1:9", { queueSize: 100, flushIntervalMs: 60_000, batchSize: 1000 });
+  const t = transport("http://127.0.0.1:9", {
+    queueSize: 100,
+    flushIntervalMs: 60_000,
+    batchSize: 1000,
+  });
   for (let i = 0; i < 130; i += 1) t.emit({ n: i });
   assert.equal(t.dropped, 30);
   t.stopped = true;
@@ -91,15 +114,25 @@ test("a full queue drops new events instead of blocking", () => {
 });
 
 test("config precedence and endpoint checks", () => {
-  const raw = { endpoint: "http://localhost:8099/", apiKey: "am_from_file_12345678", agentId: "from-file" };
-  const cfg = loadConfig(raw, { AGENTMETRICS_AGENT_ID: "from-env", AGENTMETRICS_URL: "https://am.example.com/" });
+  const raw = {
+    endpoint: "http://localhost:8099/",
+    apiKey: "am_from_file_12345678",
+    agentId: "from-file",
+  };
+  const cfg = loadConfig(raw, {
+    AGENTMETRICS_AGENT_ID: "from-env",
+    AGENTMETRICS_URL: "https://am.example.com/",
+  });
   assert.equal(cfg.agentId, "from-env");
   assert.equal(cfg.endpoint, "https://am.example.com");
   assert.equal(cfg.apiKey, "am_from_file_12345678");
   assert.equal(cleanEndpoint("ftp://x"), "http://localhost:8099");
   assert.equal(loadConfig({}, {}).captureContent, false);
   assert.equal(loadConfig({ captureContent: true }, {}).captureContent, true);
-  assert.equal(loadConfig({ flushIntervalSeconds: -3, maxBatchSize: "x" }, {}).flushIntervalMs, 200);
+  assert.equal(
+    loadConfig({ flushIntervalSeconds: -3, maxBatchSize: "x" }, {}).flushIntervalMs,
+    200
+  );
   const warnings = [];
   cleanEndpoint("http://am.example.com", (m) => warnings.push(m));
   assert.equal(warnings.length, 1);
@@ -108,7 +141,11 @@ test("config precedence and endpoint checks", () => {
 test("scrub and clean", () => {
   assert.equal(scrub("key sk-abcdefghijklmnopqrstuv here"), "key [REDACTED] here");
   assert.ok(!scrub("password=hunter2hunter2").includes("hunter2hunter2"));
-  assert.ok(!scrub("Authorization: Bearer abcdefghijklmnopqrstuvwxyz").includes("abcdefghijklmnopqrstuvwxyz"));
+  assert.ok(
+    !scrub("Authorization: Bearer abcdefghijklmnopqrstuvwxyz").includes(
+      "abcdefghijklmnopqrstuvwxyz"
+    )
+  );
   assert.match(clean("x".repeat(10), 4), /6 more characters/);
   assert.equal(clean({ a: 1 }, 50), '{"a":1}');
 });
@@ -134,7 +171,9 @@ test("register hooks every observed event plus gateway_stop", () => {
 });
 
 test("register warns when conversation access is not granted, and stays quiet when it is", () => {
-  const withAccess = (granted) => ({ plugins: { entries: { agentmetrics: { hooks: { allowConversationAccess: granted } } } } });
+  const withAccess = (granted) => ({
+    plugins: { entries: { agentmetrics: { hooks: { allowConversationAccess: granted } } } },
+  });
   const warnings = (api) => api.logs.filter(([level]) => level === "warn").map(([, m]) => m);
 
   const blocked = fakeApi({ apiKey: "am_test_key_1234567890" });
@@ -170,10 +209,24 @@ test("the manifest and package describe the same plugin", () => {
   assert.equal(manifest.id, plugin.id);
   assert.deepEqual(pkg.openclaw.extensions, ["./index.js"]);
   const schemaKeys = Object.keys(manifest.configSchema.properties).sort();
-  assert.deepEqual(schemaKeys, ["agentId", "apiKey", "captureContent", "enabled", "endpoint", "environment", "flushIntervalSeconds", "heartbeatIntervalSeconds", "maxBatchSize", "maxQueueSize"]);
+  assert.deepEqual(schemaKeys, [
+    "agentId",
+    "apiKey",
+    "captureContent",
+    "enabled",
+    "endpoint",
+    "environment",
+    "flushIntervalSeconds",
+    "heartbeatIntervalSeconds",
+    "maxBatchSize",
+    "maxQueueSize",
+  ]);
 });
 
-const beats = (s, state) => s.requests.filter((r) => r.url === "/v1/heartbeat" && (!state || r.body.state === state)).map((r) => r.body);
+const beats = (s, state) =>
+  s.requests
+    .filter((r) => r.url === "/v1/heartbeat" && (!state || r.body.state === state))
+    .map((r) => r.body);
 const waitFor = async (cond, ms = 2000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
@@ -190,9 +243,19 @@ test("heartbeat beats at once per agent, and a clean close says stopped", async 
   t.heartbeat("bot");
   t.heartbeat("other");
   assert.ok(await waitFor(() => beats(s, "running").length === 2));
-  assert.deepEqual(beats(s, "running").map((b) => b.agent_id).sort(), ["bot", "other"]);
+  assert.deepEqual(
+    beats(s, "running")
+      .map((b) => b.agent_id)
+      .sort(),
+    ["bot", "other"]
+  );
   await t.close();
-  assert.deepEqual(beats(s, "stopped").map((b) => b.agent_id).sort(), ["bot", "other"]);
+  assert.deepEqual(
+    beats(s, "stopped")
+      .map((b) => b.agent_id)
+      .sort(),
+    ["bot", "other"]
+  );
   await s.close();
 });
 
