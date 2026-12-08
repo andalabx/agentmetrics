@@ -6,11 +6,14 @@
     "dev": "pnpm --parallel run dev",
     "build": "pnpm --filter dashboard build",
     "lint": "pnpm --recursive run lint",
+    "format": "prettier --write \"**/*.{js,jsx,ts,tsx,mjs,cjs}\"",
+    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,mjs,cjs}\"",
     "type-check": "pnpm --recursive run type-check",
     "generate-types": "npx openapi-typescript http://localhost:8099/openapi.json -o dashboard/src/types/api.ts"
   },
   "devDependencies": {
-    "openapi-typescript": "^7.13.0"
+    "openapi-typescript": "^7.13.0",
+    "prettier": "3.10.2"
   },
   "pnpm": {
     "overrides": {

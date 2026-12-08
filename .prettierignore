@@ -1,0 +1,10 @@
+node_modules
+dist
+build
+coverage
+api/app/static
+dashboard/src/types/api.ts
+pnpm-lock.yaml
+*.min.js
+.internal
+.claude
