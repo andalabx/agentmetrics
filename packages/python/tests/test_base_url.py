@@ -1,4 +1,5 @@
 import pytest
+
 from agentmetrics.http_client import HttpClient, validate_base_url
 
 

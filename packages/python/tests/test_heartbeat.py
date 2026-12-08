@@ -3,6 +3,7 @@
 import threading
 
 import pytest
+
 from agentmetrics import http_client
 from agentmetrics.tracker import Tracker
 
@@ -27,7 +28,7 @@ class Posts:
 @pytest.fixture
 def posts(monkeypatch):
     p = Posts()
-    monkeypatch.setattr(http_client.requests, "post", p)
+    monkeypatch.setattr("agentmetrics.http_client.requests.post", p)
     return p
 
 
@@ -79,6 +80,6 @@ def test_a_dead_server_never_raises(monkeypatch):
     def boom(*a, **k):
         raise ConnectionError("down")
 
-    monkeypatch.setattr(http_client.requests, "post", boom)
+    monkeypatch.setattr("agentmetrics.http_client.requests.post", boom)
     c = http_client.HttpClient("k", "http://localhost:8099")
     assert c.send_heartbeat("bot") is False

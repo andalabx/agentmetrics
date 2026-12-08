@@ -1,5 +1,6 @@
 # Alerts, recommendations and the briefing must work on the default SQLite install.
 
+import time
 import uuid
 
 
@@ -201,7 +202,7 @@ def test_the_first_evaluation_is_not_skipped_just_after_the_machine_booted(
 
     # time.monotonic() counts from boot. A host that has been up for a few seconds must still
     # evaluate, which is what a fresh CI runner or a service started at boot is.
-    monkeypatch.setattr(alert_service.time, "monotonic", lambda: 5.0)
+    monkeypatch.setattr("app.services.alert_service.time.monotonic", lambda: 5.0)
     alert_service._last_realtime_eval.clear()
     alert_service.evaluate_alerts_for_org(str(org.id), db)
 
@@ -244,8 +245,8 @@ def test_runs_that_arrive_inside_the_window_get_one_follow_up_evaluation(
     assert client.get("/v1/alerts/history").json() == []
 
     # When the window ends the follow-up evaluates again and the alert fires.
-    later = alert_service.time.monotonic() + alert_service._DEBOUNCE_SECONDS + 1
-    monkeypatch.setattr(alert_service.time, "monotonic", lambda: later)
+    later = time.monotonic() + alert_service._DEBOUNCE_SECONDS + 1
+    monkeypatch.setattr("app.services.alert_service.time.monotonic", lambda: later)
     alert_service._run_followup(scheduled[0][0])
     history = client.get("/v1/alerts/history").json()
     assert any(h["rule_name"] == "Burst then silence" for h in history)

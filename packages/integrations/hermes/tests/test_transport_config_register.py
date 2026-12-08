@@ -153,9 +153,10 @@ class Ctx:
 
 def test_register_hooks_up_every_declared_hook(monkeypatch):
     monkeypatch.setattr(
-        plugin.Config, "load", classmethod(lambda cls: Config(api_key="am_test_key_1234567890"))
+        "agentmetrics_hermes.Config.load",
+        classmethod(lambda cls: Config(api_key="am_test_key_1234567890")),
     )
-    monkeypatch.setattr(plugin.Transport, "start", lambda self: None)
+    monkeypatch.setattr("agentmetrics_hermes.Transport.start", lambda self: None)
     ctx = Ctx()
     plugin.register(ctx)
     assert set(ctx.hooks) == set(plugin._HOOKS)
@@ -164,7 +165,7 @@ def test_register_hooks_up_every_declared_hook(monkeypatch):
 
 def test_an_unconfigured_plugin_registers_hooks_that_do_nothing(monkeypatch):
     for cfg in (Config(enabled=False, api_key="am_test_key_1234567890"), Config(api_key="")):
-        monkeypatch.setattr(plugin.Config, "load", classmethod(lambda cls, c=cfg: c))
+        monkeypatch.setattr("agentmetrics_hermes.Config.load", classmethod(lambda cls, c=cfg: c))
         ctx = Ctx()
         plugin.register(ctx)
         assert set(ctx.hooks) == set(plugin._HOOKS)

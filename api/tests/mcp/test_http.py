@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from typing import Any
 
 import httpx
 import httpx2
@@ -132,14 +133,12 @@ def test_each_caller_reads_with_its_own_key(mcp_http, api):
 
 def test_it_only_reads_and_never_shows_a_key(mcp_http, api):
     async def work(c):
-        results = [
-            await c.call_tool(name, args)
-            for name, args in [
-                ("list_agents", {}),
-                ("get_model_costs", {}),
-                ("list_recommendations", {}),
-            ]
+        calls: list[tuple[str, dict[str, Any]]] = [
+            ("list_agents", {}),
+            ("get_model_costs", {}),
+            ("list_recommendations", {}),
         ]
+        results = [await c.call_tool(name, args) for name, args in calls]
         return json.dumps([r.structured_content for r in results])
 
     text = connect(mcp_http, {"Authorization": f"Bearer {READ}"}, work)

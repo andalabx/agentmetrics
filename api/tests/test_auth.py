@@ -38,6 +38,7 @@ def test_key_banner_honors_key_file_override(tmp_path, monkeypatch, capsys):
 
 def test_key_banner_points_at_the_dashboard_that_is_actually_served(tmp_path, monkeypatch, capsys):
     import app.main as main
+    from app.config import settings
 
     monkeypatch.setenv("AGENTMETRICS_KEY_FILE", "")
     static = tmp_path / "static"
@@ -45,11 +46,11 @@ def test_key_banner_points_at_the_dashboard_that_is_actually_served(tmp_path, mo
 
     monkeypatch.setattr(main, "_static_dir", static)
     main._print_key_banner("am_a")
-    assert f"Dashboard : {main.settings.API_URL}" in capsys.readouterr().err
+    assert f"Dashboard : {settings.API_URL}" in capsys.readouterr().err
 
     monkeypatch.setattr(main, "_static_dir", tmp_path / "missing")
     main._print_key_banner("am_b")
-    assert f"Dashboard : {main.settings.FRONTEND_URL}" in capsys.readouterr().err
+    assert f"Dashboard : {settings.FRONTEND_URL}" in capsys.readouterr().err
 
 
 def test_interactive_docs_and_schema_are_off_by_default(client):

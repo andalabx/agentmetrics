@@ -133,8 +133,11 @@ def client(db, org):
 
 # A test that opens the application's own database session instead of taking the fixture.
 def _opens_its_own_session(item: pytest.Item) -> bool:
+    test = getattr(item, "obj", None)
+    if test is None:
+        return False
     try:
-        return "SessionLocal" in python_inspect.getsource(getattr(item, "obj", None))
+        return "SessionLocal" in python_inspect.getsource(test)
     except (TypeError, OSError):
         return False
 

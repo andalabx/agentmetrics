@@ -24,8 +24,8 @@ def test_a_wildcard_frontend_origin_is_refused_outside_development():
 def test_default_database_lives_in_the_per_user_data_directory(
     monkeypatch, tmp_path, system, env, expected_tail
 ):
-    monkeypatch.setattr(config.platform, "system", lambda: system)
-    monkeypatch.setattr(config._Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr("platform.system", lambda: system)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     for var in ("XDG_DATA_HOME", "APPDATA"):
         monkeypatch.delenv(var, raising=False)
     for var, value in env.items():

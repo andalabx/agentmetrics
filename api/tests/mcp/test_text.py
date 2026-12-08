@@ -9,7 +9,8 @@ AT = datetime(2026, 12, 6, 15, 30, tzinfo=UTC)
 
 def test_clean_strips_control_characters_and_caps_length():
     assert text.clean("a\x00b\x1b[31m\n\n c") == "ab[31m c"
-    assert len(text.clean("x" * 1000)) == 300 and text.clean("x" * 1000).endswith("…")
+    capped = text.clean("x" * 1000)
+    assert capped is not None and len(capped) == 300 and capped.endswith("…")
     assert text.clean(None) is None
 
 

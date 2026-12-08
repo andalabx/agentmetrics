@@ -6,6 +6,7 @@ import stat
 import sys
 
 import pytest
+
 from agentmetrics import connection
 from agentmetrics.tracker import Tracker
 
@@ -82,6 +83,7 @@ def test_configure_with_arguments_still_wins():
     connection.save_connection("http://file:1", "from-file")
     t = Tracker()
     t.configure(api_key="mine", base_url="http://localhost:9", allow_insecure=True)
+    assert t._client is not None
     assert t._api_key == "mine" and t._client.base_url.rstrip("/") == "http://localhost:9"
 
 

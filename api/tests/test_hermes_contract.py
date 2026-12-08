@@ -61,8 +61,10 @@ def _request(
 def events() -> list[dict[str, Any]]:
     sink, clock = Sink(), Clock()
     h = Collector(
-        Config(api_key="am_test_key_1234567890", agent_id="aboki"), sink, clock
-    ).handlers()  # type: ignore[arg-type]  # the test sink stands in for the real transport
+        Config(api_key="am_test_key_1234567890", agent_id="aboki"),
+        sink,  # type: ignore[arg-type]  # the test sink stands in for the real transport
+        clock,
+    ).handlers()
     h["pre_llm_call"](session_id=SESSION, turn_id=TURN)
     _request(h, clock, TURN, SESSION, 1)
     h["pre_tool_call"](session_id=SESSION, turn_id=TURN, tool_name="web_search", tool_call_id="c1")

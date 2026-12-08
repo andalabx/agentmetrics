@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from agentmetrics import daemon
 
 PG = "postgresql://metrics:s3cr3t-pw@db.internal:5432/agentmetrics"

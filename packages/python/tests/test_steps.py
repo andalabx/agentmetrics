@@ -12,7 +12,7 @@ class FakeBatch:
 
 def _tracker():
     t = Tracker()
-    t._batch = FakeBatch()
+    t._batch = FakeBatch()  # type: ignore[assignment]  # FakeBatch stands in for the real sender
     return t
 
 
@@ -60,7 +60,9 @@ def test_a_step_records_when_it_began():
     try:
         with Tracker().step("plan"):
             pass
-        entry = tracker_module._step_accumulator.get()[0]
+        recorded = tracker_module._step_accumulator.get()
+        assert recorded is not None
+        entry = recorded[0]
     finally:
         tracker_module._step_accumulator.reset(token)
     assert entry["name"] == "plan" and entry["started_at_ms"] > 1_700_000_000_000

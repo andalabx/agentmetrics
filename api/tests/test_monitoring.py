@@ -252,14 +252,16 @@ class TestChecker:
 
     def test_delivery_reaches_a_channel(self, db, org, monkeypatch):
         # Through the real dispatcher, to the real Slack sender with the network stubbed out.
-        calls = []
+        calls: list[dict[str, object]] = []
 
         class R:
             status_code = 200
 
-        monkeypatch.setattr(
-            "app.services.notifiers.httpx.post", lambda url, **kw: calls.append(kw) or R()
-        )
+        def post(url, **kw):
+            calls.append(kw)
+            return R()
+
+        monkeypatch.setattr("app.services.notifiers.httpx.post", post)
         db.add(
             NotificationChannel(
                 org_id=org.id,

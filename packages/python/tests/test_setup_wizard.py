@@ -1,18 +1,22 @@
 import json
 from pathlib import Path
 
+from fake_system import MAIN_KEY, FakeSystem
+
 from agentmetrics.setup.system import RunResult
 from agentmetrics.setup.wizard import Options, run
-from fake_system import MAIN_KEY, FakeSystem
 
 URL = "http://localhost:8099"
 
 
-def connection(home: Path) -> dict:
-    return json.loads((home / ".config" / "agentmetrics" / "connection.json").read_text())
+def connection(home: Path) -> dict[str, str]:
+    data: dict[str, str] = json.loads(
+        (home / ".config" / "agentmetrics" / "connection.json").read_text()
+    )
+    return data
 
 
-def scopes(s: FakeSystem) -> list:
+def scopes(s: FakeSystem) -> list[str]:
     return sorted(v for k, v in s.keys.items() if k != MAIN_KEY)
 
 

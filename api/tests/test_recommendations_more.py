@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.config import settings
 from app.models import Event
+from app.models import Recommendation as RecommendationRow
 from app.services import recommendation_rules as rules
 from app.services import recommendation_rules_more as more
 
@@ -302,7 +303,7 @@ class TestLifeOfAnItemWithASubject:
         db.commit()
         saved = {
             r.extra["subject"]: r
-            for r in db.query(service.RecommendationRow).all()
+            for r in db.query(RecommendationRow).all()
             if r.type == "tool_fails"
         }
         assert set(saved) == {"web_search", "db_query"}

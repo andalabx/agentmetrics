@@ -4,9 +4,11 @@
 import itertools
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from app.models import Event, NotificationChannel
+from app.models import Recommendation as RecommendationRow
 from app.services import recommendation_rules as rules
 from app.services import recommendation_service as service
 
@@ -258,7 +260,7 @@ def check(db, org, at=None):
 
 
 def rows(db):
-    return {(r.type, r.agent_id): r for r in db.query(service.RecommendationRow).all()}
+    return {(r.type, r.agent_id): r for r in db.query(RecommendationRow).all()}
 
 
 def make_failing(db, org):
@@ -425,11 +427,13 @@ class TestApi:
 @pytest.mark.usefixtures("live_clock")
 class TestAnnouncements:
     def test_a_new_high_priority_item_goes_to_the_channels_once(self, db, org, monkeypatch):
-        sent = []
-        monkeypatch.setattr(
-            "app.services.notification_service.dispatch_message",
-            lambda db, org_id, message: sent.append(message) or 1,
-        )
+        sent: list[Any] = []
+
+        def record(db, org_id, message):
+            sent.append(message)
+            return 1
+
+        monkeypatch.setattr("app.services.notification_service.dispatch_message", record)
         make_failing(db, org)
         service.set_notify(db, org, True)
         assert service.refresh(db, org, clock(), force=True)
@@ -445,11 +449,13 @@ class TestAnnouncements:
         assert len(sent) == count
 
     def test_nothing_is_sent_while_the_switch_is_off(self, db, org, monkeypatch):
-        sent = []
-        monkeypatch.setattr(
-            "app.services.notification_service.dispatch_message",
-            lambda db, org_id, message: sent.append(message) or 1,
-        )
+        sent: list[Any] = []
+
+        def record(db, org_id, message):
+            sent.append(message)
+            return 1
+
+        monkeypatch.setattr("app.services.notification_service.dispatch_message", record)
         make_failing(db, org)
         service.refresh(db, org, clock(), force=True)
         assert sent == []

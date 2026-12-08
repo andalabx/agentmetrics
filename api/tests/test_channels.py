@@ -1,7 +1,7 @@
 # Notification channels: CRUD, validation, delivery to each service, and alert dispatch.
 
 import smtplib
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import httpx
 import pytest
@@ -157,8 +157,8 @@ def test_email_requires_smtp_on_the_server(client):
 
 
 class FakeSMTP:
-    sent: ClassVar[list] = []
-    logins: ClassVar[list] = []
+    sent: ClassVar[list[Any]] = []
+    logins: ClassVar[list[Any]] = []
     tls = False
 
     def __init__(self, host, port, timeout=None, **kwargs):
@@ -350,10 +350,18 @@ def test_channels_are_contacted_in_parallel(client, org, db, monkeypatch):
 
 # A slow webhook must not keep a write transaction open (it would stall ingestion on SQLite).
 def test_firing_is_committed_before_any_network_call(client, org, db, monkeypatch):
-    order = []
+    order: list[str] = []
     real_commit = db.commit
-    monkeypatch.setattr(db, "commit", lambda: (order.append("commit"), real_commit())[1])
-    monkeypatch.setattr(notifiers, "send", lambda *a, **k: order.append("send"))
+
+    def commit():
+        order.append("commit")
+        return real_commit()
+
+    def send(*a, **k):
+        order.append("send")
+
+    monkeypatch.setattr(db, "commit", commit)
+    monkeypatch.setattr(notifiers, "send", send)
     _create(client, "slack", {"webhook_url": SLACK})
     for i in range(5):
         client.post("/v1/events", json={"trace_id": f"o{i}", "agent_id": "a", "status": "failed"})
