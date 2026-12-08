@@ -156,10 +156,11 @@ class System:
         timeout: float = 3.0,
     ) -> HttpResult:
         data = None if body is None else json.dumps(body).encode("utf-8")
-        request = urllib.request.Request(url, data=data, method=method)
-        for k, v in {"Content-Type": "application/json", **(headers or {})}.items():
-            request.add_header(k, v)
         try:
+            # Building the request is inside the try: a mistyped address raises ValueError here.
+            request = urllib.request.Request(url, data=data, method=method)
+            for k, v in {"Content-Type": "application/json", **(headers or {})}.items():
+                request.add_header(k, v)
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return HttpResult(response.status, _parse(response.read()))
         except urllib.error.HTTPError as exc:
