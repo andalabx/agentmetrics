@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any
@@ -43,6 +44,13 @@ _CACHE_WRITE = (
 )
 _TOOL_NAME = ("gen_ai.tool.name", "tool.name")
 _AGENT_ID = ("agentmetrics.agent_id", "service.name")
+
+# What the Python SDK adds to its own spans. A span's agent name wins over the process-wide one,
+# so several agents in one program stay apart.
+_SPAN_ENVIRONMENT = "agentmetrics.environment"
+_SCORE_PREFIX = "agentmetrics.score."
+_META_PREFIX = "agentmetrics.metadata."
+_MAX_DETAILS = 50
 
 _LLM_KINDS = {"LLM"}
 _TOOL_KINDS = {"TOOL"}
@@ -140,6 +148,53 @@ def _step_name(attrs: dict[str, Any], span_name: str = "") -> str:
     return ""
 
 
+def _numbers(attrs: dict[str, Any], prefix: str) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for key, value in attrs.items():
+        if (
+            key.startswith(prefix)
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+        ):
+            out[key.removeprefix(prefix)[:100]] = value
+        if len(out) >= _MAX_DETAILS:
+            break
+    return out
+
+
+def _words(attrs: dict[str, Any], prefix: str) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in attrs.items():
+        if (
+            key.startswith(prefix)
+            and isinstance(value, (str, int, float, bool))
+            and (not isinstance(value, float) or math.isfinite(value))
+        ):
+            out[key.removeprefix(prefix)[:100]] = value[:500] if isinstance(value, str) else value
+        if len(out) >= _MAX_DETAILS:
+            break
+    return out
+
+
+# The details the SDK puts on a run's root span: scores, loop count, its own metadata and version.
+def _run_details(attrs: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
+    details: dict[str, Any] = {}
+    loops = _count(attrs, ("agentmetrics.loop_count",))
+    if loops:
+        details["loop_count"] = loops
+    version = attrs.get("agentmetrics.sdk_version")
+    if version:
+        details["sdk_version"] = str(version)[:32]
+    merged = dict(metadata)
+    merged.update(_words(attrs, _META_PREFIX))
+    scores = _numbers(attrs, _SCORE_PREFIX)
+    if scores:
+        merged["scores"] = scores
+    details["metadata"] = merged
+    return details
+
+
 def _error_text(span: Span) -> str | None:
     if span.status.code != _STATUS_ERROR:
         return None
@@ -202,6 +257,8 @@ def translate(request: ExportTraceServiceRequest) -> Translated:
                     rejected += 1
                     continue
                 attrs = _attrs(span.attributes)
+                span_agent = str(attrs.get("agentmetrics.agent_id") or agent_id)[:255]
+                span_environment = attrs.get(_SPAN_ENVIRONMENT) or environment
                 # Building an agent is setup, not work. AutoGen reports it as a trace of its
                 # own, which would otherwise show up as a run that did nothing.
                 if str(attrs.get("gen_ai.operation.name", "")).lower() == "create_agent":
@@ -228,16 +285,17 @@ def translate(request: ExportTraceServiceRequest) -> Translated:
                 is_llm = name == "chat"
                 common: dict[str, Any] = {
                     "trace_id": trace_hex,
-                    "agent_id": agent_id,
+                    "agent_id": span_agent,
                     "platform": "otel",
                     "status": status,
                     "error": error,
-                    "environment": str(environment)[:100] if environment else None,
+                    "environment": str(span_environment)[:100] if span_environment else None,
                     "duration_ms": (span.end_time_unix_nano - span.start_time_unix_nano) / 1e6
                     if span.end_time_unix_nano >= span.start_time_unix_nano
                     else None,
                     "ts": end_ms,
                     "metadata": {
+                        **_words(attrs, _META_PREFIX),
                         "started_at_ms": start_ms,
                         "instrumentation": instrumentation,
                         "span_name": span.name[:200],
@@ -274,6 +332,7 @@ def translate(request: ExportTraceServiceRequest) -> Translated:
                             event_name="agent_end",
                             kind="run",
                         )
+                        run.update(_run_details(attrs, common["metadata"]))
                         events.append(EventCreate.model_validate(run))
                 except ValidationError:
                     rejected += 1

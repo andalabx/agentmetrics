@@ -303,3 +303,85 @@ def test_creating_an_agent_is_not_a_run(client):
     }
     _post(client, _export([setup], scope_name="autogen-core"))
     assert client.get("/v1/runs").json()["total"] == 0
+
+
+def _stored_run(db, trace=TRACE):
+    from app.models import Event
+
+    return db.query(Event).filter(Event.event_id == f"otel-run-{trace}").one()
+
+
+def test_a_spans_own_agent_name_beats_the_process_wide_one(client, db):
+    # The Python SDK stamps its agent name on every span, so two agents in one program stay apart.
+    other = "1af7651916cd43dd8448eb211c80319d"
+    spans = [
+        {"id": ROOT, "attrs": {"agentmetrics.agent_id": "billing-bot"}},
+        {"id": LLM, "parent": ROOT, "attrs": {"agentmetrics.agent_id": "billing-bot"}},
+        {"id": TOOL, "trace": other, "attrs": {"agentmetrics.agent_id": "search-bot"}},
+    ]
+    _post(client, _export(spans, service="python"))
+    assert _stored_run(db).agent_id == "billing-bot"
+    assert _stored_run(db, other).agent_id == "search-bot"
+    assert client.get("/v1/runs?agent_id=python").json()["total"] == 0
+
+
+def test_a_span_without_an_agent_name_uses_the_service_name(client, db):
+    _post(client, _export([{"id": ROOT}], service="orders-agent"))
+    assert _stored_run(db).agent_id == "orders-agent"
+
+
+def test_the_sdks_scores_loops_environment_and_metadata_land_on_the_run(client, db):
+    root = {
+        "id": ROOT,
+        "attrs": {
+            "agentmetrics.agent_id": "my-agent",
+            "agentmetrics.environment": "staging",
+            "agentmetrics.sdk_version": "0.4.0",
+            "agentmetrics.loop_count": 2,
+            "agentmetrics.score.relevance": 0.9,
+            "agentmetrics.score.helpful": 1,
+            "agentmetrics.score.note": "not a number",
+            "agentmetrics.metadata.team": "search",
+            "agentmetrics.metadata.attempt": 3,
+        },
+        "error": "Loop detected: repeated tool calls",
+    }
+    _post(client, _export([root]))
+    run = _stored_run(db)
+    assert run.environment == "staging" and run.loop_count == 2
+    assert run.run_metadata["sdk_version"] == "0.4.0"
+    assert run.status == "failed" and run.error_message == "Loop detected: repeated tool calls"
+    assert run.run_metadata["scores"] == {"relevance": 0.9, "helpful": 1}
+    assert run.run_metadata["team"] == "search" and run.run_metadata["attempt"] == 3
+
+
+def test_details_only_come_from_the_root_span_and_are_capped(client, db):
+    attrs = {f"agentmetrics.score.s{i}": i for i in range(200)}
+    child = {"id": LLM, "parent": ROOT, "attrs": {"agentmetrics.score.child": 1}}
+    _post(client, _export([{"id": ROOT, "attrs": attrs}, child]))
+    scores = _stored_run(db).run_metadata["scores"]
+    assert len(scores) == 50 and "child" not in scores
+
+
+def test_scores_and_details_that_are_not_finite_numbers_are_dropped(client, db):
+    attrs = {
+        "agentmetrics.score.good": 0.5,
+        "agentmetrics.score.nan": float("nan"),
+        "agentmetrics.score.inf": float("inf"),
+        "agentmetrics.metadata.nan": float("nan"),
+        "agentmetrics.metadata.team": "search",
+    }
+    _post(client, _export([{"id": ROOT, "attrs": attrs}]))
+    meta = _stored_run(db).run_metadata
+    assert meta["scores"] == {"good": 0.5}
+    assert meta["team"] == "search" and "nan" not in meta
+
+
+def test_the_metadata_of_a_step_is_kept_on_that_step(client, db):
+    from app.models import Event
+
+    root = {"id": ROOT, "attrs": {"agentmetrics.agent_id": "my-agent"}}
+    child = {"id": LLM, "parent": ROOT, "attrs": {"agentmetrics.metadata.doc": 7}}
+    _post(client, _export([root, child]))
+    steps = db.query(Event).filter(Event.trace_id == TRACE, Event.kind == "span").all()
+    assert any(s.run_metadata and s.run_metadata.get("doc") == 7 for s in steps)
