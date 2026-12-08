@@ -840,8 +840,17 @@ class Tracker:
             (_patch_langchain, "langchain"),
             (_patch_llamaindex, "llama-index"),
         ]:
-            if fn(self._on_llm_response):
-                installed.append(name)
+            # Watching a library must never take the user's program down, whatever it is doing.
+            try:
+                if fn(self._on_llm_response):
+                    installed.append(name)
+            except Exception as exc:  # noqa: PERF203 — each patch must fail on its own, and this runs once
+                logger.warning(
+                    "agentmetrics: could not instrument %s (%s: %s); continuing without it",
+                    name,
+                    type(exc).__name__,
+                    exc,
+                )
         self._instrumented = True
         if installed:
             logger.debug("agentmetrics: instrumented %s", ", ".join(installed))

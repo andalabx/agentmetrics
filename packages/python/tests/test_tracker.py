@@ -281,6 +281,21 @@ class TestScrubbing:
 
 
 class TestConfigure:
+    def test_a_patch_that_fails_never_takes_the_program_down(self, t, monkeypatch, caplog):
+        # A real case: llama-index's callback handler changed its constructor, and the patch raised
+        # a TypeError out of instrument() and crashed the user's program.
+        def breaks(on_response):
+            raise TypeError("handler needs two more arguments")
+
+        monkeypatch.setattr(tracker_module, "_patch_llamaindex", breaks)
+        for lib in ("litellm", "anthropic", "openai", "google", "cohere", "mistralai"):
+            monkeypatch.setitem(sys.modules, lib, None)
+        monkeypatch.setitem(sys.modules, "langchain_core", None)
+        with caplog.at_level(logging.WARNING, logger="agentmetrics"):
+            t.instrument()
+        assert t._instrumented
+        assert "could not instrument llama-index (TypeError" in caplog.text
+
     def test_configure_sets_up_a_sender_and_clamps_the_sample_rate(self, monkeypatch, caplog):
         monkeypatch.setattr(tracker_module, "_scrub_fn", None)
         tracker = Tracker()
