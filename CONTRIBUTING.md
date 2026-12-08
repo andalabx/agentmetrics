@@ -80,7 +80,8 @@ Package publishing is switched off. The publish workflow only runs its publish j
 2. Keep changes focused - one thing per PR.
 3. If you add a backend endpoint, add a test for it.
 4. If you add a dashboard feature, make sure `npm run build` passes.
-5. Open a PR - CI runs automatically.
+5. For JavaScript and TypeScript, run `pnpm format` before you commit (CI runs `pnpm format:check`). Your editor can do it on save with the Prettier extension; the settings are in `.prettierrc.json`.
+6. Open a PR - CI runs automatically.
 
 ---
 
