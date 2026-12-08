@@ -37,7 +37,7 @@ _FNV_OFFSET = 2166136261
 _FNV_PRIME = 16777619
 
 
-class RedactionMode(str, Enum):  # noqa: UP042 — StrEnum would change str() of members, so it is not swapped in blindly
+class RedactionMode(str, Enum):
     STRICT = "strict"
     MODERATE = "moderate"
     DEBUG = "debug"

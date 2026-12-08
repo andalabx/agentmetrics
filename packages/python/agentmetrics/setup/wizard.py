@@ -236,7 +236,7 @@ def _key_works(ctx: Ctx, key: str | None) -> bool:
 
 
 def _send_test_run(ctx: Ctx, key: str) -> HttpResult:
-    day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")  # noqa: UP017 — datetime.UTC needs Python 3.11 and this runs on 3.9
+    day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")
     body = {
         "trace_id": f"{TEST_AGENT}-{day}",
         "event_id": f"{TEST_AGENT}-{day}",

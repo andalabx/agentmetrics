@@ -1,7 +1,7 @@
 [project]
 name = "agentmetrics-shared"
 version = "0.3.0"
-requires-python = ">=3.11"
+requires-python = ">=3.9"
 description = "Shared event schema, pricing, and redaction for all agentmetrics integrations"
 readme = "README.md"
 dependencies = []
@@ -22,6 +22,11 @@ warn_unused_ignores = false
 # litellm is an optional dependency that publishes no stubs here.
 module = ["litellm"]
 ignore_missing_imports = true
+
+[tool.ruff]
+# This package runs on Python 3.9, so ruff must not suggest 3.10 and 3.11 syntax.
+extend = "../../../pyproject.toml"
+target-version = "py39"
 
 [tool.pytest.ini_options]
 markers = [

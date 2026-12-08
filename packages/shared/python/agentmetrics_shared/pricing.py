@@ -4,13 +4,13 @@ import json
 import logging
 import re
 import urllib.request
-from typing import Any
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 
 # (input_per_M, output_per_M, cache_read_per_M | None, cache_write_per_M | None)
-_T = tuple[float, float, float | None, float | None]
+_T = tuple[float, float, Optional[float], Optional[float]]
 
 #
 # Prefix matching: "claude-opus-4-20250514" matches "claude-opus-4".

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Optional
 
 from agentmetrics.tracker import Tracker as _Tracker
