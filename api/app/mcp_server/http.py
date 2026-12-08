@@ -168,9 +168,8 @@ class Gate:
             _base.reset(tokens[1])
 
 
+# The MCP app behind its gate, and the lifespan whoever hosts it must run.
 class McpHttp:
-    """The MCP app behind its gate, and the lifespan whoever hosts it must run."""
-
     def __init__(
         self,
         settings: Settings,

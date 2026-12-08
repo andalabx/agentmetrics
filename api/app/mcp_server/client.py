@@ -46,14 +46,13 @@ _MAX_PER_MINUTE = 120
 _REFUSED = "This key was refused. Create a read-only key in the dashboard under Account."
 
 
+# Anything that can read from AgentMetrics. Tools only ever ask this.
 class Reader(Protocol):
-    """Anything that can read from AgentMetrics. Tools only ever ask this."""
-
     def get(self, path: str, params: dict[str, Any] | None = None) -> Any: ...
 
 
+# A value as one URL path segment.
 def seg(value: str) -> str:
-    """A value as one URL path segment."""
     return quote(str(value), safe="")
 
 

@@ -94,11 +94,10 @@ def timestamp_cutoff(*, hours: float = 0, minutes: float = 0) -> str | datetime:
 
 
 # Same as timestamp_cutoff but for metrics_hourly.hour, which SQLite stores as ISO text.
+# A request or calendar time as a bind parameter comparable with events.timestamp.
+#
+# SQLite keeps naive-UTC "YYYY-MM-DD HH:MM:SS" text, so the string form must match exactly.
 def timestamp_bound(value: datetime) -> str | datetime:
-    """A request or calendar time as a bind parameter comparable with events.timestamp.
-
-    SQLite keeps naive-UTC "YYYY-MM-DD HH:MM:SS" text, so the string form must match exactly.
-    """
     utc = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
     return utc.strftime("%Y-%m-%d %H:%M:%S") if IS_SQLITE else utc
 

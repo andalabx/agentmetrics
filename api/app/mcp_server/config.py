@@ -10,8 +10,9 @@ DEFAULT_MAX_ROWS = 25
 HARD_MAX_ROWS = 100
 
 
+# Something the person starting the server can fix. The message says what.
 class ConfigError(Exception):
-    """Something the person starting the server can fix. The message says what."""
+    pass
 
 
 @dataclass(frozen=True)

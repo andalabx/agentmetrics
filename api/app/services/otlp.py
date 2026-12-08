@@ -54,8 +54,9 @@ _AGENT_OPERATIONS = {"invoke_agent", "create_agent"}
 _STATUS_ERROR = Status.StatusCode.STATUS_CODE_ERROR
 
 
+# A request body that is not a valid OTLP trace export.
 class OtlpError(ValueError):
-    """A request body that is not a valid OTLP trace export."""
+    pass
 
 
 def _hex_to_b64(value: Any) -> Any:

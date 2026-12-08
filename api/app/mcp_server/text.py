@@ -94,8 +94,8 @@ def iso(value: datetime | None) -> str | None:
     return None if value is None else value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# A server time as UTC with a Z, whether or not the server marked it as UTC.
 def utc(value: Any) -> str | None:
-    """A server time as UTC with a Z, whether or not the server marked it as UTC."""
     if not value:
         return None
     try:
