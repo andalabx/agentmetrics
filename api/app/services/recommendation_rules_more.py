@@ -49,9 +49,6 @@ def _plural(n: int, one: str, many: str) -> str:
     return f"{n:,} {one if n == 1 else many}"
 
 
-# ---- tools --------------------------------------------------------------------------------
-
-
 def _by_tool(spans: list[Span]) -> dict[str, list[Span]]:
     grouped: dict[str, list[Span]] = defaultdict(list)
     for s in spans:
@@ -106,9 +103,6 @@ def tool_fails(a: AgentWindows, now: datetime) -> Result:
             )
         )
     return results
-
-
-# ---- versions and hosts -------------------------------------------------------------------
 
 
 def _rate(runs: list[Run]) -> float:
@@ -206,9 +200,6 @@ def host_fails(a: AgentWindows, now: datetime) -> Result:
         action_label="Open the latest failed run",
         action_to=_run_link(a.agent_id, latest),
     )
-
-
-# ---- what runs do inside ------------------------------------------------------------------
 
 
 def subagent_errors(a: AgentWindows, now: datetime) -> Result:
@@ -342,9 +333,6 @@ def pii(a: AgentWindows, now: datetime) -> Result:
         action_label="Open the runs",
         action_to=_run_link(a.agent_id, with_pii),
     )
-
-
-# ---- outliers and the slowest step --------------------------------------------------------
 
 
 def cost_outliers(a: AgentWindows, now: datetime) -> Result:
@@ -516,9 +504,6 @@ def slow_step(a: AgentWindows, now: datetime) -> Result:
             )
         )
     return results
-
-
-# ---- the workspace ------------------------------------------------------------------------
 
 
 def retention(db: Session, org_id: Any) -> Result:

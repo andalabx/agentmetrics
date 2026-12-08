@@ -202,7 +202,7 @@ describe("Node only (scenario 3)", () => {
     expect(t.runs.filter((r) => r[0] === "npm")).toEqual([]);
     expect(Object.keys(t.keys)).toEqual([MAIN]);
   });
-  it("asks in a terminal and honours a no", async () => {
+  it("asks in a terminal and honors a no", async () => {
     const answers = ["http://s:1", MAIN, "n"];
     const t = makeDeps(dir, { deps: { interactive: true, ask: async () => answers.shift() } });
     expect(await main(["--node-only"], t.deps)).toBe(0);

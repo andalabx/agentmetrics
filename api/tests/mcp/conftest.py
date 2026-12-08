@@ -115,7 +115,7 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def server(api: FakeApi, settings: Settings):  # type: ignore[no-untyped-def]
+def server(api: FakeApi, settings: Settings):  # type: ignore[no-untyped-def]  # returns a test double that the tests treat as the server
     client = ApiClient(settings.url, settings.api_key, transport=httpx.MockTransport(api))
     return build_server(settings, client, DocsStore())
 
@@ -131,7 +131,7 @@ def call(server: Any, tool: str, /, **arguments: Any) -> Any:
 def ok(server: Any, tool: str, /, **arguments: Any) -> dict[str, Any]:
     result = call(server, tool, **arguments)
     assert not result.is_error, [c.text for c in result.content]
-    return result.structured_content  # type: ignore[no-any-return]
+    return result.structured_content  # type: ignore[no-any-return]  # the mcp client types structured_content as Any
 
 
 def error(server: Any, tool: str, /, **arguments: Any) -> str:

@@ -185,8 +185,6 @@ def test_a_write_key_is_refused_by_the_command(read_key):
     assert ok.returncode == 0 and "Key scope: read" in ok.stdout
 
 
-# ---- served at a URL by the AgentMetrics server itself (/mcp) -----------------------------
-
 MCP_URL = os.environ.get("AGENTMETRICS_TEST_MCP_URL", "")
 
 

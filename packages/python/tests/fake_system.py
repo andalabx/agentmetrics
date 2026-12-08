@@ -52,7 +52,6 @@ class FakeSystem(System):
         self.busy_ports: set[int] = set()
         self.private_python_installed = False
 
-    # ---- the server's key file ----
     def start_server(self) -> None:
         self.server_up = True
         self.keys[MAIN_KEY] = "admin"
@@ -63,7 +62,6 @@ class FakeSystem(System):
     def text(self) -> str:
         return "\n".join(self.said)
 
-    # ---- programs ----
     def which(self, name: str) -> str | None:
         return f"/usr/bin/{name}" if name in self.programs else None
 
@@ -168,7 +166,6 @@ class FakeSystem(System):
         self.runs.append(["spawn", *map(str, argv)])
         self.start_server()
 
-    # ---- the network ----
     def http(
         self,
         method: str,
@@ -215,7 +212,6 @@ class FakeSystem(System):
             return HttpResult(200, {"result": {}})
         return HttpResult(404)
 
-    # ---- the person ----
     def say(self, text: str = "") -> None:
         self.said.append(text)
 

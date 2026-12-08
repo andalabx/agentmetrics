@@ -34,8 +34,9 @@ class HttpResult:
     error: str | None = None
 
 
+# Something the person can fix. The message says what.
 class SetupError(Exception):
-    """Something the person can fix. The message says what."""
+    pass
 
 
 class System:
@@ -57,8 +58,6 @@ class System:
             interactive = sys.stdin.isatty() and sys.stdout.isatty()
         self.interactive = interactive
 
-    # ---- programs ----
-
     def which(self, name: str) -> str | None:
         found = shutil.which(name, path=self.env.get("PATH"))
         if found or self.platform == "win32":
@@ -69,6 +68,7 @@ class System:
         )
         return shutil.which(name, path=extra)
 
+    # Run a program and wait. A program that is missing or too slow is a failed result.
     def run(
         self,
         argv: Sequence[str],
@@ -76,7 +76,6 @@ class System:
         cwd: Path | None = None,
         env: dict[str, str] | None = None,
     ) -> RunResult:
-        """Run a program and wait. A program that is missing or too slow is a failed result."""
         try:
             program = argv[0] if os.sep in argv[0] else (self.which(argv[0]) or argv[0])
             done = subprocess.run(
@@ -94,8 +93,8 @@ class System:
             return RunResult(124, "", f"{argv[0]}: took longer than {int(timeout)}s")
         return RunResult(done.returncode, done.stdout or "", done.stderr or "")
 
+    # Install the server as a service that starts on boot. False when this machine cannot.
     def install_service(self, exe: str, port: int, db_url: str = "") -> bool:
-        """Install the server as a service that starts on boot. False when this machine cannot."""
         from agentmetrics import daemon
 
         path = os.pathsep.join([str(Path(exe).parent), self.env.get("PATH", "")])
@@ -126,10 +125,10 @@ class System:
                 return port
         return start
 
+    # Start a program that keeps running after this one exits.
     def spawn_detached(
         self, argv: Sequence[str], log: Path, env: dict[str, str] | None = None
     ) -> None:
-        """Start a program that keeps running after this one exits."""
         log.parent.mkdir(parents=True, exist_ok=True)
         handle = open(log, "ab")
         kwargs: dict[str, Any] = {}
@@ -147,8 +146,6 @@ class System:
             env={**self.env, **(env or {})},
             **kwargs,
         )
-
-    # ---- the network ----
 
     def http(
         self,
@@ -169,8 +166,6 @@ class System:
             return HttpResult(exc.code, _parse(exc.read()))
         except (urllib.error.URLError, OSError, ValueError) as exc:
             return HttpResult(0, None, str(getattr(exc, "reason", exc)))
-
-    # ---- the person ----
 
     def say(self, text: str = "") -> None:
         print(text, flush=True)

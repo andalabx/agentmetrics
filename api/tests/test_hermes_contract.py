@@ -1,7 +1,7 @@
 # The Hermes plugin's output, posted to the real API, becomes the trace we expect.
 #
 # This is the contract between a collector and the server: if either side drifts (a renamed
-# field, a kind that is no longer recognised), these fail before a real agent notices.
+# field, a kind that is no longer recognized), these fail before a real agent notices.
 
 import sys
 from pathlib import Path
@@ -12,8 +12,8 @@ import pytest
 PLUGIN = Path(__file__).resolve().parents[2] / "packages" / "integrations" / "hermes"
 sys.path.insert(0, str(PLUGIN))
 
-from agentmetrics_hermes.collector import Collector  # noqa: E402
-from agentmetrics_hermes.config import Config  # noqa: E402
+from agentmetrics_hermes.collector import Collector  # noqa: E402 — the plugin folder is put on sys.path just above
+from agentmetrics_hermes.config import Config  # noqa: E402 — the plugin folder is put on sys.path just above
 
 SESSION, TURN = "sess-9", "sess-9:task-1:cafe0001"
 CHILD, CHILD_TURN = "child-9", "child-9:task-2:cafe0002"
@@ -62,7 +62,7 @@ def events() -> list[dict[str, Any]]:
     sink, clock = Sink(), Clock()
     h = Collector(
         Config(api_key="am_test_key_1234567890", agent_id="aboki"), sink, clock
-    ).handlers()  # type: ignore[arg-type]
+    ).handlers()  # type: ignore[arg-type]  # the test sink stands in for the real transport
     h["pre_llm_call"](session_id=SESSION, turn_id=TURN)
     _request(h, clock, TURN, SESSION, 1)
     h["pre_tool_call"](session_id=SESSION, turn_id=TURN, tool_name="web_search", tool_call_id="c1")

@@ -94,7 +94,7 @@ describe("validateBaseUrl", () => {
     expect(() => validateBaseUrl("https://user:pw@metrics.example.com")).toThrow(/credentials/);
   });
 
-  it("honours the explicit and environment opt-outs", () => {
+  it("honors the explicit and environment opt-outs", () => {
     expect(validateBaseUrl("http://metrics.example.com", true)).toBe("http://metrics.example.com");
     process.env["AGENTMETRICS_ALLOW_INSECURE"] = "1";
     expect(validateBaseUrl("http://metrics.example.com")).toBe("http://metrics.example.com");

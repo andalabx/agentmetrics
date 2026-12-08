@@ -33,8 +33,8 @@ def connection_path(
     return base / "agentmetrics" / "connection.json"
 
 
+# What the connection file says, or nothing when it is missing or unreadable.
 def load_connection(path: "Path | None" = None) -> "dict[str, str]":
-    """What the connection file says, or nothing when it is missing or unreadable."""
     try:
         data: Any = json.loads((path or connection_path()).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -44,8 +44,8 @@ def load_connection(path: "Path | None" = None) -> "dict[str, str]":
     return {k: v for k, v in data.items() if k in ("url", "api_key") and isinstance(v, str) and v}
 
 
+# Write the connection so that only the current user can read it.
 def save_connection(url: str, api_key: str, path: "Path | None" = None) -> Path:
-    """Write the connection so that only the current user can read it."""
     target = path or connection_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     body = json.dumps({"url": url, "api_key": api_key}, indent=2) + "\n"
@@ -61,8 +61,8 @@ def save_connection(url: str, api_key: str, path: "Path | None" = None) -> Path:
     return target
 
 
+# The key and address to use: the arguments, then the environment, then the file.
 def resolve(api_key: "str | None" = None, base_url: "str | None" = None) -> "tuple[str, str]":
-    """The key and address to use: the arguments, then the environment, then the file."""
     stored = load_connection()
     key = api_key or os.environ.get(ENV_KEY) or stored.get("api_key") or ""
     url = base_url or os.environ.get(ENV_URL) or stored.get("url") or DEFAULT_URL

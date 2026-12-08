@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import re
 import shutil
 import socket
@@ -104,9 +105,6 @@ class Ctx:
         )
 
 
-# ---- small helpers -------------------------------------------------------------------------
-
-
 def _backup(ctx: Ctx, path: Path) -> None:
     if not path.exists():
         return
@@ -137,16 +135,16 @@ def _wait_for_server(ctx: Ctx, seconds: int = 45) -> bool:
     return False
 
 
+# The last useful line a program printed, without colors or log noise.
 def _why(result: RunResult) -> str:
-    """The last useful line a program printed, without colours or log noise."""
     text = re.sub(r"\x1b\[[0-9;]*m", "", (result.err or "") + "\n" + (result.out or ""))
     lines = [ln.strip() for ln in text.splitlines() if ln.strip() and "[notice]" not in ln]
     quiet = [ln for ln in lines if not re.search(r"slow SQLite|elapsedMs", ln)]
     return (quiet or lines or ["no details"])[-1][:300]
 
 
+# localhost, 127.0.0.1 and a trailing slash all mean the same server.
 def _same_address(a: str | None, b: str) -> bool:
-    """localhost, 127.0.0.1 and a trailing slash all mean the same server."""
 
     def norm(url: str) -> str:
         url = url.strip().rstrip("/").lower()
@@ -164,9 +162,6 @@ def _hostname() -> str:
         return "this machine"
 
 
-# ---- keys ------------------------------------------------------------------------------------
-
-
 def _scope_of(ctx: Ctx, key: str) -> str | None:
     me = _api(ctx, "GET", "/v1/auth/me", key)
     if me.status == 200 and isinstance(me.body, dict):
@@ -176,8 +171,8 @@ def _scope_of(ctx: Ctx, key: str) -> str | None:
     return None
 
 
+# The main key, needed once to make keys that can do less.
 def _find_admin_key(ctx: Ctx) -> None:
-    """The main key, needed once to make keys that can do less."""
     if ctx.admin_key:
         return
     candidates: list[tuple[str, str]] = []
@@ -210,8 +205,8 @@ def _find_admin_key(ctx: Ctx) -> None:
     )
 
 
+# A key that can do only `scope`. An older server cannot make one, so it gets the main key and a warning.
 def _mint(ctx: Ctx, name: str, scope: str) -> str:
-    """A key that can do only `scope`. An older server cannot make one, so it gets the main key and a warning."""
     if not ctx.admin_key:
         raise SetupError("No key to use.")
     if not ctx.can_mint:
@@ -228,8 +223,8 @@ def _mint(ctx: Ctx, name: str, scope: str) -> str:
     raise SetupError(f"The server would not make a key for {name} (HTTP {made.status}).")
 
 
+# The key an agent uses to send runs. One per kind of agent, made when first needed.
 def _send_key(ctx: Ctx, name: str) -> str:
-    """The key an agent uses to send runs. One per kind of agent, made when first needed."""
     if name not in ctx.keys:
         _find_admin_key(ctx)
         ctx.keys[name] = _mint(ctx, name, "ingest")
@@ -241,8 +236,7 @@ def _key_works(ctx: Ctx, key: str | None) -> bool:
 
 
 def _send_test_run(ctx: Ctx, key: str) -> HttpResult:
-    # datetime.UTC needs Python 3.11, and this wizard also runs on 3.9 and 3.10 (UP017 is wrong here).
-    day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")  # noqa: UP017
+    day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d")  # noqa: UP017 — datetime.UTC needs Python 3.11 and this runs on 3.9
     body = {
         "trace_id": f"{TEST_AGENT}-{day}",
         "event_id": f"{TEST_AGENT}-{day}",
@@ -252,9 +246,6 @@ def _send_test_run(ctx: Ctx, key: str) -> HttpResult:
         "duration_ms": 1,
     }
     return _api(ctx, "POST", "/v1/events", key, body)
-
-
-# ---- the server --------------------------------------------------------------------------------
 
 
 def _step_docker(ctx: Ctx) -> str | None:
@@ -297,12 +288,10 @@ def _no_python_message(ctx: Ctx) -> str:
 PRIVATE_PYTHON = "3.12"
 
 
+# Make a virtual environment, or reuse one that works. None means there is a working one.
+# A failed attempt can leave a half-made folder behind (no pip). Keeping it would make every
+# later run fail the same way even after the cause is fixed, so it is removed.
 def _make_venv(system: System, python: str, venv: Path) -> RunResult | None:
-    """Make a virtual environment, or reuse one that works. None means there is a working one.
-
-    A failed attempt can leave a half-made folder behind (no pip). Keeping it would make every
-    later run fail the same way even after the cause is fixed, so it is removed.
-    """
     folder = venv / ("Scripts" if system.platform == "win32" else "bin")
     exe = folder / ("python.exe" if system.platform == "win32" else "python")
     if exe.exists():
@@ -316,8 +305,8 @@ def _make_venv(system: System, python: str, venv: Path) -> RunResult | None:
     return None
 
 
+# A Python of our own for the server, in the data folder, so nothing else on the machine changes.
 def _step_get_python(ctx: Ctx) -> str | None:
-    """A Python of our own for the server, in the data folder, so nothing else on the machine changes."""
     system = ctx.system
     root = data_dir(system)
     windows = system.platform == "win32"
@@ -439,9 +428,6 @@ def _step_wait_key(ctx: Ctx) -> str | None:
             return None
         ctx.system.sleep(1)
     return None
-
-
-# ---- agents ------------------------------------------------------------------------------------
 
 
 def _read_connection(path: Path) -> dict[str, str]:
@@ -639,18 +625,14 @@ def _step_openclaw(ctx: Ctx) -> str | None:
     entry = data.setdefault("plugins", {}).setdefault("entries", {}).setdefault("agentmetrics", {})
     entry["enabled"] = True
     hooks = entry.setdefault("hooks", {})
-    hooks["allowConversationAccess"] = True  # type: ignore[index]
+    hooks["allowConversationAccess"] = True  # type: ignore[index]  # the JSON type is looser than the annotation
     settings = entry.setdefault("config", {})
-    settings.update({"endpoint": ctx.url, "apiKey": key})  # type: ignore[attr-defined]
-    config.parent.mkdir(parents=True, exist_ok=True)
-    config.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    settings.update({"endpoint": ctx.url, "apiKey": key})  # type: ignore[attr-defined]  # same loose JSON type
+    _write_private(config, json.dumps(data, indent=2) + "\n")
     _record(ctx, f"OpenClaw settings in {config}")
     if ctx.system.run(["openclaw", "gateway", "restart"], timeout=120).code != 0:
         ctx.notes.append("Restart the OpenClaw gateway:  openclaw gateway restart")
     return None
-
-
-# ---- MCP -----------------------------------------------------------------------------------------
 
 
 def _append_env(ctx: Ctx, env_file: Path, name: str, value: str) -> None:
@@ -662,17 +644,20 @@ def _append_env(ctx: Ctx, env_file: Path, name: str, value: str) -> None:
             for ln in env_file.read_text(encoding="utf-8").splitlines()
             if not ln.startswith(name + "=")
         ]
-    env_file.parent.mkdir(parents=True, exist_ok=True)
-    env_file.write_text("\n".join([*lines, f"{name}={value}"]) + "\n", encoding="utf-8")
-    try:
-        env_file.chmod(0o600)
-    except OSError:
-        pass
+    _write_private(env_file, "\n".join([*lines, f"{name}={value}"]) + "\n")
 
 
 def save_connection_text(path: Path, text: str) -> None:
+    _write_private(path, text + "\n")
+
+
+# A file that holds a key is created readable by its owner only, so there is no moment when
+# another user could read it (a write followed by a chmod leaves one).
+def _write_private(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text + "\n", encoding="utf-8")
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
     try:
         path.chmod(0o600)
     except OSError:
@@ -804,8 +789,6 @@ def _step_verify_send(ctx: Ctx) -> str | None:
     ctx.notes.append(f"A test run named {TEST_AGENT} was sent. It should appear under Traces.")
     return None
 
-
-# ---- deciding and planning ---------------------------------------------------------------------
 
 _LABEL = {
     "hermes": "Hermes",
@@ -1024,9 +1007,6 @@ def build_plan(ctx: Ctx) -> list[Step]:
     if g.mcp:
         plan.append(Step("Check the MCP address", [f"{ctx.url}/mcp"], _step_verify_mcp))
     return plan
-
-
-# ---- running ---------------------------------------------------------------------------------
 
 
 def run(options: Options, system: System) -> int:

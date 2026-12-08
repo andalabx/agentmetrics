@@ -54,7 +54,7 @@ agentmetrics status               # show service state and HTTP health check
 agentmetrics uninstall            # remove the service
 ```
 
-### Platform behaviour
+### Platform behavior
 
 | Platform | Mechanism | Restarts on crash | Starts on boot |
 |---|---|---|---|

@@ -2,7 +2,7 @@ import os
 import platform
 from pathlib import Path as _Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -53,6 +53,16 @@ class Settings(BaseSettings):
             if url.startswith(plain):
                 return "postgresql+psycopg2://" + url[len(plain) :]
         return url
+
+    # FRONTEND_URL is the one origin allowed to call the API with credentials. A wildcard there
+    # would let any website do so, so it is only accepted on a developer machine.
+    @model_validator(mode="after")
+    def _no_wildcard_origin_outside_development(self) -> "Settings":
+        if self.ENVIRONMENT != "development" and "*" in self.FRONTEND_URL:
+            raise ValueError(
+                "FRONTEND_URL must be one address, not *, unless ENVIRONMENT=development"
+            )
+        return self
 
     class Config:
         env_file = (".env.local", ".env")

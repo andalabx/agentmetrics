@@ -230,6 +230,18 @@ def test_mcp_openclaw_backs_up_its_config_first(tmp_path):
     assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == '{"keep": true}'
 
 
+def test_files_that_hold_a_key_are_private(tmp_path):
+    import os
+    import stat
+
+    s = FakeSystem(tmp_path)
+    s.start_server()
+    assert run(Options(yes=True, url=URL, agents=["none"], mcp=True, server=False), s) == 0
+    kept = tmp_path / ".config" / "agentmetrics" / "mcp_read_key"
+    if os.name != "nt":
+        assert stat.S_IMODE(kept.stat().st_mode) == 0o600
+
+
 def test_mcp_openclaw_failure_is_one_clean_line(tmp_path):
     s = FakeSystem(tmp_path, programs=["openclaw"])
     s.start_server()
@@ -319,7 +331,7 @@ def test_second_run_is_idempotent(tmp_path):
     s = FakeSystem(tmp_path, programs=["hermes"])
     (tmp_path / ".hermes").mkdir()
     (tmp_path / ".hermes" / "config.yaml").write_text("model: x\n")
-    options = lambda: Options(yes=True, agents=["hermes", "python"], mcp=True)  # noqa: E731
+    options = lambda: Options(yes=True, agents=["hermes", "python"], mcp=True)  # noqa: E731 — one place for the options both runs share
     assert run(options(), s) == 0
     keys, sets = len(s.keys), [r for r in s.runs if r[:3] == ["hermes", "config", "set"]]
     s.runs.clear()

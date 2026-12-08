@@ -39,6 +39,22 @@ describe("AgentMetrics", () => {
     expect(tool?.["tool_names"]).toEqual(["lookup"]);
     expect(String(step?.["event_id"])).toMatch(/-step-0$/);
   });
+
+  it("never sends an error longer than the server accepts", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const am = new AgentMetrics();
+    am.configure({ apiKey: "k", baseUrl: "http://localhost:8099" });
+
+    const agent = am.track("my-agent", async () => {
+      throw new Error("x".repeat(5000));
+    });
+    await expect(agent()).rejects.toThrow();
+    await am.flush();
+
+    const run = sentEvents(fetchMock).find((e) => e["event_name"] === "agent_end");
+    expect(String(run?.["error"]).length).toBeLessThanOrEqual(2000);
+  });
 });
 
 

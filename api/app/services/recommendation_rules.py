@@ -314,9 +314,6 @@ def _first_tool(text: Any) -> str | None:
     return None
 
 
-# ---- wording helpers ----------------------------------------------------------------------
-
-
 def money(value: float) -> str:
     return f"${value:,.2f}" if value == 0 or value >= 0.01 else f"${value:.4f}"
 
@@ -376,8 +373,6 @@ def _top_model(window: Window) -> str | None:
     counts = Counter(r.model for r in window.runs_list if r.model)
     return counts.most_common(1)[0][0] if counts else None
 
-
-# ---- per-agent rules ----------------------------------------------------------------------
 
 _FAILURE_STEPS = [
     "Open the latest failed run.",
@@ -885,9 +880,6 @@ def typical_gap_minutes(runs: list[Run]) -> float | None:
     times = sorted(r.ts for r in runs)
     gaps = [(b - a).total_seconds() / 60 for a, b in pairwise(times)]
     return statistics.median(gaps) if gaps else None
-
-
-# ---- all rules ----------------------------------------------------------------------------
 
 
 # One entry per (agent, kind): a Finding to show, or the note for a problem that has cleared.

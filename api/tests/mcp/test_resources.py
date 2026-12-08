@@ -2,8 +2,6 @@ import asyncio
 
 from mcp import Client
 
-from .conftest import make_settings  # noqa: F401
-
 
 def run(server, fn):
     async def go():

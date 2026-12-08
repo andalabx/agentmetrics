@@ -2,6 +2,14 @@ from pathlib import Path
 
 import pytest
 from app import config
+from pydantic import ValidationError
+
+
+def test_a_wildcard_frontend_origin_is_refused_outside_development():
+    with pytest.raises(ValidationError, match="not \\*"):
+        config.Settings(FRONTEND_URL="*", ENVIRONMENT="production")
+    assert config.Settings(FRONTEND_URL="*", ENVIRONMENT="development").FRONTEND_URL == "*"
+    assert config.Settings(FRONTEND_URL="https://metrics.example.com").FRONTEND_URL
 
 
 @pytest.mark.parametrize(

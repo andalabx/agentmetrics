@@ -119,10 +119,10 @@ def connection_file(system: System) -> Path:
     return connection_path(system.env, system.home, system.platform)
 
 
+# The address to work with, what is already saved, and where that came from.
 def target_url(
     system: System, url: str | None, port: int
 ) -> tuple[str, dict[str, str], str | None]:
-    """The address to work with, what is already saved, and where that came from."""
     saved = load_connection(connection_file(system))
     if url:
         return url.rstrip("/"), saved, "the --url flag"
@@ -184,11 +184,8 @@ def is_wsl(system: System) -> bool:
         return False
 
 
-# ---- Hermes and OpenClaw -------------------------------------------------------------------
-
-
+# The lines of a top-level YAML section, without the heading.
 def _section(text: str, name: str) -> list[str]:
-    """The lines of a top-level YAML section, without the heading."""
     lines = text.splitlines()
     out: list[str] = []
     inside = False

@@ -140,7 +140,7 @@ export function ViewAll({ to, label }) {
 }
 ViewAll.propTypes = { to: PropTypes.string.isRequired, label: PropTypes.string.isRequired };
 
-// An on/off switch. Colour is the accent only; the label says what it does.
+// An on/off switch. Color is the accent only; the label says what it does.
 export function Switch({ checked, onChange, label, disabled = false }) {
   return (
     <button

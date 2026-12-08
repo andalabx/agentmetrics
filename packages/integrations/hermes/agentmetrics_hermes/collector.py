@@ -60,7 +60,7 @@ def _span_id(*parts: str) -> str:
     return hashlib.sha1(":".join(parts).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
-# Stable per span, so a retried or replayed delivery is recognised by the server.
+# Stable per span, so a retried or replayed delivery is recognized by the server.
 def _event_id(trace_id: str, span_id: str) -> str:
     return hashlib.sha1(f"{trace_id}:{span_id}".encode(), usedforsecurity=False).hexdigest()[:32]
 
