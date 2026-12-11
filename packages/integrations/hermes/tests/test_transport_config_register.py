@@ -154,17 +154,20 @@ def test_a_full_queue_drops_new_events_instead_of_blocking():
 def test_config_precedence_and_endpoint_checks():
     raw = {
         "endpoint": "http://localhost:8099/",
-        "api_key": "am_from_file_12345678",
         "agent_id": "from-file",
     }
     cfg = Config.from_mapping(
         raw,
-        env={"AGENTMETRICS_AGENT_ID": "from-env", "AGENTMETRICS_URL": "https://am.example.com/"},
+        env={
+            "AGENTMETRICS_AGENT_ID": "from-env",
+            "AGENTMETRICS_URL": "https://am.example.com/",
+            "AGENTMETRICS_API_KEY": "am_from_env_12345678",
+        },
     )
     assert (cfg.agent_id, cfg.endpoint, cfg.api_key) == (
         "from-env",
         "https://am.example.com",
-        "am_from_file_12345678",
+        "am_from_env_12345678",
     )
     assert Config.from_mapping({"endpoint": "ftp://x"}, env={}).endpoint == "http://localhost:8099"
     assert Config.from_mapping({}, env={}).capture_content is False
@@ -200,16 +203,16 @@ class TestApiKeyThroughHermes:
         assert cfg.api_key == "key-from-the-profile"
         assert secret_scope.calls == ["AGENTMETRICS_API_KEY"]
 
-    def test_the_config_file_key_is_used_when_the_profile_has_none(self, secret_scope):
+    def test_a_key_in_the_config_file_is_never_read(self, secret_scope):
         secret_scope.value = None
-        assert Config.from_mapping({"api_key": "key-from-the-file"}).api_key == "key-from-the-file"
+        assert Config.from_mapping({"api_key": "key-from-the-file"}).api_key == ""
+        assert Config.from_mapping({"api_key": "key-from-the-file"}, env={}).api_key == ""
 
     def test_several_profiles_without_a_scope_never_fall_back_to_the_process_environment(
         self, secret_scope
     ):
         secret_scope.value = RuntimeError("no profile scope while multiplexing")
         assert Config.from_mapping({}).api_key == ""
-        assert Config.from_mapping({"api_key": "key-from-the-file"}).api_key == "key-from-the-file"
 
     def test_outside_hermes_the_environment_is_used(self, monkeypatch):
         # A None entry makes the import fail, as it does outside Hermes.

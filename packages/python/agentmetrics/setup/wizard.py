@@ -530,6 +530,12 @@ def _hermes_set(ctx: Ctx, key: str, value: str) -> None:
         raise SetupError(f"`hermes config set {key}` failed: {_why(done)}")
 
 
+# Where Hermes keeps its secrets; the plugin reads its key from here through Hermes.
+def _hermes_env_file(ctx: Ctx) -> Path:
+    printed = ctx.system.run(["hermes", "config", "env-path"], timeout=120).out.strip().splitlines()
+    return Path(printed[-1]) if printed and printed[-1].strip() else ctx.facts.hermes.home / ".env"
+
+
 def _install_hermes_plugin(ctx: Ctx) -> None:
     source = ctx.options.hermes_src
     if source and Path(source).is_dir():
@@ -571,8 +577,9 @@ def _step_hermes(ctx: Ctx) -> str | None:
         if done.code != 0:
             raise SetupError("Could not enable the AgentMetrics plugin in Hermes: " + _why(done))
     _hermes_set(ctx, "plugins.agentmetrics.endpoint", ctx.url)
-    _hermes_set(ctx, "plugins.agentmetrics.api_key", key)
-    _record(ctx, f"Hermes settings in {config}")
+    env_file = _hermes_env_file(ctx)
+    _append_env(ctx, env_file, "AGENTMETRICS_API_KEY", key)
+    _record(ctx, f"Hermes settings in {config} (key in {env_file})")
     ctx.notes.append("Restart Hermes (and its gateway) so it loads the plugin.")
     return None
 
@@ -703,10 +710,7 @@ def _step_mcp(ctx: Ctx) -> str | None:
         config = h.home / "config.yaml"
         if config.exists():
             _backup(ctx, config)
-        printed = (
-            ctx.system.run(["hermes", "config", "env-path"], timeout=120).out.strip().splitlines()
-        )
-        env_file = Path(printed[-1]) if printed and printed[-1].strip() else h.home / ".env"
+        env_file = _hermes_env_file(ctx)
         _append_env(ctx, env_file, "AGENTMETRICS_READ_KEY", key)
         _hermes_set(ctx, "mcp_servers.agentmetrics.url", ctx.url + "/mcp")
         _hermes_set(
@@ -959,7 +963,7 @@ def build_plan(ctx: Ctx) -> list[Step]:
                     "Connect Hermes",
                     [
                         "install the plugin if it is missing",
-                        "hermes config set plugins.agentmetrics.endpoint and api_key",
+                        "hermes config set plugins.agentmetrics.endpoint, and keep the key in Hermes's .env",
                     ],
                     _step_hermes,
                 )

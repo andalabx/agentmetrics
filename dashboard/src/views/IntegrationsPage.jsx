@@ -326,7 +326,6 @@ function HermesContent() {
 plugins:
   agentmetrics:
     endpoint: http://localhost:8099
-    api_key: am_your_key
     agent_id: my-agent        # optional, defaults to "hermes"
     capture_content: false    # true also sends prompts, answers and tool arguments (secrets scrubbed)`;
   const restart = `hermes gateway restart   # or restart the CLI session
@@ -341,16 +340,16 @@ hermes plugins list      # agentmetrics should show as enabled`;
       <Step number={1} title="Install the plugin">
         <CodeBlock code={install} />
         <p className="text-xs text-t2">
-          Hermes fetches it from the repository, installs it into{" "}
-          <Code>~/.hermes/plugins/agentmetrics</Code> and enables it. Update with{" "}
-          <Code>hermes plugins update agentmetrics</Code>.
+          Hermes fetches it, installs it into <Code>~/.hermes/plugins/agentmetrics</Code>, enables
+          it and asks for your send-only API key (Account, Access keys), which it keeps in its own{" "}
+          <Code>.env</Code>. Change it with <Code>hermes plugins config agentmetrics</Code>. Update
+          with <Code>hermes plugins update agentmetrics</Code>.
         </p>
       </Step>
       <Step number={2} title="Point it at your server">
         <CodeBlock code={config} />
         <p className="text-xs text-t2">
-          <Code>AGENTMETRICS_URL</Code>, <Code>AGENTMETRICS_API_KEY</Code> and{" "}
-          <Code>AGENTMETRICS_AGENT_ID</Code> override the file.
+          <Code>AGENTMETRICS_URL</Code> and <Code>AGENTMETRICS_AGENT_ID</Code> override the file.
         </p>
       </Step>
       <Step number={3} title="Restart and talk to your agent">

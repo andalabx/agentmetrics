@@ -114,14 +114,16 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
       ];
     case "hermes":
       return [
-        { label: "1. Install the plugin", code: "hermes plugins install agentmetrics --enable" },
         {
-          label: "2. Configure",
+          label: "1. Install the plugin (it asks for your API key)",
+          code: "hermes plugins install agentmetrics --enable",
+        },
+        {
+          label: "2. Point it at your server",
           code: `# ~/.hermes/config.yaml
 plugins:
   agentmetrics:
     endpoint: http://localhost:8099
-    api_key: am_your_key
 
 # Then restart the gateway.`,
         },

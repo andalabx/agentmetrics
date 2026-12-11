@@ -51,7 +51,7 @@ def register(ctx: Any) -> None:
         logger.info("agentmetrics: disabled, nothing will be sent")
     elif not cfg.api_key:
         logger.warning(
-            "agentmetrics: no API key; set plugins.agentmetrics.api_key or AGENTMETRICS_API_KEY"
+            "agentmetrics: no API key; run `hermes plugins config agentmetrics` to set AGENTMETRICS_API_KEY"
         )
     else:
         transport = Transport(cfg)

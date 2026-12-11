@@ -145,7 +145,11 @@ def test_hermes_connects_with_ingest_key_and_never_touches_other_settings(tmp_pa
         "andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes",
         "--enable",
     ] in s.runs
-    assert s.keys[s.hermes["plugins.agentmetrics.api_key"]] == "ingest"
+    env = (tmp_path / ".hermes" / ".env").read_text()
+    key = env.split("AGENTMETRICS_API_KEY=")[1].split()[0]
+    assert s.keys[key] == "ingest"
+    assert "plugins.agentmetrics.api_key" not in s.hermes
+    assert "api_key" not in (tmp_path / ".hermes" / "config.yaml").read_text()
     assert s.hermes["plugins.agentmetrics.endpoint"] == URL
     assert list((tmp_path / ".hermes").glob("config.yaml.agentmetrics-bak-*"))
     assert "Restart Hermes" in s.text()

@@ -56,7 +56,7 @@ def _endpoint(url: str, allow_insecure: bool = False) -> str | None:
         return DEFAULT_ENDPOINT
     if parsed.username or parsed.password:
         logger.warning(
-            "agentmetrics: the endpoint must not contain a login; set api_key instead. "
+            "agentmetrics: the endpoint must not contain a login; use AGENTMETRICS_API_KEY instead. "
             "Nothing will be sent"
         )
         return None
@@ -146,7 +146,7 @@ class Config:
             # An address that is refused turns the plugin off, so nothing is sent anywhere.
             enabled=bool(raw.get("enabled", True)) and endpoint is not None,
             endpoint=endpoint or DEFAULT_ENDPOINT,
-            api_key=_env_api_key(environ, env is None) or str(raw.get("api_key") or "").strip(),
+            api_key=_env_api_key(environ, env is None),
             agent_id=agent_id[:255] or "hermes",
             environment=str(
                 environ.get("AGENTMETRICS_ENVIRONMENT") or raw.get("environment") or ""

@@ -52,7 +52,7 @@ plugins:
 
 Restart the gateway or CLI session. `hermes plugins list` should show `agentmetrics` as enabled.
 
-`AGENTMETRICS_URL`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file. An `api_key:` left in the config file by an older setup is still read when no `AGENTMETRICS_API_KEY` is set, but a key in `config.yaml` is plain text: move it into the prompt above.
+`AGENTMETRICS_URL`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file. The key is never read from `config.yaml`: an `api_key:` line there from an older setup is ignored, so enter the key through the prompt above.
 
 Update with `hermes plugins update agentmetrics` and remove with `hermes plugins remove agentmetrics`.
 
@@ -80,7 +80,7 @@ What to know before you install:
 - **Network.** The plugin makes HTTP requests to one place only: the AgentMetrics server you configure (`localhost:8099` by default). It contacts no other service and sends nothing to its authors.
 - **Opt-in.** It does nothing until you give it an API key. Without one it sends no request at all.
 - **Background work.** One background thread sends batches of events, and a heartbeat every 60 seconds. No other process, no shell commands.
-- **Credentials.** The API key is read through Hermes (`agent.secret_scope.get_secret`) from `AGENTMETRICS_API_KEY`, or from `plugins.agentmetrics.api_key` in your Hermes config. The plugin never reads `.env` files or other tools' credential files. Use a send-only key: it can send runs and nothing else.
+- **Credentials.** The API key is read through Hermes (`agent.secret_scope.get_secret`) from `AGENTMETRICS_API_KEY`, and from nowhere else. The plugin never reads `.env` files or other tools' credential files. Use a send-only key: it can send runs and nothing else.
 - **Reads.** It reads Hermes's own config for its settings, and nothing outside its own data.
 - **No self-updating.** It never downloads or replaces its own code. Updates come only through `hermes plugins update`.
 - **Remote servers need HTTPS.** Plain `http://` is accepted for `localhost`, private-network addresses (`192.168.x.x`, `10.x.x.x`), Tailscale-style `100.64.x.x` addresses and bare or `.local`, `.internal`, `.lan` and `.svc` names. For any other host the plugin refuses plain HTTP and sends nothing, because the key and your run data would travel unencrypted. `allow_insecure: true` (or `AGENTMETRICS_ALLOW_INSECURE=1`) overrides that on purpose. It never follows an HTTP redirect, since a redirect would carry the key to wherever it points.

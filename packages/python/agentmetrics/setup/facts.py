@@ -206,6 +206,8 @@ def hermes_facts(system: System) -> HermesFacts:
     config = home / "config.yaml"
     facts.present = config.is_file() or (facts.cli is not None and home.is_dir())
     facts.plugin_installed = (home / "plugins" / "agentmetrics" / "plugin.yaml").is_file()
+    facts.plugin_key = hermes_plugin_key(home)
+    facts.plugin_has_key = facts.plugin_key is not None
     if not config.is_file():
         return facts
     try:
@@ -222,16 +224,25 @@ def hermes_facts(system: System) -> HermesFacts:
         if in_block:
             if re.match(r"^  \S", line):
                 break
-            key = re.match(r"^\s+api_key:\s*(\S+)", line)
-            if key:
-                facts.plugin_has_key = True
-                facts.plugin_key = key.group(1).strip("\"'")
             endpoint = re.match(r"^\s+endpoint:\s*(\S+)", line)
             if endpoint:
                 facts.plugin_endpoint = endpoint.group(1).strip("\"'")
     mcp = _section(text, "mcp_servers")
     facts.mcp_configured = any(re.match(r"^  agentmetrics:\s*$", line) for line in mcp)
     return facts
+
+
+# The plugin reads its key only from Hermes's .env, never from config.yaml.
+def hermes_plugin_key(home: Path) -> str | None:
+    try:
+        lines = (home / ".env").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        match = re.match(r"^AGENTMETRICS_API_KEY=(.*)$", line)
+        if match and match.group(1).strip().strip("\"'"):
+            return match.group(1).strip().strip("\"'")
+    return None
 
 
 def openclaw_facts(system: System) -> OpenClawFacts:

@@ -143,11 +143,10 @@ class FakeSystem(System):
         lines = ["plugins:"]
         if self.hermes_enabled:
             lines += ["  enabled:", "    - agentmetrics"]
-        if "plugins.agentmetrics.api_key" in self.hermes:
+        if "plugins.agentmetrics.endpoint" in self.hermes:
             lines += [
                 "  agentmetrics:",
                 f"    endpoint: {self.hermes['plugins.agentmetrics.endpoint']}",
-                f"    api_key: {self.hermes['plugins.agentmetrics.api_key']}",
             ]
         if "mcp_servers.agentmetrics.url" in self.hermes:
             lines += [
