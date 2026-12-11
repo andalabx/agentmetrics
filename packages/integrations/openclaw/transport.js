@@ -48,6 +48,8 @@ export class Transport {
     try {
       await this.fetch(`${this.cfg.endpoint}/v1/heartbeat`, {
         method: "POST",
+        // A redirect would carry the API key to wherever it points, so it is an error instead.
+        redirect: "error",
         signal: AbortSignal.timeout(5000),
         headers: {
           "Content-Type": "application/json",
@@ -152,6 +154,7 @@ export class Transport {
     try {
       const response = await this.fetch(`${this.cfg.endpoint}/v1/events/batch`, {
         method: "POST",
+        redirect: "error",
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",

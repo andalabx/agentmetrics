@@ -76,6 +76,45 @@ def test_events_are_batched_and_sent_with_the_key(server):
     assert first["headers"]["Authorization"] == "Bearer am_test_key_1234567890"
 
 
+# A server that answers every request with a redirect to `target`, and counts the requests.
+class Redirector:
+    def __init__(self, target: str, status: int) -> None:
+        self.hits: list[str] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                outer.hits.append(self.path)
+                self.send_response(status)
+                self.send_header("Location", f"{target}{self.path}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args: Any) -> None:
+                pass
+
+        self.httpd = HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self.httpd.shutdown()
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_a_redirect_is_never_followed_so_the_key_stays_put(server, status):
+    hop = Redirector(server.url, status)
+    try:
+        t = make_transport(hop.url)
+        assert t._post(b'{"events": []}') == (status, None)
+        t._heartbeat("running")
+        assert "/v1/events/batch" in hop.hits and "/v1/heartbeat" in hop.hits
+        assert server.requests == []
+    finally:
+        hop.stop()
+
+
 @pytest.mark.parametrize("server", [[500, 201]], indirect=True)
 def test_a_server_error_is_retried(server, monkeypatch):
     monkeypatch.setattr(transport_module, "_BACKOFF", (0.05, 0.05))

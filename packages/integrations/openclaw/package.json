@@ -1,6 +1,6 @@
 {
   "name": "agentmetrics-openclaw",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "type": "module",
   "description": "Send OpenClaw runs to AgentMetrics, a free, self-hosted dashboard for AI agents: tokens, cost, timing, tool calls, errors and alerts",
   "license": "MIT",

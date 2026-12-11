@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { HttpClient, validateBaseUrl } from "./http-client.js";
 
@@ -37,6 +39,56 @@ describe("HttpClient", () => {
     const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer test-key");
   });
+
+  it("never follows a redirect, so the key and the run data stay put", async () => {
+    const mockFetch = vi.mocked(fetch);
+    mockFetch.mockResolvedValue(new Response(null, { status: 200 }));
+    const client = new HttpClient({ apiKey: "k", baseUrl: "http://localhost:8099" });
+    client.fireAndForget({ event_id: "1" });
+    client.fireAndForgetBatch([{ event_id: "2" }]);
+    await client.sendHeartbeat("agent");
+    await client.flush();
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    for (const [, init] of mockFetch.mock.calls as [string, RequestInit][]) {
+      expect(init.redirect).toBe("error");
+    }
+  });
+
+  it("does not deliver anything to the target of a real redirect", async () => {
+    vi.unstubAllGlobals();
+    for (const status of [301, 302, 303, 307, 308]) {
+      const landed: string[] = [];
+      const sink = createServer((req, res) => {
+        landed.push(req.url ?? "");
+        req.resume();
+        res.writeHead(201).end();
+      });
+      await new Promise<void>((r) => sink.listen(0, "127.0.0.1", r));
+      const sinkPort = (sink.address() as AddressInfo).port;
+      const hits: string[] = [];
+      const hop = createServer((req, res) => {
+        hits.push(req.url ?? "");
+        req.resume();
+        res.writeHead(status, { Location: `http://127.0.0.1:${sinkPort}${req.url}` }).end();
+      });
+      await new Promise<void>((r) => hop.listen(0, "127.0.0.1", r));
+      try {
+        const client = new HttpClient({
+          apiKey: "secret-key",
+          baseUrl: `http://127.0.0.1:${(hop.address() as AddressInfo).port}`,
+        });
+        client.fireAndForget({ event_id: "1" });
+        await client.flush();
+        expect(await client.sendHeartbeat("agent")).toBe(false);
+        expect(hits).toContain("/v1/heartbeat");
+        expect(hits).toContain("/v1/events");
+        expect(landed).toEqual([]);
+      } finally {
+        hop.close();
+        sink.close();
+      }
+    }
+  }, 60_000);
 
   it("fireAndForgetBatch skips empty array", () => {
     const mockFetch = vi.mocked(fetch);

@@ -13,7 +13,7 @@ class Posts:
         self.calls = []
         self.seen = threading.Event()
 
-    def __call__(self, url, data=None, headers=None, timeout=None):
+    def __call__(self, url, data=None, headers=None, timeout=None, allow_redirects=True):
         import json
 
         self.calls.append((url, json.loads(data)))

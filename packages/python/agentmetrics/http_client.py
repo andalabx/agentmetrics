@@ -151,7 +151,9 @@ class HttpClient:
         got_404 = False
         for attempt in range(retries):
             try:
-                resp = requests.post(url, data=data, headers=headers, timeout=10)
+                resp = requests.post(
+                    url, data=data, headers=headers, timeout=10, allow_redirects=False
+                )
                 if resp.status_code in (200, 201):
                     self._record_success()
                     return
@@ -184,7 +186,9 @@ class HttpClient:
         data, headers = self._build_request(payload)
         for attempt in range(retries):
             try:
-                resp = requests.post(url, data=data, headers=headers, timeout=5)
+                resp = requests.post(
+                    url, data=data, headers=headers, timeout=5, allow_redirects=False
+                )
                 if resp.status_code in (200, 201):
                     self._record_success()
                     return
@@ -209,7 +213,11 @@ class HttpClient:
         data, headers = self._build_request({"agent_id": agent_id, "state": state})
         try:
             resp = requests.post(
-                f"{self.base_url}/v1/heartbeat", data=data, headers=headers, timeout=5
+                f"{self.base_url}/v1/heartbeat",
+                data=data,
+                headers=headers,
+                timeout=5,
+                allow_redirects=False,
             )
         except Exception as exc:
             logger.debug("AgentMetrics: heartbeat failed: %s", exc)

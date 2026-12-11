@@ -63,6 +63,43 @@ test("events are batched and sent with the key", async () => {
   await s.close();
 });
 
+// A server that answers every request with a redirect to `target`, and records what it was asked.
+async function redirector(target, status) {
+  const hits = [];
+  const httpd = createServer((req, res) => {
+    hits.push(req.url);
+    req.resume();
+    res.writeHead(status, { Location: `${target}${req.url}` });
+    res.end();
+  });
+  await new Promise((resolve) => httpd.listen(0, "127.0.0.1", resolve));
+  return {
+    hits,
+    url: `http://127.0.0.1:${httpd.address().port}`,
+    close: () => new Promise((r) => httpd.close(r)),
+  };
+}
+
+test("a redirect is never followed, so the key and the run data stay put", async () => {
+  for (const status of [301, 302, 303, 307, 308]) {
+    const landing = await server();
+    const hop = await redirector(landing.url, status);
+    const t = transport(hop.url, { heartbeatIntervalMs: 60_000 });
+    t.heartbeat("agent-1");
+    t.emit({ trace_id: "t", event_name: "agent_end" });
+    await t.flush();
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(hop.hits.includes("/v1/events/batch"), `batch asked for ${status}`);
+    assert.ok(hop.hits.includes("/v1/heartbeat"), `heartbeat asked for ${status}`);
+    assert.equal(landing.requests.length, 0, `nothing followed the ${status}`);
+    assert.equal(t.sent, 0);
+    t.stopped = true;
+    clearInterval(t.beatTimer);
+    await hop.close();
+    await landing.close();
+  }
+});
+
 test("kick sends at once instead of waiting for the flush timer", async () => {
   const s = await server();
   const t = transport(s.url, { flushIntervalMs: 60_000, batchSize: 1000 });

@@ -2,6 +2,7 @@ import gzip
 import json
 import logging
 import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
 import pytest
@@ -18,8 +19,16 @@ class Posts:
         self.replies = list(replies)
         self.calls = []
 
-    def __call__(self, url, data=None, headers=None, timeout=None):
-        self.calls.append(SimpleNamespace(url=url, data=data, headers=headers, timeout=timeout))
+    def __call__(self, url, data=None, headers=None, timeout=None, allow_redirects=True):
+        self.calls.append(
+            SimpleNamespace(
+                url=url,
+                data=data,
+                headers=headers,
+                timeout=timeout,
+                allow_redirects=allow_redirects,
+            )
+        )
         reply = self.replies.pop(0) if self.replies else 201
         if isinstance(reply, Exception):
             raise reply
@@ -202,6 +211,72 @@ class TestHeartbeats:
         client = HttpClient("k", URL)
         client._circuit_open_until = 10**12
         assert client.send_heartbeat("bot") is False and posts.calls == []
+
+
+class Redirector:
+    # A server that answers every POST with a redirect to `target`, and counts the requests.
+    def __init__(self, target, status):
+        self.hits: list[str] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                outer.hits.append(self.path)
+                self.send_response(status)
+                self.send_header("Location", f"{target}{self.path}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.httpd.shutdown()
+
+
+class TestRedirects:
+    def test_no_request_is_allowed_to_follow_a_redirect(self, post):
+        posts = post(201, 201, 201, 204)
+        client = HttpClient("k", URL)
+        client._post_with_retry({"a": 1})
+        client._post_batch_with_retry([{"a": 1}])
+        client.send_heartbeat("agent")
+        assert len(posts.calls) == 3
+        assert all(call.allow_redirects is False for call in posts.calls)
+
+    @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+    def test_the_key_and_the_run_data_never_reach_the_redirect_target(self, status, monkeypatch):
+        monkeypatch.setattr("agentmetrics.http_client.time.sleep", lambda _: None)
+        landing = []
+
+        class Catcher(BaseHTTPRequestHandler):
+            def do_POST(self):
+                landing.append(self.path)
+                self.send_response(201)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        sink = HTTPServer(("127.0.0.1", 0), Catcher)
+        threading.Thread(target=sink.serve_forever, daemon=True).start()
+        hop = Redirector(f"http://127.0.0.1:{sink.server_port}", status)
+        try:
+            client = HttpClient("secret-key", hop.url)
+            client._post_with_retry({"a": 1}, retries=1)
+            client._post_batch_with_retry([{"a": 1}], retries=1)
+            assert client.send_heartbeat("agent") is False
+            assert set(hop.hits) == {"/v1/events", "/v1/events/batch", "/v1/heartbeat"}
+            assert landing == []
+        finally:
+            hop.stop()
+            sink.shutdown()
 
 
 class TestFlush:

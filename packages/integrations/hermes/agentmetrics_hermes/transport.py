@@ -22,6 +22,15 @@ _BACKOFF = (1.0, 2.0, 5.0, 15.0, 30.0)
 _TIMEOUT = 10.0
 
 
+# A redirect would carry the API key to wherever it points, so a redirect is an error instead.
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 class Transport:
     def __init__(self, cfg: Config) -> None:
         self._cfg = cfg
@@ -94,7 +103,7 @@ class Transport:
         )
         try:
             # the scheme is checked in Config
-            with urllib.request.urlopen(request, timeout=5.0):
+            with _OPENER.open(request, timeout=5.0):
                 pass
         except (urllib.error.URLError, OSError, TimeoutError):
             logger.debug("agentmetrics: heartbeat not delivered")
@@ -170,7 +179,7 @@ class Transport:
             },
         )
         try:
-            with urllib.request.urlopen(
+            with _OPENER.open(
                 request,
                 timeout=_TIMEOUT,
                 # the scheme is checked in Config

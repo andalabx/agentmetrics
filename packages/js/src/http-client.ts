@@ -152,6 +152,8 @@ export class HttpClient {
           method: "POST",
           headers,
           body,
+          // A redirect would carry the key and the run data to wherever it points, so it is an error.
+          redirect: "error",
           signal: AbortSignal.timeout(5000),
         });
         if (resp.ok) return;
@@ -182,6 +184,7 @@ export class HttpClient {
         method: "POST",
         headers,
         body: JSON.stringify({ agent_id: agentId, state }),
+        redirect: "error",
         signal: AbortSignal.timeout(5000),
       });
       if (resp.status === 404) {
