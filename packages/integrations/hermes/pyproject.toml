@@ -8,7 +8,7 @@ version = "0.3.0"
 description = "AgentMetrics traces for Hermes Agent"
 authors = [{ name = "AndaLabX", email = "anda@andalabx.com" }]
 license = { text = "MIT" }
-readme = "README.md"
+readme = "agentmetrics_hermes/README.md"
 requires-python = ">=3.11"
 dependencies = []
 

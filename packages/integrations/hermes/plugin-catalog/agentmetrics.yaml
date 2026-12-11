@@ -1,16 +1,24 @@
 # Entry for the Hermes plugin catalog (NousResearch/hermes-agent, plugin-catalog/agentmetrics.yaml).
-# Submitted by pull request; set `sha` to the commit being submitted and `version` to match it.
+# Submitted by pull request; set `sha` to the commit being submitted, `version` to match it, and the
+# same sha in the `image` address.
 name: agentmetrics
-description: Traces every Hermes turn on your own AgentMetrics server: one run with its totals and a step for each model request, tool call and subagent.
+title: AgentMetrics
+description: "Traces every Hermes turn on your own AgentMetrics server: one run with its totals and a step for each model request, tool call and subagent. Disclosure — sends run data (names, ids, token counts, timings, outcomes) only to the AgentMetrics server you configure, localhost by default; prompts, answers and tool arguments are sent only if you turn on capture_content; one background thread sends batches and a heartbeat; it stays idle until you provide an API key (AGENTMETRICS_API_KEY, stored by Hermes and read through get_secret); it refuses plain HTTP to hosts outside your network and never follows redirects."
 repo: https://github.com/andalabx/agentmetrics
 subdir: packages/integrations/hermes/agentmetrics_hermes
-version: "0.3.0"
 sha: "<40-character commit sha>"
+maintainer: andalabx
+tier: community
+category: general
+image: https://raw.githubusercontent.com/andalabx/agentmetrics/<40-character commit sha>/packages/integrations/hermes/assets/banner.png
+docs_url: https://github.com/andalabx/agentmetrics/blob/main/docs/integrations/hermes.md
+version: "0.3.0"
 requires_hermes: ">=0.23.1"
+platforms: []
 capabilities:
-  tools: []
-  middleware: []
-  hooks:
+  provides_tools: []
+  provides_middleware: []
+  provides_hooks:
     - pre_llm_call
     - post_llm_call
     - pre_api_request
@@ -24,3 +32,5 @@ capabilities:
     - subagent_stop
     - on_session_end
     - agent_loop_stopped
+  requires_env:
+    - AGENTMETRICS_API_KEY
