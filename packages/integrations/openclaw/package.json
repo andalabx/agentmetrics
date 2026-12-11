@@ -1,19 +1,19 @@
 {
   "name": "agentmetrics-openclaw",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
-  "description": "AgentMetrics traces for OpenClaw",
+  "description": "Send OpenClaw runs to AgentMetrics, a free, self-hosted dashboard for AI agents: tokens, cost, timing, tool calls, errors and alerts",
   "license": "MIT",
   "homepage": "https://github.com/andalabx/agentmetrics",
   "repository": { "type": "git", "url": "git+https://github.com/andalabx/agentmetrics.git" },
-  "keywords": ["openclaw", "agentmetrics", "observability", "ai-agents", "tracing"],
+  "keywords": ["openclaw", "agentmetrics", "observability", "ai-agents", "tracing", "monitoring", "cost-tracking"],
   "exports": { ".": "./index.js" },
   "openclaw": {
     "extensions": ["./index.js"],
     "compat": { "pluginApi": ">=2026.3.2" },
     "build": { "openclawVersion": "2026.11.3" }
   },
-  "files": ["index.js", "collector.js", "config.js", "redact.js", "transport.js", "openclaw.plugin.json", "README.md"],
+  "files": ["index.js", "collector.js", "config.js", "redact.js", "transport.js", "openclaw.plugin.json", "README.md", "assets/icon.png"],
   "scripts": { "test": "node --test \"tests/*.test.js\"" },
   "engines": { "node": ">=20" },
   "peerDependencies": { "openclaw": ">=2026.3.2" },

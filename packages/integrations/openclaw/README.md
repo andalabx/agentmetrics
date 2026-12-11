@@ -1,10 +1,24 @@
-# agentmetrics-openclaw
+# AgentMetrics for OpenClaw
 
-Traces every OpenClaw run on your own AgentMetrics server: one run with its totals, and a step for each model call, tool call and subagent.
+[AgentMetrics](https://github.com/andalabx/agentmetrics) is a free, open-source (MIT) dashboard for AI agents that you run yourself. It shows what every run did, how many tokens and how much money it used, how long it took and where it failed, and it alerts you on Slack, Discord, Telegram or email when an agent fails or goes quiet. Your run data stays on your own machine.
 
-## Install
+This plugin sends every OpenClaw run to it: one run with its totals, and a step for each model call, tool call and subagent. Prompts and answers stay on your machine unless you turn that on.
 
-Install it from ClawHub. `--accept-capabilities` accepts the hooks the plugin declares (the plugin is plain JavaScript: no build step, no dependencies):
+## Quick start
+
+You need an AgentMetrics server. One command sets up everything: the server, a send-only key, this plugin and a test run.
+
+```bash
+pip install agentmetrics
+agentmetrics setup --agent openclaw
+openclaw gateway restart
+```
+
+Run an agent and the run appears under **Traces**. Setup is explained in the [setup guide](https://github.com/andalabx/agentmetrics/blob/main/docs/setup.md).
+
+## Install by hand
+
+Install the plugin from ClawHub. `--accept-capabilities` accepts the hooks the plugin declares (it is plain JavaScript: no build step, no dependencies):
 
 ```bash
 openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities
@@ -50,12 +64,19 @@ Restart the gateway (`openclaw gateway restart`), run an agent, and the run appe
 | `environment` | none | Optional label such as `production` |
 | `captureContent` | `false` | Also send prompts, answers and tool arguments or results (secrets scrubbed, cut to a few thousand characters) |
 | `flushIntervalSeconds`, `maxBatchSize`, `maxQueueSize` | 2, 50, 5000 | Delivery tuning |
-| `heartbeatIntervalSeconds` | 60 | Seconds between "I am alive" signals, which let you [alert when an agent goes quiet](../../../docs/alerts.md#know-when-an-agent-goes-quiet). `0` turns them off |
+| `heartbeatIntervalSeconds` | 60 | Seconds between "I am alive" signals, which let you [alert when an agent goes quiet](https://github.com/andalabx/agentmetrics/blob/main/docs/alerts.md#know-when-an-agent-goes-quiet). `0` turns them off |
+| `allowInsecure` | `false` | Allow plain `http://` to a server outside your local network. See [Keeping your key safe](#keeping-your-key-safe) |
 | `enabled` | `true` | Set `false` to stop sending without uninstalling |
 
-The plugin sends a heartbeat for each agent it sees (`heartbeatIntervalSeconds`), and a final one when the gateway stops cleanly, so AgentMetrics can [tell a quiet agent from a dead one](../../../docs/alerts.md#know-when-an-agent-goes-quiet).
+The plugin sends a heartbeat for each agent it sees (`heartbeatIntervalSeconds`), and a final one when the gateway stops cleanly, so AgentMetrics can [tell a quiet agent from a dead one](https://github.com/andalabx/agentmetrics/blob/main/docs/alerts.md#know-when-an-agent-goes-quiet).
 
 `AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the config.
+
+## Keeping your key safe
+
+- **Use a send-only key.** `agentmetrics setup` makes one that can send runs and do nothing else, so a leaked key cannot read your data.
+- **Remote servers need HTTPS.** Plain `http://` is accepted for `localhost`, private-network addresses (such as `192.168.x.x` or `10.x.x.x`), Tailscale-style `100.64.x.x` addresses and bare or `.local`, `.internal`, `.lan` and `.svc` names. For any other host the plugin refuses plain HTTP, logs why, and sends nothing, because the key and your run data would travel unencrypted. Use an `https://` address. If you really must, set `allowInsecure: true` (or `AGENTMETRICS_ALLOW_INSECURE=1`); the plugin then warns that it is sending in the clear.
+- **No login in the address.** An endpoint such as `https://user:pass@host` is refused. Use `apiKey`.
 
 ## What it sends
 
@@ -78,6 +99,10 @@ By default only metadata leaves the machine: names, ids, token counts, timings, 
 ## Delivery
 
 Events are queued in memory and sent in batches, so a slow or unreachable server never slows the agent. Failed batches retry with backoff and are dropped after the last retry; a rejected API key drops without retrying. Event ids are stable, so the server ignores any repeat. When a run ends the plugin sends at once, so short-lived commands such as `openclaw agent --local` still report.
+
+## Links
+
+- [AgentMetrics on GitHub](https://github.com/andalabx/agentmetrics) · [OpenClaw guide](https://github.com/andalabx/agentmetrics/blob/main/docs/integrations/openclaw.md) · [alerts](https://github.com/andalabx/agentmetrics/blob/main/docs/alerts.md)
 
 ## Development
 
