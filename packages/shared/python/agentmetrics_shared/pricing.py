@@ -15,7 +15,7 @@ _T = tuple[float, float, Optional[float], Optional[float]]
 # Keys are matched by prefix, longest first, so "claude-opus-4-20250514" finds "claude-opus-4"
 # and "gpt-4o-mini" is found before "gpt-4o". Each block below names the vendor page its prices come
 # from. The Python SDK, the server and the TypeScript package each hold a copy of this table, and a
-# server test fails when they disagree.
+# test fails when the Python and TypeScript copies disagree. The server prices from its own list.
 PRICE_TABLE_UPDATED = "2026-12-08"
 
 MODEL_PRICING: dict[str, _T] = {

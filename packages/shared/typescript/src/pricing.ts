@@ -1,8 +1,8 @@
 // Per-million-token prices in USD from the providers' own pages. Each model maps to
 // [input, output, cache_read?, cache_write?]; no cache price means none is published.
 // Longer keys are checked first ("gpt-4o-mini" before "gpt-4o"), and a "provider/" prefix is stripped.
-// Each block below names the vendor page its prices come from. The Python SDK, the server and this
-// package each hold a copy of the table, and a server test fails when they disagree.
+// Each block below names the vendor page its prices come from. The Python SDK and this package each
+// hold a copy of the table, and a test fails when they disagree. The server prices from its own list.
 export const PRICE_TABLE_UPDATED = "2026-12-08";
 
 export const MODEL_PRICING: Record<string, [number, number, number?, number?]> = {
