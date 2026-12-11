@@ -1,13 +1,7 @@
 # Refresh the price list bundled with the server from ModelPrices, and say what changed.
-#
-#   python api/scripts/sync_prices.py                 download the live list
-#   python api/scripts/sync_prices.py --file x.json   use a file you already have
-#   python api/scripts/sync_prices.py --check         report only, change nothing
-#
-# The list is validated first (see app/core/price_data.py). The bundled file is rewritten only
-# when a price, a model or a source changed, so a daily run that finds nothing new leaves no diff.
-# --summary FILE writes the changes as Markdown, for a pull request. Exit status: 0 when done
-# (changed or not), 1 when the list is unusable.
+# Options: --file x.json (use a file you have), --check (report only), --summary FILE (Markdown
+# for a pull request). The list is validated first and the bundled file is rewritten only when
+# something changed, so a quiet day leaves no diff. Exit 0 when done, 1 when the list is unusable.
 
 import argparse
 import sys

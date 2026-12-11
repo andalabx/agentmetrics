@@ -1,24 +1,12 @@
-"""Keep the model prices current from ModelPrices (modelprices.andalabx.com).
-
-Once a day, and again when a run arrives for a model the server cannot price, the server downloads
-the public price list. The request is a plain GET of one file: it carries no run data and no model
-names. Nothing here can break ingestion: a failed download leaves the prices as they were, and
-the download runs on a background thread.
-
-Every download is checked before it is used (see price_data.parse_dataset), and two more rules
-protect the numbers people see:
-
-- a file older than the prices already in use is ignored, and
-- a model whose price moved by more than 10 times, or to or from zero, keeps its old price and is
-  logged, so one bad upstream value cannot silently rewrite a budget.
-
-The price in use is saved next to the database, so a restart does not fall back to the prices
-bundled with the release. After a download that priced new models, runs recorded earlier without a
-cost for those models get one.
-"""
+# Keep the model prices current from ModelPrices: once a day, and when a run arrives for a model
+# with no price, download the public price list (a plain GET that carries no run data or model
+# names, on a background thread, so a failure never touches ingestion). A download is checked first;
+# an older file is ignored and a price that moves more than 10 times keeps its old value. The prices
+# in use are saved next to the database, and runs recorded without a cost then get one.
 
 from __future__ import annotations
 
+import datetime
 import logging
 import os
 import threading
@@ -88,15 +76,15 @@ def saved_file() -> Path:
     return _data_dir() / _FILE_NAME
 
 
+# True unless `candidate` is older than the prices in use.
 def _newer(candidate: Table, current_generated: str, current_version: str) -> bool:
-    """True unless `candidate` is older than the prices in use."""
     if candidate.generated_at and current_generated != "unknown":
         return candidate.generated_at[:10] >= current_generated
     return candidate.version >= current_version
 
 
+# Use the copy saved by an earlier refresh, if it is valid and not older than the bundle.
 def load_saved() -> bool:
-    """Use the copy saved by an earlier refresh, if it is valid and not older than the bundle."""
     path = saved_file()
     try:
         table = load_file(path)
@@ -142,21 +130,27 @@ def _moved_too_far(old: dict[str, float], new: dict[str, float]) -> bool:
     return False
 
 
+# Put back the old price of any dataset model that moved suspiciously far.
 def _guard(table: Table) -> tuple[Table, tuple[str, ...]]:
-    """Put back the old price of any dataset model that moved suspiciously far."""
     held = []
     prices = dict(table.prices)
     provenance = dict(table.provenance)
-    for model_id in pricing.PRICE_PROVENANCE:  # models priced from a dataset so far
+    records = dict(table.records)
+    # Only models priced from a dataset so far are guarded.
+    for model_id in pricing.PRICE_PROVENANCE:
         old = pricing.MODEL_PRICES.get(model_id)
         new = prices.get(model_id)
         if old is not None and new is not None and _moved_too_far(old, new):
             prices[model_id] = old
             provenance[model_id] = pricing.PRICE_PROVENANCE[model_id]
+            if model_id in pricing.PRICE_RECORDS:
+                records[model_id] = pricing.PRICE_RECORDS[model_id]
+            else:
+                records.pop(model_id, None)
             held.append(model_id)
     if not held:
         return table, ()
-    return Table(prices, provenance, table.version, table.generated_at), tuple(held)
+    return Table(prices, provenance, table.version, table.generated_at, records), tuple(held)
 
 
 def _save(table: Table) -> None:
@@ -171,8 +165,8 @@ def _save(table: Table) -> None:
         logger.warning("[prices] could not save the price file %s: %s", path, exc)
 
 
+# Download, check and install the latest prices. Never raises.
 def refresh(reason: str = "scheduled") -> Result:
-    """Download, check and install the latest prices. Never raises."""
     if not enabled():
         return Result(ok=False, message="price refresh is off")
     if not _lock.acquire(blocking=False):
@@ -198,7 +192,11 @@ def refresh(reason: str = "scheduled") -> Result:
         before = pricing.MODEL_PRICES
         merged_view = {**LOCAL_PRICES, **table.prices}
         added = tuple(sorted(k for k in table.prices if k not in before))
-        changed = merged_view != before or table.version != pricing.PRICE_DATASET_VERSION
+        changed = (
+            merged_view != before
+            or table.records != pricing.PRICE_RECORDS
+            or table.version != pricing.PRICE_DATASET_VERSION
+        )
         with _state_lock:
             _state.last_success = time.time()
             _state.last_error = None
@@ -222,8 +220,8 @@ def refresh(reason: str = "scheduled") -> Result:
         _lock.release()
 
 
+# Give runs recorded without a cost one, for models that have a price now. Returns the count.
 def backfill(db) -> int:  # type: ignore[no-untyped-def]
-    """Give runs recorded without a cost one, for models that have a price now. Returns the count."""
     from sqlalchemy import or_, select
 
     from app.models.event import Event
@@ -237,6 +235,7 @@ def backfill(db) -> int:  # type: ignore[no-untyped-def]
         .limit(500)
     ).scalars()
     fixed = 0
+    hours: set[datetime.datetime] = set()
     for model in [m for m in models if pricing.price_status(m) == "priced"]:
         last_id = None
         while True:
@@ -255,12 +254,21 @@ def backfill(db) -> int:  # type: ignore[no-untyped-def]
                     int(row.output_tokens or 0),
                     int(row.cache_read_tokens or 0),
                     int(row.cache_write_tokens or 0),
+                    at=row.timestamp,
                 )
                 if cost > 0:
                     row.cost_usd = cost
                     fixed += 1
+                    if row.timestamp is not None:
+                        hours.add(row.timestamp)
             db.commit()
             last_id = rows[-1].id
+    if fixed:
+        # The hourly and monthly totals were worked out when these runs had no cost.
+        from app.services.aggregation_service import reaggregate_hours, run_monthly_aggregation
+
+        reaggregate_hours(db, hours)
+        run_monthly_aggregation(db)
     return fixed
 
 
@@ -282,17 +290,16 @@ def _refresh_and_backfill(reason: str) -> None:
         db.close()
 
 
+# The daily scheduled refresh.
 def job() -> None:
-    """The daily scheduled refresh."""
     _refresh_and_backfill("daily")
 
 
+# A run arrived for a model with no price. Ask for fresh prices, at most once an hour.
+#
+# Cheap and non-blocking: it records the name in memory and, if it is time, starts a background
+# thread. The model name is never sent anywhere.
 def note_unknown(model: str) -> None:
-    """A run arrived for a model with no price. Ask for fresh prices, at most once an hour.
-
-    Cheap and non-blocking: it records the name in memory and, if it is time, starts a background
-    thread. The model name is never sent anywhere.
-    """
     if not enabled() or not model:
         return
     now = time.monotonic()
@@ -300,8 +307,9 @@ def note_unknown(model: str) -> None:
         seen = _state.seen_unknown
         if now - seen.get(model, -SEEN_UNKNOWN_SECONDS) < SEEN_UNKNOWN_SECONDS:
             return
+        # A flood of made-up names must not grow memory without limit.
         if len(seen) >= _MAX_SEEN:
-            seen.clear()  # a flood of made-up names must not grow memory without limit
+            seen.clear()
         seen[model] = now
         if now - _state.last_miss_refresh < MISS_COOLDOWN_SECONDS and _state.last_miss_refresh:
             return
@@ -311,8 +319,8 @@ def note_unknown(model: str) -> None:
     ).start()
 
 
+# Called once at startup: use the saved copy, and refresh soon if it is more than a day old.
 def start() -> None:
-    """Called once at startup: use the saved copy, and refresh soon if it is more than a day old."""
     load_saved()
     if not enabled():
         return

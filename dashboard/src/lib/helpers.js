@@ -55,7 +55,8 @@ export function fmtModel(model) {
 }
 
 // Cost cell text for a single run. A bare $0 is ambiguous, so say whether the model is
-// free or just missing from the price table.
+// free or just missing from the price table. A cost that rests on one reseller's price or an old
+// hand-kept one is shown with a leading ~.
 export function fmtRunCost(run, digits = 5) {
   const cost = run?.cost_usd || 0;
   if (cost === 0) {
@@ -63,7 +64,8 @@ export function fmtRunCost(run, digits = 5) {
     if (run?.price_status === "unpriced" && (run?.input_tokens || run?.output_tokens))
       return "unpriced";
   }
-  return `$${cost.toFixed(digits)}`;
+  const mark = cost > 0 && run?.price_basis === "estimate" ? "~" : "";
+  return `${mark}$${cost.toFixed(digits)}`;
 }
 
 export function fmtTokens(n) {

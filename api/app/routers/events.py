@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import logging
 import time
 import uuid
@@ -26,6 +27,20 @@ router = APIRouter(prefix="/events", tags=["events"])
 _logger = logging.getLogger("agentmetrics")
 
 
+# The time a run happened, for prices that change by hour or date. A client clock that is wildly
+# off must not pick the wrong rate, so only a time within a day of now is believed.
+def _event_time(ts_ms: int | None) -> datetime.datetime:
+    now = datetime.datetime.now(datetime.UTC)
+    if ts_ms:
+        try:
+            given = datetime.datetime.fromtimestamp(ts_ms / 1000, datetime.UTC)
+        except (OverflowError, OSError, ValueError):
+            return now
+        if abs(given - now) <= datetime.timedelta(days=1):
+            return given
+    return now
+
+
 def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     cost = body.cost_usd
     if body.model and body.input_tokens is not None and body.output_tokens is not None:
@@ -41,6 +56,7 @@ def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
             body.output_tokens,
             body.cache_read_tokens or 0,
             body.cache_write_tokens or 0,
+            at=_event_time(body.ts),
         )
         cost = server_cost if server_cost else body.cost_usd
 

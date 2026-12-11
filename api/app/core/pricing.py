@@ -1,8 +1,9 @@
+import datetime
 import logging
 import re
 from pathlib import Path
 
-from app.core.price_data import Provenance, Table, load_file
+from app.core.price_data import Provenance, Record, Table, load_file, select_record
 from app.core.pricing_local import LOCAL_PRICES
 
 logger = logging.getLogger(__name__)
@@ -16,16 +17,20 @@ BUNDLED_FILE = Path(__file__).resolve().parent.parent / "price_list" / "dataset.
 MODEL_PRICES: dict[str, dict[str, float]] = {}
 # Where each dataset price came from: confidence, date checked, source page.
 PRICE_PROVENANCE: dict[str, Provenance] = {}
+# Every price record of a model (long-context, peak and off-peak, dated). MODEL_PRICES holds the
+# single flat price used to match names and answer "is it priced"; this picks the exact rate.
+PRICE_RECORDS: dict[str, tuple[Record, ...]] = {}
 PRICE_DATASET_VERSION = "none"
 PRICE_TABLE_UPDATED = "unknown"
 
 
 # Make `table` the prices the server charges from. Each name is swapped with one assignment.
 def use_table(table: Table) -> None:
-    global MODEL_PRICES, PRICE_PROVENANCE, PRICE_DATASET_VERSION, PRICE_TABLE_UPDATED
+    global MODEL_PRICES, PRICE_PROVENANCE, PRICE_RECORDS, PRICE_DATASET_VERSION, PRICE_TABLE_UPDATED
     merged = {key: dict(value) for key, value in LOCAL_PRICES.items()}
     merged.update(table.prices)
     PRICE_PROVENANCE = dict(table.provenance)
+    PRICE_RECORDS = dict(table.records)
     PRICE_DATASET_VERSION = table.version
     PRICE_TABLE_UPDATED = (table.generated_at or "unknown")[:10]
     MODEL_PRICES = merged
@@ -91,13 +96,11 @@ def _patterns(table: dict[str, dict[str, float]]) -> list[tuple[str, re.Pattern[
     return _pattern_cache[1]
 
 
-def _fuzzy_lookup(model: str) -> dict[str, float] | None:
-    # One table for the whole lookup, even if a refresh swaps it meanwhile.
-    table = MODEL_PRICES
+def _fuzzy_key(model: str, table: dict[str, dict[str, float]]) -> str | None:
     if "/" in model:
         short = model.split("/")[-1]
         if short in table:
-            return table[short]
+            return short
 
     lower = model.lower()
     for key, pattern in _patterns(table):
@@ -108,13 +111,21 @@ def _fuzzy_lookup(model: str) -> dict[str, float] | None:
         first_word = re.split(r"[-:@/_.0-9]", remainder, maxsplit=1)[0]
         if first_word in _TIER_WORDS:
             continue
-        return table[key]
+        return key
 
     return None
 
 
+# The table key a model id resolves to, with its flat price. One table for the whole lookup, even
+# if a refresh swaps it meanwhile.
+def _lookup(model: str) -> tuple[str | None, dict[str, float] | None]:
+    table = MODEL_PRICES
+    key = model if model in table else _fuzzy_key(model, table)
+    return (key, table[key]) if key is not None else (None, None)
+
+
 def get_price(model: str) -> dict[str, float] | None:
-    prices = MODEL_PRICES.get(model) or _fuzzy_lookup(model)
+    _, prices = _lookup(model)
     if prices is None and model.lower().endswith(":free"):
         # OpenRouter-style free tier ids (e.g. "vendor/model:free")
         prices = {"input": 0.0, "output": 0.0}
@@ -136,16 +147,49 @@ def price_status(model: str | None) -> str:
     return "free" if not prices.get("input") and not prices.get("output") else "priced"
 
 
+# How far a model's price can be trusted: "verified" when it was read from the vendor's page or two
+# sources agree, "estimate" when it rests on one reseller, is unverified, or is a hand-kept entry
+# that nothing refreshes. None when the model is unpriced or free, so there is nothing to qualify.
+def price_basis(model: str | None) -> str | None:
+    if not model:
+        return None
+    key, prices = _lookup(model)
+    if prices is None or not (prices.get("input") or prices.get("output")):
+        return None
+    source = PRICE_PROVENANCE.get(key) if key is not None else None
+    if source is not None and source.confidence in ("vendor_verified", "cross_checked"):
+        return "verified"
+    return "estimate"
+
+
+# `at` is the UTC time of the call (now when omitted). It picks the rate for models whose price
+# depends on the prompt size, the hour of the day or a date: a long prompt, DeepSeek's peak hours,
+# or a price change. The prompt is every input token including cache reads and writes.
 def calculate_cost(
     model: str,
     input_tokens: int,
     output_tokens: int,
     cache_read_tokens: int = 0,
     cache_write_tokens: int = 0,
+    at: datetime.datetime | None = None,
 ) -> float:
-    prices = get_price(model)
+    key, prices = _lookup(model)
+    if prices is None:
+        prices = get_price(model)
     if prices is None:
         return 0.0
+    records = PRICE_RECORDS.get(key) if key is not None else None
+    if records and len(records) > 1:
+        when = at or datetime.datetime.now(datetime.UTC)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=datetime.UTC)
+        chosen = select_record(
+            records,
+            when.astimezone(datetime.UTC),
+            input_tokens + cache_read_tokens + cache_write_tokens,
+        )
+        if chosen is not None:
+            prices = chosen.flat()
     return (
         input_tokens * prices["input"] / 1_000_000
         + output_tokens * prices["output"] / 1_000_000

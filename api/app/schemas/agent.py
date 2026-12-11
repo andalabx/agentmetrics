@@ -42,6 +42,13 @@ class RecentRun(BaseModel):
 
         return price_status(self.model)
 
+    @computed_field  # type: ignore[prop-decorator]  # mypy cannot type @property under @computed_field
+    @property
+    def price_basis(self) -> str | None:
+        from app.core.pricing import price_basis
+
+        return price_basis(self.model)
+
 
 class CostByDay(BaseModel):
     date: str

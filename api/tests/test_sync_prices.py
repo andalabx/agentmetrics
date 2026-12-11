@@ -1,4 +1,4 @@
-"""The script behind the daily price pull request: what it reports and when it changes the file."""
+# The script behind the daily price pull request: what it reports and when it changes the file.
 
 import importlib.util
 import json

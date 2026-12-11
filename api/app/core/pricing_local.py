@@ -1,10 +1,7 @@
-"""Prices for model ids that ModelPrices does not list.
-
-These are older or retired models and ids served by other hosts (Groq, Together, Bedrock, Azure,
-OpenRouter-style names, local Ollama). Prices are USD per million tokens. A model that ModelPrices
-lists is priced from the dataset instead, and that price wins over an entry here. Nothing refreshes
-this file, so an entry may be out of date: it is kept so old runs still get a cost.
-"""
+# Prices (USD per million tokens) for model ids that ModelPrices does not list: older or retired
+# models and ids served by other hosts (Groq, Together, Bedrock, Azure, local Ollama). The dataset
+# wins over an entry here. Nothing refreshes this file, so an entry may be out of date; it is kept
+# so old runs still get a cost.
 
 LOCAL_PRICES: dict[str, dict[str, float]] = {
     "llama-4-maverick": {"input": 0.35, "output": 1.0, "cache_read": 0.17},

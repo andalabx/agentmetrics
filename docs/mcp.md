@@ -141,7 +141,7 @@ The docs are also readable as resources (`agentmetrics://docs/alerts`), and ther
 - **Lists** come back as `items`, with `total`, `next_offset` and `truncated`. A page is 25 rows and never more than 100. If a result was cut to fit, it says so and names the next page.
 - **Times** go out in UTC with a `Z`. You can ask with `24h`, `7d`, `today`, `yesterday` and `this_week`.
 - **Numbers** that are easy to misread come with a text twin, such as `cost_text: "$12.40"` and `duration_text: "18.4 s"`, so the agent quotes them instead of recomputing.
-- **Free and unpriced.** A cost of $0 comes with `price_status`, so "free" or "unpriced" is never read as "cheap".
+- **Free and unpriced.** A cost of $0 comes with `price_status`, so "free" or "unpriced" is never read as "cheap". `price_basis` says whether a cost rests on the vendor's own price (`verified`) or is an `estimate`, which the agent quotes as approximate.
 
 AgentMetrics does not keep prompts or answers by default, so the agent answers from metrics, steps, tool names, errors and costs. It cannot say what an agent actually wrote.
 

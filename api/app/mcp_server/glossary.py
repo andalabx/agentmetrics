@@ -51,6 +51,11 @@ GLOSSARY: dict[str, dict[str, str]] = {
         "unit": "One of priced, free, unpriced.",
         "notes": "Unpriced runs add nothing to spend.",
     },
+    "price_basis": {
+        "meaning": "How far a run's cost can be trusted: verified (the price comes from the vendor's own page) or estimate (one reseller, an unverified or an old hand-kept price).",
+        "unit": "One of verified, estimate; empty when the run is unpriced or free.",
+        "notes": "Quote an estimate as approximate.",
+    },
     "cache_read_tokens": {
         "meaning": "Input tokens read from the model provider's prompt cache, billed at a lower price.",
         "unit": "Tokens.",

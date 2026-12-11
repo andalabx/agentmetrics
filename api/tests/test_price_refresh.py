@@ -1,6 +1,6 @@
-"""The price list: the bundled snapshot, the file checks, the daily download, the unknown-model
-trigger and the fill-in of earlier runs. The download tests talk to a small local server; nothing
-here reaches the network."""
+# The price list: the bundled snapshot, the file checks, the daily download, the unknown-model
+# trigger and the fill-in of earlier runs. The download tests talk to a small local server; nothing
+# here reaches the network.
 
 import copy
 import json
@@ -48,9 +48,8 @@ def find(data, model_id):
     return next(m for m in data["models"] if m["id"] == model_id)
 
 
+# Serves one payload, and counts the requests it gets.
 class PriceServer:
-    """Serves one payload, and counts the requests it gets."""
-
     def __init__(self):
         self.body = b""
         self.status = 200
@@ -81,12 +80,13 @@ class PriceServer:
         self.httpd.server_close()
 
 
+# A local price server, with refresh turned on and everything it changes put back after.
 @pytest.fixture
 def server(monkeypatch, tmp_path):
-    """A local price server, with refresh turned on and everything it changes put back after."""
     for name in (
         "MODEL_PRICES",
         "PRICE_PROVENANCE",
+        "PRICE_RECORDS",
         "PRICE_DATASET_VERSION",
         "PRICE_TABLE_UPDATED",
     ):
@@ -231,7 +231,8 @@ class TestRefresh:
         price_refresh.refresh("test")
         assert (tmp_path / "prices.json").exists()
 
-        pricing.use_table(price_data.load_file(pricing.BUNDLED_FILE))  # as after a restart
+        # As after a restart: back to the bundled prices, then the saved copy.
+        pricing.use_table(price_data.load_file(pricing.BUNDLED_FILE))
         assert pricing.price_status("brand-new-model-1") == "unpriced"
         assert price_refresh.load_saved() is True
         assert pricing.get_price("brand-new-model-1") == {"input": 1.5, "output": 6.0}
@@ -260,7 +261,8 @@ class TestRefresh:
 
         assert result.held_back == ("gpt-6.2-sol",)
         assert pricing.get_price("gpt-6.2-sol")["input"] == 2.0
-        assert pricing.get_price("brand-new-model-1") is not None  # the rest of the file is used
+        # The rest of the file is still used.
+        assert pricing.get_price("brand-new-model-1") is not None
 
     def test_a_held_price_stays_held_after_a_restart(self, server):
         data = dataset(dataset_version="2026-12-11-1", generated_at="2026-12-11T06:00:00Z")

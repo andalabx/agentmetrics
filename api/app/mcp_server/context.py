@@ -75,6 +75,7 @@ def run_item(r: dict[str, Any], ctx: Context) -> dict[str, Any]:
         "cost_usd": r.get("cost_usd"),
         "cost_text": money(r.get("cost_usd")),
         "price_status": r.get("price_status"),
+        "price_basis": r.get("price_basis"),
         "model": clean(r.get("model"), 120),
         "input_tokens": r.get("input_tokens"),
         "output_tokens": r.get("output_tokens"),

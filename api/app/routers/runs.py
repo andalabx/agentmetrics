@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.pricing import price_status
+from app.core.pricing import price_basis, price_status
 from app.database import IS_SQLITE, get_db
 from app.db_compat import id_param, timestamp_bound
 from app.deps import get_current_org_from_jwt
@@ -76,6 +76,7 @@ def _run_summary(r: Any) -> dict[str, Any]:
         "duration_ms": r["duration_ms"],
         "cost_usd": float(r["cost_usd"] or 0),
         "price_status": price_status(r["model"]),
+        "price_basis": price_basis(r["model"]),
         "model": r["model"],
         "input_tokens": r["input_tokens"],
         "output_tokens": r["output_tokens"],
@@ -362,6 +363,7 @@ def get_run(
         "duration_ms": r["duration_ms"],
         "cost_usd": float(r["cost_usd"] or 0),
         "price_status": price_status(r["model"]),
+        "price_basis": price_basis(r["model"]),
         "model": r["model"],
         "input_tokens": r["input_tokens"],
         "output_tokens": r["output_tokens"],
