@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Model prices
+
+# Once a day, compare the price list bundled with the server with the live ModelPrices list. If
+# anything changed, open (or update) one pull request with the differences. A person merges it.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: model-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: "Refresh the bundled price list"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/requirements*.txt
+      - name: Download and check the live list
+        run: python -I api/scripts/sync_prices.py --summary "$RUNNER_TEMP/summary.md"
+      - name: Stop when nothing changed
+        id: diff
+        run: |
+          if git diff --quiet -- api/app/price_list; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run the price tests
+        if: steps.diff.outputs.changed == 'true'
+        working-directory: api
+        env:
+          DATABASE_URL: sqlite:///./test.db
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest tests/test_price_refresh.py tests/test_pricing.py tests/test_sync_prices.py -q
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=prices/update
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add api/app/price_list
+          git commit -m "chore(api): refresh the bundled model prices"
+          git push --force origin "$branch"
+          {
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            echo "Prices come from [ModelPrices](https://modelprices.andalabx.com) (CC BY 4.0)."
+            echo "Opened by the daily Model prices workflow. Read the changes above before merging."
+          } > "$RUNNER_TEMP/body.md"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --base main --head "$branch" \
+              --title "chore(api): refresh the bundled model prices" \
+              --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/body.md"
+          fi
