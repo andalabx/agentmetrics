@@ -1,0 +1,5413 @@
+{
+  "dataset_version": "2026-12-10-4",
+  "schema_version": 1,
+  "content_hash": "sha256:02ebcfa65aee4a2bd9c41bf42e5efd31e3385daf2dd39f8b08104d23f4db2153",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Prices by ModelPrices, AndaLabX (https://modelprices.andalabx.com)",
+  "generated_at": "2026-12-10T21:14:26Z",
+  "units": "USD per million tokens",
+  "models": [
+    {
+      "schema_version": 1,
+      "id": "amazon.nova-lite",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.06,
+          "output": 0.24,
+          "cache_read": 0.015,
+          "cache_write_5m": 0.0,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-04), us-east-1, on-demand, the standard endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "amazon.nova-micro",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.035,
+          "output": 0.14,
+          "cache_read": 0.00875,
+          "cache_write_5m": 0.0,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-04), us-east-1, on-demand, the standard endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "amazon.nova-pro",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.8,
+          "output": 3.2,
+          "cache_read": 0.2,
+          "cache_write_5m": 0.0,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-04), us-east-1, on-demand, the standard endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-3-5-haiku",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.8,
+          "output": 4.0,
+          "cache_read": 0.08,
+          "cache_write_5m": 1.0,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the standard endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-3-5-sonnet",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the standard endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-haiku-4-5",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.0,
+          "output": 5.0,
+          "cache_read": 0.1,
+          "cache_write_5m": 1.25,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 1.1,
+          "output": 5.5,
+          "cache_read": 0.11,
+          "cache_write_5m": 2.2,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-haiku-5-5",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write_5m": 0.125,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          },
+          "conditions": {
+            "max_prompt_tokens": 100000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 100001
+          },
+          "input": 0.5,
+          "output": 2.5,
+          "cache_read": 0.05,
+          "cache_write_5m": 0.625,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. These rates apply to prompts above 100,000 tokens."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 0.11,
+          "output": 0.55,
+          "cache_read": 0.011,
+          "cache_write_5m": 0.1375,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-4",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 15.0,
+          "output": 75.0,
+          "cache_read": 1.5,
+          "cache_write_5m": 18.75,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the standard endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-4-1",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 15.0,
+          "output": 75.0,
+          "cache_read": 1.5,
+          "cache_write_5m": 18.75,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the standard endpoint."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-4-5",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 5.5,
+          "output": 27.5,
+          "cache_read": 0.55,
+          "cache_write_5m": 6.875,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-4-6",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 10.0,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 5.5,
+          "output": 27.5,
+          "cache_read": 0.55,
+          "cache_write_5m": 11.0,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-4-7",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 5.5,
+          "output": 27.5,
+          "cache_read": 0.55,
+          "cache_write_5m": 6.875,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-4-8",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 5.5,
+          "output": 27.5,
+          "cache_read": 0.55,
+          "cache_write_5m": 6.875,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-5",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 5.5,
+          "output": 27.5,
+          "cache_read": 0.55,
+          "cache_write_5m": 6.875,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-opus-5-5",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 4.0,
+          "output": 20.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 5.0,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 4.4,
+          "output": 22.0,
+          "cache_read": 0.22,
+          "cache_write_5m": 5.5,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-sonnet-4",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.3,
+          "cache_write_5m": 3.75,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 0% more."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-sonnet-5",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 2.5,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 2.2,
+          "output": 11.0,
+          "cache_read": 0.22,
+          "cache_write_5m": 2.75,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "anthropic.claude-sonnet-5-5",
+      "provider": "aws-bedrock",
+      "kind": "marketplace",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.1,
+          "cache_write_5m": 2.5,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more."
+          }
+        },
+        {
+          "tier": "standard",
+          "conditions": {
+            "region": "in-region endpoint (not global)"
+          },
+          "input": 2.2,
+          "output": 11.0,
+          "cache_read": 0.11,
+          "cache_write_5m": 2.75,
+          "provenance": {
+            "source_url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/current/index.json",
+            "method": "vendor_api",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "AWS Price List API (published 2026-12-08), us-east-1, on-demand, the global (cross-region) endpoint. Regional endpoints cost 10% more. This is the in-region price. The cost engine uses the global price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "chat-latest",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 30.0,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-3-5-haiku",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.8,
+          "output": 4.0,
+          "cache_read": 0.08,
+          "cache_write_5m": 1.0,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "Anthropic's deprecations page lists claude-3-5-haiku-20241022 as retired, with a retirement date of Feb 19, 2026. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-3-5-sonnet",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.3,
+          "cache_write_5m": 3.75,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "Anthropic's deprecations page lists claude-3-5-sonnet-20240620 and -20241022 with a retirement date of Oct 28, 2025. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-3-7-sonnet",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.3,
+          "cache_write_5m": 3.75,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "Anthropic's deprecations page lists claude-3-7-sonnet-20250219 as retired, with a retirement date of Feb 19, 2026. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-3-haiku",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.25,
+          "output": 1.25,
+          "cache_read": 0.03,
+          "cache_write_5m": 0.3,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "Anthropic's deprecations page lists claude-3-haiku-20240307 as retired, with a retirement date of Apr 20, 2026. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-3-opus",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 15.0,
+          "output": 75.0,
+          "cache_read": 1.5,
+          "cache_write_5m": 18.75,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "Anthropic's deprecations page lists claude-3-opus-20240229 with a retirement date of Jan 5, 2026. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-3-sonnet",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "Anthropic's deprecations page lists claude-3-sonnet-20240229 with a retirement date of Jul 21, 2025. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-fable-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 10.0,
+          "output": 50.0,
+          "cache_read": 1.0,
+          "cache_write_5m": 12.5,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-fable-5-1",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 10.0,
+          "output": 50.0,
+          "cache_read": 0.25,
+          "cache_write_5m": 12.5,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-fable-5-2",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 8.0,
+          "output": 40.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 10.0,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-haiku-4-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.0,
+          "output": 5.0,
+          "cache_read": 0.1,
+          "cache_write_5m": 1.25,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write_5m": 0.125,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 100K tokens; above that 0.50 / 2.50."
+          },
+          "conditions": {
+            "max_prompt_tokens": 100000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 100001
+          },
+          "input": 0.5,
+          "output": 2.5,
+          "cache_read": 0.05,
+          "cache_write_5m": 0.625,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "Vendor lists a separate rate for prompts for prompts over 100,000 tokens."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-mythos-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 10.0,
+          "output": 50.0,
+          "cache_read": 1.0,
+          "cache_write_5m": 12.5,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-mythos-5-1",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 10.0,
+          "output": 50.0,
+          "cache_read": 0.25,
+          "cache_write_5m": 12.5,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-mythos-5-2",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 8.0,
+          "output": 40.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 10.0,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-4",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 15.0,
+          "output": 75.0,
+          "cache_read": 1.5,
+          "cache_write_5m": 18.75,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page. Vendor page marks this model retired (see its note for where it still runs)."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-4-1",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 15.0,
+          "output": 75.0,
+          "cache_read": 1.5,
+          "cache_write_5m": 18.75,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context. Vendor page marks this model retired (see its note for where it still runs)."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-4-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-4-6",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-4-7",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-4-8",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 25.0,
+          "cache_read": 0.5,
+          "cache_write_5m": 6.25,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-opus-5-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 4.0,
+          "output": 20.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 5.0,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-sonnet-4",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.3,
+          "cache_write_5m": 3.75,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page. Vendor page marks this model retired (see its note for where it still runs)."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.3,
+          "cache_write_5m": 3.75,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Cache write is the 5-minute rate. Vendor page marks this model retired (see its note for where it still runs)."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-sonnet-4-6",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.3,
+          "cache_write_5m": 3.75,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Cache write is the 5-minute rate."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-sonnet-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 2.5,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.1,
+          "cache_write_5m": 2.5,
+          "provenance": {
+            "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "command-a",
+      "provider": "cohere",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "unknown",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.5,
+          "output": 10.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://openrouter.ai/api/v1/models",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "aggregator_only",
+            "note": "Cohere's pricing page (read 2026-12-10) does not list Command A. OpenRouter shows this price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "command-a-plus",
+      "provider": "cohere",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "unknown",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.3,
+          "output": 1.5,
+          "cache_read": 0.15,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://openrouter.ai/api/v1/models",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "aggregator_only",
+            "note": "Cohere's pricing page (read 2026-12-10) lists Command A+ as free open weights (Apache 2.0) with no per-token price. OpenRouter shows this price for a hosted version."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "command-r-03-2024",
+      "provider": "cohere",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.5,
+          "output": 1.5,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://cohere.com/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "command-r-plus-04-2024",
+      "provider": "cohere",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://cohere.com/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "command-r7b",
+      "provider": "cohere",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.0375,
+          "output": 0.15,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://cohere.com/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "deepseek-chat",
+      "provider": "deepseek",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.28,
+          "output": 0.42,
+          "cache_read": 0.028,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "DeepSeek announced that the legacy model names deepseek-chat and deepseek-reasoner would be discontinued on 2026-07-24. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "deepseek-flash",
+      "provider": "deepseek",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "peak",
+          "conditions": {
+            "days_of_week": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri"
+            ],
+            "utc_hours": [
+              "01:00-04:00",
+              "06:00-10:00"
+            ],
+            "excluding_holidays": "Chinese public holidays"
+          },
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.006,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays."
+          }
+        },
+        {
+          "tier": "off_peak",
+          "conditions": {},
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.003,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Off-peak: every other hour, including weekends and Chinese public holidays. Half the peak rate."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "deepseek-reasoner",
+      "provider": "deepseek",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.28,
+          "output": 0.42,
+          "cache_read": 0.028,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "DeepSeek announced that the legacy model names deepseek-chat and deepseek-reasoner would be discontinued on 2026-07-24. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "deepseek-v4-flash",
+      "provider": "deepseek",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "peak",
+          "conditions": {
+            "days_of_week": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri"
+            ],
+            "utc_hours": [
+              "01:00-04:00",
+              "06:00-10:00"
+            ],
+            "excluding_holidays": "Chinese public holidays"
+          },
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.006,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays. This id is a legacy name billed at the Flash price."
+          }
+        },
+        {
+          "tier": "off_peak",
+          "conditions": {},
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.003,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Off-peak: every other hour, including weekends and Chinese public holidays. Half the peak rate. This id is a legacy name billed at the Flash price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "deepseek-v4-pro",
+      "provider": "deepseek",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "peak",
+          "conditions": {
+            "days_of_week": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri"
+            ],
+            "utc_hours": [
+              "01:00-04:00",
+              "06:00-10:00"
+            ],
+            "excluding_holidays": "Chinese public holidays"
+          },
+          "input": 1.32,
+          "output": 3.96,
+          "cache_read": 0.044,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays."
+          }
+        },
+        {
+          "tier": "off_peak",
+          "conditions": {},
+          "input": 0.66,
+          "output": 1.98,
+          "cache_read": 0.022,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Off-peak: every other hour, including weekends and Chinese public holidays. Half the peak rate."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "deepseek-v4.1-flash",
+      "provider": "deepseek",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "peak",
+          "conditions": {
+            "days_of_week": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri"
+            ],
+            "utc_hours": [
+              "01:00-04:00",
+              "06:00-10:00"
+            ],
+            "excluding_holidays": "Chinese public holidays"
+          },
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.006,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Peak: 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, excluding Chinese public holidays. This id is a legacy name billed at the Flash price."
+          }
+        },
+        {
+          "tier": "off_peak",
+          "conditions": {},
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.003,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Off-peak: every other hour, including weekends and Chinese public holidays. Half the peak rate. This id is a legacy name billed at the Flash price."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-2.0-flash",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.4,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "Google's deprecations page lists gemini-2.0-flash with a shutdown date of Jun 1, 2026. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-2.5-flash",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.3,
+          "output": 2.5,
+          "cache_read": 0.03,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://models.dev/api.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "cross_checked",
+            "note": "No vendor page read. Input, output and cache read agree exactly in models.dev and litellm on 2026-12-08 (was unverified). Google's deprecations page says gemini-2.5-flash is deprecated, and that requests to it are routed to gemini-3.5-flash-lite and billed at its rates."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-2.5-flash-lite",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.4,
+          "cache_read": 0.01,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-2.5-pro",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.25,
+          "output": 10.0,
+          "cache_read": 0.125,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "Google's deprecations page says gemini-2.5-pro is deprecated, and that requests to it are routed to gemini-3.8-flash and billed at its rates. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3-flash-preview",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.5,
+          "output": 3.0,
+          "cache_read": 0.05,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3.1-flash-lite",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.25,
+          "output": 1.5,
+          "cache_read": 0.025,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3.1-pro-preview",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 12.0,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "conditions": {
+            "max_prompt_tokens": 200000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 200001
+          },
+          "input": 4.0,
+          "output": 18.0,
+          "cache_read": 0.4,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "Vendor lists a separate rate for prompts prompts > 200k tokens."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3.5-flash",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.5,
+          "output": 9.0,
+          "cache_read": 0.15,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://models.dev/api.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "cross_checked",
+            "note": "No vendor page read. Input, output and cache read agree exactly in models.dev and litellm on 2026-12-08 (was aggregator_only). Google's deprecations page says gemini-3.5-flash is no longer available in Google AI Studio, and that the endpoint routes requests to gemini-3.6-flash."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.3,
+          "output": 2.5,
+          "cache_read": 0.03,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Paid tier, standard."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3.6-flash",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.75,
+          "output": 3.75,
+          "cache_read": 0.075,
+          "cache_write_5m": null,
+          "effective_to": "2026-12-31",
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Paid tier, standard. Price rises on 2027-01-01."
+          }
+        },
+        {
+          "tier": "standard",
+          "input": 1.5,
+          "output": 7.5,
+          "cache_read": 0.15,
+          "cache_write_5m": null,
+          "effective_from": "2027-01-01",
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Scheduled price from 2027-01-01, read from the vendor page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3.7-flash",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.75,
+          "output": 3.75,
+          "cache_read": 0.075,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://models.dev/api.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "cross_checked",
+            "note": "No vendor page read. Input, output and cache read agree exactly in models.dev and litellm on 2026-12-08 (was aggregator_only). Google's deprecations page says gemini-3.7-flash is no longer available in Google AI Studio, and that the endpoint routes requests to gemini-3.8-flash."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-3.8-flash",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.75,
+          "output": 3.75,
+          "cache_read": 0.075,
+          "cache_write_5m": null,
+          "effective_to": "2026-12-31",
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Paid tier, standard. Price rises on 2027-01-01."
+          }
+        },
+        {
+          "tier": "standard",
+          "input": 1.5,
+          "output": 7.5,
+          "cache_read": 0.15,
+          "cache_write_5m": null,
+          "effective_from": "2027-01-01",
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Scheduled price from 2027-01-01, read from the vendor page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-4-argon",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 4.0,
+          "output": 20.0,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Paid tier, standard."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-4-carbon",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 4.0,
+          "output": 20.0,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Paid tier, standard."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-4-hydrogen",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.5,
+          "output": 7.5,
+          "cache_read": 0.075,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Paid tier, standard."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gemini-4-neon",
+      "provider": "google",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.15,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Paid tier, standard."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.5",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.6,
+          "output": 2.2,
+          "cache_read": 0.11,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.5-air",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.2,
+          "output": 1.1,
+          "cache_read": 0.03,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.5-airx",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.1,
+          "output": 4.5,
+          "cache_read": 0.22,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.5-flash",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.0,
+          "output": 0.0,
+          "cache_read": 0.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.5-x",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.2,
+          "output": 8.9,
+          "cache_read": 0.45,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.5v",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.6,
+          "output": 1.8,
+          "cache_read": 0.11,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.6",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.6,
+          "output": 2.2,
+          "cache_read": 0.11,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.6v",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.3,
+          "output": 0.9,
+          "cache_read": 0.05,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.6v-flash",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.0,
+          "output": 0.0,
+          "cache_read": 0.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.6v-flashx",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.04,
+          "output": 0.4,
+          "cache_read": 0.004,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.7",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.6,
+          "output": 2.2,
+          "cache_read": 0.11,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.7-flash",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.0,
+          "output": 0.0,
+          "cache_read": 0.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-4.7-flashx",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.07,
+          "output": 0.4,
+          "cache_read": 0.01,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-5",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.0,
+          "output": 3.2,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-5.1",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-5.2",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-5.3",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-5.3-flash",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.15,
+          "output": 0.5,
+          "cache_read": 0.03,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-5.3-flashx",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.37,
+          "output": 1.25,
+          "cache_read": 0.075,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "glm-5.4",
+      "provider": "zai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.4,
+          "output": 4.4,
+          "cache_read": 0.26,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.z.ai/guides/overview/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "USD."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-3.5-turbo",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.5,
+          "output": 1.5,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "OpenAI's deprecations page lists gpt-3.5-turbo with a shutdown date of Oct 23, 2026. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-4",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 30.0,
+          "output": 60.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "OpenAI's deprecations page lists gpt-4 with a shutdown date of Oct 23, 2026. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-4-turbo",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 10.0,
+          "output": 30.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "OpenAI's deprecations page lists gpt-4-turbo with a shutdown date of Oct 23, 2026. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-4.1",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 8.0,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-4.1-mini",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.4,
+          "output": 1.6,
+          "cache_read": 0.1,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-4.1-nano",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.4,
+          "cache_read": 0.025,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "OpenAI's deprecations page lists gpt-4.1-nano with a shutdown date of Oct 23, 2026. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-4o",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.5,
+          "output": 10.0,
+          "cache_read": 1.25,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-4o-mini",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.075,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.25,
+          "output": 10.0,
+          "cache_read": 0.125,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5-mini",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.25,
+          "output": 2.0,
+          "cache_read": 0.025,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5-nano",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.05,
+          "output": 0.4,
+          "cache_read": 0.005,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5-pro",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 15.0,
+          "output": 120.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5-search-api",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.25,
+          "output": 10.0,
+          "cache_read": 0.125,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.1",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.25,
+          "output": 10.0,
+          "cache_read": 0.125,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.1-codex",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.25,
+          "output": 10.0,
+          "cache_read": 0.125,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://openrouter.ai/api/v1/models",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "aggregator_only",
+            "note": "Not listed on OpenAI's pricing page; OpenRouter shows this price. OpenAI's deprecations page lists gpt-5.1-codex with a shutdown date of Jul 23, 2026."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.1-codex-mini",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.25,
+          "output": 2.0,
+          "cache_read": 0.025,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://openrouter.ai/api/v1/models",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "aggregator_only",
+            "note": "Not listed on OpenAI's pricing page; OpenRouter shows this price. OpenAI's deprecations page lists gpt-5.1-codex-mini with a shutdown date of Jul 23, 2026."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.2",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.75,
+          "output": 14.0,
+          "cache_read": 0.175,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.2-pro",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 21.0,
+          "output": 168.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.3-codex",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.75,
+          "output": 14.0,
+          "cache_read": 0.175,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens. OpenAI's deprecations page lists gpt-5.3-codex as deprecated, with a shutdown date of Apr 1, 2027."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.4",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.5,
+          "output": 15.0,
+          "cache_read": 0.25,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 5.0,
+          "output": 22.5,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.4-mini",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.75,
+          "output": 4.5,
+          "cache_read": 0.075,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.4-nano",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.2,
+          "output": 1.25,
+          "cache_read": 0.02,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.4-pro",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 30.0,
+          "output": 180.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 60.0,
+          "output": 270.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.5",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 30.0,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 10.0,
+          "output": 45.0,
+          "cache_read": 1.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.5-pro",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 30.0,
+          "output": 180.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 60.0,
+          "output": 270.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.6-luna",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.2,
+          "output": 1.2,
+          "cache_read": 0.02,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 0.4,
+          "output": 1.8,
+          "cache_read": 0.04,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.6-sol",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 5.0,
+          "output": 30.0,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 10.0,
+          "output": 45.0,
+          "cache_read": 1.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-5.6-terra",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 12.0,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 4.0,
+          "output": 18.0,
+          "cache_read": 0.4,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-6-astra",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 10.0,
+          "output": 50.0,
+          "cache_read": 1.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 20.0,
+          "output": 75.0,
+          "cache_read": 2.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-6-luna",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.5,
+          "cache_read": 0.01,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 0.2,
+          "output": 0.75,
+          "cache_read": 0.02,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-6-sol",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 4.0,
+          "output": 15.0,
+          "cache_read": 0.4,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-6.1-sol",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.1,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 4.0,
+          "output": 15.0,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-6.1-terra",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.0,
+          "output": 5.0,
+          "cache_read": 0.05,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 2.0,
+          "output": 7.5,
+          "cache_read": 0.1,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-6.2-astra",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 8.0,
+          "output": 40.0,
+          "cache_read": 0.4,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 16.0,
+          "output": 60.0,
+          "cache_read": 0.8,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "gpt-6.2-sol",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.1,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, prompts up to 272K tokens."
+          },
+          "conditions": {
+            "max_prompt_tokens": 272000
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 272001
+          },
+          "input": 4.0,
+          "output": 15.0,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "OpenAI lists these long-context rates for prompts above 272K tokens (its page writes the short-context limit as '<272K context length'). The page does not say whether they apply to the whole request or only to the tokens above 272K. We apply them to the whole request, and we treat 272,000 tokens or fewer as short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "grok-4.20",
+      "provider": "xai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.25,
+          "output": 2.5,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 200000
+          },
+          "input": 2.5,
+          "output": 5.0,
+          "cache_read": 0.4,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "For prompts of 200K tokens or more every token costs double."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "grok-4.3",
+      "provider": "xai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.25,
+          "output": 2.5,
+          "cache_read": 0.2,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "conditions": {
+            "max_prompt_tokens": 199999
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 200000
+          },
+          "input": 2.5,
+          "output": 5.0,
+          "cache_read": 0.4,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "For prompts of 200K tokens or more every token costs double."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "grok-4.5",
+      "provider": "xai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 6.0,
+          "cache_read": 0.3,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "conditions": {
+            "max_prompt_tokens": 199999
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 200000
+          },
+          "input": 4.0,
+          "output": 12.0,
+          "cache_read": 0.6,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "For prompts of 200K tokens or more every token costs double."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "grok-4.6",
+      "provider": "xai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 6.0,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "conditions": {
+            "max_prompt_tokens": 199999
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 200000
+          },
+          "input": 4.0,
+          "output": 12.0,
+          "cache_read": 1.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "For prompts of 200K tokens or more every token costs double."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "grok-4.7",
+      "provider": "xai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 6.0,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "conditions": {
+            "max_prompt_tokens": 199999
+          }
+        },
+        {
+          "tier": "long_context",
+          "conditions": {
+            "min_prompt_tokens": 200000
+          },
+          "input": 4.0,
+          "output": 12.0,
+          "cache_read": 1.0,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.grok.com/docs/models",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "For prompts of 200K tokens or more every token costs double."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "kimi-k2.5",
+      "provider": "moonshot",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "unknown",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.5,
+          "output": 2.5,
+          "cache_read": 0.15,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://openrouter.ai/api/v1/models",
+            "method": "aggregator",
+            "verified_at": "2026-12-08",
+            "confidence": "aggregator_only",
+            "note": "OpenRouter's listed price on 2026-12-08: one provider's price, not a vendor list price. Moonshot's current pricing page does not list kimi-k2.5, and says all K2 series models will be retired by the end of December 2026."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "kimi-k2.6",
+      "provider": "moonshot",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.95,
+          "output": 4.0,
+          "cache_read": 0.16,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://platform.kimi.ai/docs/pricing/chat",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page. Moonshot's pricing page says K2 series models will no longer be available to new users from Oct 31, 2026, and that Moonshot plans to retire all K2 series models by the end of December 2026."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "kimi-k2.7-code",
+      "provider": "moonshot",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.95,
+          "output": 4.0,
+          "cache_read": 0.19,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://platform.kimi.ai/docs/pricing/chat",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Corrected on 2026-12-10. The earlier price (0.63 / 3.5) came from an aggregator and differed from the vendor's own page. Moonshot's pricing page says K2 series models will no longer be available to new users from Oct 31, 2026, and that Moonshot plans to retire all K2 series models by the end of December 2026."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "kimi-k2.7-code-highspeed",
+      "provider": "moonshot",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "deprecated",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.9,
+          "output": 8.0,
+          "cache_read": 0.38,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://platform.kimi.ai/docs/pricing/chat",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page. Moonshot's pricing page says K2 series models will no longer be available to new users from Oct 31, 2026, and that Moonshot plans to retire all K2 series models by the end of December 2026."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "kimi-k3",
+      "provider": "moonshot",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 3.0,
+          "output": 15.0,
+          "cache_read": 0.3,
+          "cache_write_5m": 3.0,
+          "provenance": {
+            "source_url": "https://platform.kimi.ai/docs/pricing/chat",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "cache_write_1h": 6.0
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "kimi-k3.1-pro",
+      "provider": "moonshot",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 10.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 2.0,
+          "provenance": {
+            "source_url": "https://platform.kimi.ai/docs/pricing/chat",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "cache_write_1h": 4.0
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "kimi-k3.1-pro-highspeed",
+      "provider": "moonshot",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 4.0,
+          "output": 20.0,
+          "cache_read": 0.2,
+          "cache_write_5m": 4.0,
+          "provenance": {
+            "source_url": "https://platform.kimi.ai/docs/pricing/chat",
+            "method": "vendor_page",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          },
+          "cache_write_1h": 8.0
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "magistral-medium",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 5.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "magistral-small",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.5,
+          "output": 1.5,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "minimax-m3",
+      "provider": "minimax",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.3,
+          "output": 1.2,
+          "cache_read": 0.06,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://platform.minimax.io/docs/guides/pricing-paygo",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "minimax-m3.1-flash",
+      "provider": "minimax",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.015,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://platform.minimax.io/docs/guides/pricing-paygo",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "minimax-m4",
+      "provider": "minimax",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.8,
+          "output": 3.1,
+          "cache_read": 0.05,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://platform.minimax.io/docs/guides/pricing-paygo",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "ministral-14b",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.2,
+          "output": 0.2,
+          "cache_read": 0.02,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "ministral-3b",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.1,
+          "cache_read": 0.01,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "ministral-8b",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.15,
+          "output": 0.15,
+          "cache_read": 0.015,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "mistral-large-2512",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.5,
+          "output": 1.5,
+          "cache_read": 0.05,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "mistral-large-4",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.7,
+          "output": 2.1,
+          "cache_read": 0.07,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "mistral-small-2603",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.015,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "mistral-small-4",
+      "provider": "mistral",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.15,
+          "output": 0.6,
+          "cache_read": 0.015,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://docs.mistral.ai/inference/pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified"
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "o1",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 15.0,
+          "output": 60.0,
+          "cache_read": 7.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "OpenAI's deprecations page lists o1 with a shutdown date of Oct 23, 2026. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "o1-mini",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.1,
+          "output": 4.4,
+          "cache_read": 0.55,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": null,
+            "method": "manual",
+            "verified_at": null,
+            "confidence": "unverified",
+            "note": "OpenAI's deprecations page lists o1-mini with a shutdown date of Oct 27, 2025. We have not verified this price. It is the last one we recorded, and the vendor no longer lists the model."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "o3",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 8.0,
+          "cache_read": 0.5,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Read from the vendor's pricing page."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "o3-mini",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "retired",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.1,
+          "output": 4.4,
+          "cache_read": 0.55,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json",
+            "method": "aggregator",
+            "verified_at": "2026-12-10",
+            "confidence": "aggregator_only",
+            "note": "OpenAI's deprecations page lists o3-mini with a shutdown date of Oct 23, 2026. Only LiteLLM still lists this price. The vendor no longer does."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "o3-pro",
+      "provider": "openai",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 20.0,
+          "output": 80.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "method": "vendor_docs_markdown",
+            "verified_at": "2026-12-10",
+            "confidence": "vendor_verified",
+            "note": "Standard tier, short context."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen-flash",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.05,
+          "output": 0.4,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen-max",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.6,
+          "output": 6.4,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen3.5-flash",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.1,
+          "output": 0.4,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen3.6-flash",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.25,
+          "output": 1.5,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen3.7-flash",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.03,
+          "output": 0.13,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen3.7-max",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.5,
+          "output": 7.5,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen3.8-flash",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 0.15,
+          "output": 0.47,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen3.8-max",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 2.0,
+          "output": 6.0,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "qwen4-max",
+      "provider": "alibaba",
+      "kind": "first_party",
+      "name": null,
+      "aliases": [],
+      "status": "active",
+      "released": null,
+      "context_window": null,
+      "matching": "prefix",
+      "prices": [
+        {
+          "tier": "standard",
+          "input": 1.5,
+          "output": 4.5,
+          "cache_read": null,
+          "cache_write_5m": null,
+          "provenance": {
+            "source_url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+            "method": "vendor_page",
+            "verified_at": "2026-12-08",
+            "confidence": "vendor_verified",
+            "note": "International (Singapore) USD, lowest prompt-size tier."
+          }
+        }
+      ]
+    }
+  ]
+}

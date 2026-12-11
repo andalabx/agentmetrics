@@ -1,6 +1,7 @@
 # Background jobs (APScheduler), run inside the FastAPI process: metrics_hourly at :05, alert rules
 # at :10, recommendations at :20, the agent-down check every minute, monthly usage daily at 03:00,
-# and data retention daily at 03:30 (off unless AGENTMETRICS_RETENTION_DAYS is set).
+# data retention daily at 03:30 (off unless AGENTMETRICS_RETENTION_DAYS is set), and the model
+# price download daily at 02:40.
 
 import logging
 
@@ -100,6 +101,13 @@ def _job_retention() -> None:
         db.close()
 
 
+# Download the latest model prices from ModelPrices (does nothing when AGENTMETRICS_PRICE_SOURCE=off).
+def _job_prices() -> None:
+    from app.services.price_refresh import job
+
+    job()
+
+
 _scheduler: BackgroundScheduler | None = None
 
 
@@ -169,8 +177,19 @@ def start_worker() -> None:
         coalesce=True,
     )
 
+    # Model prices, daily at 02:40 UTC (before the 03:00 monthly totals pick up any cost it fills in).
+    _scheduler.add_job(
+        _job_prices,
+        CronTrigger(hour=2, minute=40),
+        id="model_prices",
+        replace_existing=True,
+        misfire_grace_time=3600,
+        coalesce=True,
+        max_instances=1,
+    )
+
     _scheduler.start()
-    logger.info("[worker] Background scheduler started (6 jobs)")
+    logger.info("[worker] Background scheduler started (7 jobs)")
 
 
 def stop_worker() -> None:

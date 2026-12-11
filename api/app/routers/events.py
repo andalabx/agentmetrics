@@ -29,8 +29,12 @@ _logger = logging.getLogger("agentmetrics")
 def _build_event(org_id: uuid.UUID, body: EventCreate) -> Event:
     cost = body.cost_usd
     if body.model and body.input_tokens is not None and body.output_tokens is not None:
-        from app.core.pricing import calculate_cost
+        from app.core.pricing import calculate_cost, get_price
+        from app.services.price_refresh import note_unknown
 
+        # An unknown model asks for fresh prices in the background; ingest never waits.
+        if get_price(body.model) is None:
+            note_unknown(body.model)
         server_cost = calculate_cost(
             body.model,
             body.input_tokens,

@@ -302,6 +302,12 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             migrate_legacy_slack(migrate_db)
     except Exception:
         logger.exception("[startup] Could not migrate the saved Slack webhook (non-fatal)")
+    try:
+        from app.services.price_refresh import start as start_prices
+
+        start_prices()
+    except Exception:
+        logger.exception("[startup] Could not start the model price refresh (non-fatal)")
     start_worker()
 
     async with AsyncExitStack() as stack:
