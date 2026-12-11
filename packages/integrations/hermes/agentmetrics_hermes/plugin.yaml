@@ -6,6 +6,15 @@ description: >
   request, tool call and subagent. Sends to your own AgentMetrics server.
 author: AndaLabX
 homepage: https://github.com/andalabx/agentmetrics
+license: MIT
+
+# Asked for when the plugin is installed and stored by Hermes, which the plugin reads back through
+# agent.secret_scope.get_secret. A send-only key: it can send runs and nothing else.
+requires_env:
+  - name: AGENTMETRICS_API_KEY
+    description: "Send-only API key for your AgentMetrics server (Account, Access keys)"
+    url: https://github.com/andalabx/agentmetrics/blob/main/docs/integrations/hermes.md
+    secret: true
 
 provides_hooks:
   - pre_llm_call

@@ -92,6 +92,24 @@ def _number(value: Any, default: float, minimum: float) -> float:
         return default
 
 
+# The API key from the environment. Inside Hermes it comes through Hermes's own secret route, which
+# follows the active profile: a bare os.environ read could be another profile's key when Hermes
+# runs several at once. Tests and other callers pass their own mapping, which is read as given.
+def _env_api_key(environ: Mapping[str, str], inside_hermes: bool) -> str:
+    plain = str(environ.get("AGENTMETRICS_API_KEY") or "").strip()
+    if not inside_hermes:
+        return plain
+    try:
+        from agent.secret_scope import get_secret  # type: ignore[import-not-found]  # only exists inside a running Hermes
+    except ImportError:
+        return plain
+    try:
+        return str(get_secret("AGENTMETRICS_API_KEY") or "").strip()
+    except Exception:
+        # Several profiles at once and no scope: do not guess from the process environment.
+        return ""
+
+
 @dataclass(frozen=True)
 class Config:
     enabled: bool = True
@@ -128,7 +146,7 @@ class Config:
             # An address that is refused turns the plugin off, so nothing is sent anywhere.
             enabled=bool(raw.get("enabled", True)) and endpoint is not None,
             endpoint=endpoint or DEFAULT_ENDPOINT,
-            api_key=str(environ.get("AGENTMETRICS_API_KEY") or raw.get("api_key") or "").strip(),
+            api_key=_env_api_key(environ, env is None) or str(raw.get("api_key") or "").strip(),
             agent_id=agent_id[:255] or "hermes",
             environment=str(
                 environ.get("AGENTMETRICS_ENVIRONMENT") or raw.get("environment") or ""

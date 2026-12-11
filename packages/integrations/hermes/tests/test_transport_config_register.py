@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
+import types
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
@@ -171,6 +173,54 @@ def test_config_precedence_and_endpoint_checks():
         Config.from_mapping({"batch_size": "nope", "flush_interval": -3}, env={}).flush_interval
         == 0.2
     )
+
+
+class TestApiKeyThroughHermes:
+    @pytest.fixture
+    def secret_scope(self, monkeypatch):
+        # Stands in for Hermes's agent.secret_scope, which only exists inside a running Hermes.
+        scope: Any = types.ModuleType("agent.secret_scope")
+        scope.calls = []
+        scope.value = "key-from-the-profile"
+
+        def get_secret(name, default=None):
+            scope.calls.append(name)
+            if isinstance(scope.value, Exception):
+                raise scope.value
+            return scope.value
+
+        scope.get_secret = get_secret
+        monkeypatch.setitem(sys.modules, "agent", types.ModuleType("agent"))
+        monkeypatch.setitem(sys.modules, "agent.secret_scope", scope)
+        monkeypatch.setenv("AGENTMETRICS_API_KEY", "key-from-the-process-environment")
+        return scope
+
+    def test_inside_hermes_the_key_comes_from_the_active_profile(self, secret_scope):
+        cfg = Config.from_mapping({"api_key": "key-from-the-file"})
+        assert cfg.api_key == "key-from-the-profile"
+        assert secret_scope.calls == ["AGENTMETRICS_API_KEY"]
+
+    def test_the_config_file_key_is_used_when_the_profile_has_none(self, secret_scope):
+        secret_scope.value = None
+        assert Config.from_mapping({"api_key": "key-from-the-file"}).api_key == "key-from-the-file"
+
+    def test_several_profiles_without_a_scope_never_fall_back_to_the_process_environment(
+        self, secret_scope
+    ):
+        secret_scope.value = RuntimeError("no profile scope while multiplexing")
+        assert Config.from_mapping({}).api_key == ""
+        assert Config.from_mapping({"api_key": "key-from-the-file"}).api_key == "key-from-the-file"
+
+    def test_outside_hermes_the_environment_is_used(self, monkeypatch):
+        # A None entry makes the import fail, as it does outside Hermes.
+        monkeypatch.setitem(sys.modules, "agent.secret_scope", None)
+        monkeypatch.setenv("AGENTMETRICS_API_KEY", "key-from-the-process-environment")
+        assert Config.from_mapping({}).api_key == "key-from-the-process-environment"
+
+    def test_a_mapping_passed_in_is_read_as_given(self, secret_scope):
+        cfg = Config.from_mapping({}, env={"AGENTMETRICS_API_KEY": "key-from-the-mapping"})
+        assert cfg.api_key == "key-from-the-mapping"
+        assert secret_scope.calls == []
 
 
 class TestPlainHttp:
