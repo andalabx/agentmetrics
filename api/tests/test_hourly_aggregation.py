@@ -1,5 +1,5 @@
-"""The hourly totals on SQLite. Event times are stored as "YYYY-MM-DD HH:MM:SS", and the job used to
-compare them with a time written another way, so it found no events at all."""
+# The hourly totals on SQLite. Event times are stored as "YYYY-MM-DD HH:MM:SS", and the job used to
+# compare them with a time written another way, so it found no events at all.
 
 import datetime
 import uuid
@@ -37,7 +37,8 @@ def test_the_hourly_job_counts_the_previous_hour(db, org):
     previous = this_hour() - datetime.timedelta(hours=1)
     add_run(db, org, previous + datetime.timedelta(minutes=10), 0.25)
     add_run(db, org, previous + datetime.timedelta(minutes=50), 0.75)
-    add_run(db, org, this_hour() - datetime.timedelta(hours=3), 9.0)  # another hour: not counted
+    # A run in another hour must not be counted.
+    add_run(db, org, this_hour() - datetime.timedelta(hours=3), 9.0)
 
     aggregation_service.run_hourly_aggregation(db)
 

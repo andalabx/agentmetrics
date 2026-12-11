@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
 
 import pytest
 from app.config import Settings, settings
@@ -17,6 +18,22 @@ from app.models.event import Event
 from app.services import price_refresh
 
 BUNDLED = json.loads(pricing.BUNDLED_FILE.read_text(encoding="utf-8"))
+
+
+def price_of(model):
+    prices = pricing.get_price(model)
+    assert prices is not None
+    return prices
+
+
+def source_of(model):
+    source = pricing.price_provenance(model)
+    assert source is not None
+    return source
+
+
+def make_settings(**values):
+    return Settings(**{"_env_file": None, **values})
 
 
 def dataset(**changes):
@@ -104,15 +121,15 @@ def server(monkeypatch, tmp_path):
 class TestBundledSnapshot:
     def test_loads_and_prices_known_models(self):
         assert len(pricing.MODEL_PRICES) > 150
-        assert pricing.get_price("gpt-6.2-sol")["input"] == 2.0
-        assert pricing.price_provenance("gpt-6.2-sol").confidence == "vendor_verified"
+        assert price_of("gpt-6.2-sol")["input"] == 2.0
+        assert source_of("gpt-6.2-sol").confidence == "vendor_verified"
 
     def test_local_only_entries_survive(self):
         assert pricing.get_price("ollama/llama3") == {"input": 0.0, "output": 0.0}
         assert pricing.price_provenance("ollama/llama3") is None
 
     def test_the_dataset_price_wins_over_a_local_one(self):
-        assert pricing.get_price("kimi-k2.7-code")["input"] == 0.95
+        assert price_of("kimi-k2.7-code")["input"] == 0.95
 
     def test_every_price_is_a_plausible_number(self):
         for key, entry in pricing.MODEL_PRICES.items():
@@ -175,10 +192,7 @@ class TestParseDataset:
 
 class TestSettings:
     def test_defaults_to_the_live_list(self):
-        assert (
-            Settings(_env_file=None).PRICE_URL
-            == "https://modelprices.andalabx.com/data/dataset.json"
-        )
+        assert make_settings().PRICE_URL == "https://modelprices.andalabx.com/data/dataset.json"
 
     @pytest.mark.parametrize(
         "url",
@@ -191,11 +205,11 @@ class TestSettings:
     )
     def test_refuses_an_unsafe_address(self, url):
         with pytest.raises(ValueError):
-            Settings(_env_file=None, AGENTMETRICS_PRICE_URL=url)
+            make_settings(AGENTMETRICS_PRICE_URL=url)
 
     def test_accepts_https_and_local_http(self):
-        Settings(_env_file=None, AGENTMETRICS_PRICE_URL="https://prices.example.org/dataset.json")
-        Settings(_env_file=None, AGENTMETRICS_PRICE_URL="http://localhost:9000/dataset.json")
+        make_settings(AGENTMETRICS_PRICE_URL="https://prices.example.org/dataset.json")
+        make_settings(AGENTMETRICS_PRICE_URL="http://localhost:9000/dataset.json")
 
 
 class TestRefresh:
@@ -211,10 +225,7 @@ class TestRefresh:
         assert result.added == ("brand-new-model-1",)
         assert pricing.get_price("brand-new-model-1") == {"input": 1.5, "output": 6.0}
         assert pricing.PRICE_DATASET_VERSION == "2026-12-11-1"
-        assert (
-            pricing.price_provenance("brand-new-model-1").source_url
-            == "https://example.test/pricing"
-        )
+        assert source_of("brand-new-model-1").source_url == "https://example.test/pricing"
 
     def test_a_dated_variant_of_a_new_model_is_not_priced_like_it(self, server):
         data = dataset(generated_at="2026-12-11T06:00:00Z")
@@ -248,7 +259,7 @@ class TestRefresh:
         server.serve(data)
         result = price_refresh.refresh("test")
         assert result.changed and not result.held_back
-        assert pricing.get_price("gpt-6.2-sol")["input"] == 1.8
+        assert price_of("gpt-6.2-sol")["input"] == 1.8
 
     @pytest.mark.parametrize("new_input", [25.0, 0.1, 0.0])
     def test_a_huge_move_keeps_the_old_price(self, server, new_input):
@@ -260,7 +271,7 @@ class TestRefresh:
         result = price_refresh.refresh("test")
 
         assert result.held_back == ("gpt-6.2-sol",)
-        assert pricing.get_price("gpt-6.2-sol")["input"] == 2.0
+        assert price_of("gpt-6.2-sol")["input"] == 2.0
         # The rest of the file is still used.
         assert pricing.get_price("brand-new-model-1") is not None
 
@@ -272,7 +283,7 @@ class TestRefresh:
         price_refresh.refresh("test")
         pricing.use_table(price_data.load_file(pricing.BUNDLED_FILE))
         price_refresh.load_saved()
-        assert pricing.get_price("gpt-6.2-sol")["input"] == 2.0
+        assert price_of("gpt-6.2-sol")["input"] == 2.0
 
     def test_an_older_list_is_ignored(self, server):
         data = dataset(dataset_version="2026-01-01-1", generated_at="2026-01-01T00:00:00Z")
@@ -312,7 +323,7 @@ class TestRefresh:
         assert server.hits == 0
 
     def test_the_request_names_no_model_and_no_project(self, server):
-        seen = {}
+        seen: dict[str, Any] = {}
 
         class Capture(BaseHTTPRequestHandler):
             def do_GET(self):

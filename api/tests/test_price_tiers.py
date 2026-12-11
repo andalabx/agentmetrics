@@ -1,5 +1,5 @@
-"""Prices that depend on the prompt size, the hour or the date, the label on a price that is only
-an estimate, and the hourly totals after earlier runs were given a cost."""
+# Prices that depend on the prompt size, the hour or the date, the label on a price that is only
+# an estimate, and the hourly totals after earlier runs were given a cost.
 
 import datetime
 import json
@@ -18,8 +18,8 @@ UTC = datetime.UTC
 BUNDLED = json.loads(pricing.BUNDLED_FILE.read_text(encoding="utf-8"))
 
 
-def at(*parts):
-    return datetime.datetime(*parts, tzinfo=UTC)
+def at(year, month, day, hour=0, minute=0):
+    return datetime.datetime(year, month, day, hour, minute, tzinfo=UTC)
 
 
 class TestPromptSize:
@@ -61,9 +61,10 @@ class TestDates:
         )
 
     def test_another_zone_is_converted_to_utc_first(self):
+        # 20:00 in New York is 01:00 UTC on 2027-01-01.
         late_in_new_york = datetime.datetime(
             2026, 12, 31, 20, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=-5))
-        )  # 01:00 UTC on 2027-01-01
+        )
         assert pricing.calculate_cost(
             "gemini-3.6-flash", 1_000_000, 0, at=late_in_new_york
         ) == pytest.approx(1.5)
