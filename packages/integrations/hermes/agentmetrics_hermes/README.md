@@ -1,13 +1,28 @@
 # AgentMetrics for Hermes Agent
 
-Turns every Hermes turn into a trace on your own [AgentMetrics](https://github.com/andalabx/agentmetrics) server. AgentMetrics is a free, open-source (MIT) dashboard for AI agents that you run yourself: it shows what every run did, what it cost, how long it took and where it failed, and alerts you on Slack, Discord, Telegram or email when an agent fails or goes quiet.
+**[AgentMetrics](https://github.com/andalabx/agentmetrics)** is a free, open-source (MIT) dashboard for AI agents that you run yourself, on your own machine or server. For every run it shows what happened, how many tokens and how much money it used, how long it took and where it failed, and it alerts you on Slack, Discord, Telegram or email when an agent fails or goes quiet. Your run data goes to your own server and nowhere else.
+
+**This plugin** sends every Hermes Agent turn to your AgentMetrics server as a trace:
 
 - One **run** per turn (`agent_end`): duration, tokens, cache tokens, steps, status.
 - A **step** for every model request (`chat`), tool call (`execute_tool`) and delegated subagent (`invoke_agent`), nested the way they ran.
 - Built on Hermes's documented observer hooks (`hermes.observer.v1`): `turn_id`, `api_request_id`, `tool_call_id` and the parent/child session ids tie the pieces together.
 - Standard library only. It runs from a plain plugin directory and needs nothing installed into Hermes.
 
+## Quick start
+
+The plugin needs an AgentMetrics server to send to. This sets one up on your machine, makes a send-only key, installs this plugin and checks that a test run arrives:
+
+```bash
+pip install agentmetrics
+agentmetrics setup --agent hermes
+```
+
+Run your agent, and the run appears in the dashboard at `http://localhost:8099`.
+
 ## Install
+
+Already have a server? Make a send-only key under Account, Access keys, then:
 
 ```bash
 hermes plugins install agentmetrics --enable

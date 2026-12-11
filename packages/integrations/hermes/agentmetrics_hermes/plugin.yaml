@@ -2,8 +2,9 @@ name: agentmetrics
 version: "0.3.0"
 requires_hermes: ">=0.23.1"
 description: >
-  Traces for every Hermes turn: one run with its totals, and a step for each model
-  request, tool call and subagent. Sends to your own AgentMetrics server.
+  Sends every Hermes Agent turn to your own AgentMetrics server (a free, open-source
+  dashboard for AI agents): one run with its totals, and a step for each model request,
+  tool call and subagent.
 author: AndaLabX
 homepage: https://github.com/andalabx/agentmetrics
 license: MIT
