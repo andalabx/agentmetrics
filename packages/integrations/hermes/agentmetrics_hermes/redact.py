@@ -1,5 +1,5 @@
 # Scrubbing for anything free-form that leaves the machine (error text, and content when it is
-# turned on). The server scrubs again; this is the first line of defence.
+# turned on). The server scrubs again; this is the first line of defense.
 
 from __future__ import annotations
 

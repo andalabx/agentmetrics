@@ -1,8 +1,6 @@
-# Turns Hermes's observer hooks (`hermes.observer.v1`) into AgentMetrics traces: one user turn is one
-# trace, with a `chat` span per provider request and an `execute_tool` span per tool call; subagents
-# nest under the turn that started them. `agent_end` carries the totals and is the only event counted
-# as a run. Every hook returns None and never raises, because Hermes treats some return values as
-# instructions and a telemetry plugin must never change a run.
+# Turns Hermes's observer hooks (`hermes.observer.v1`) into AgentMetrics traces: one turn is one
+# trace of `chat`, `execute_tool` and subagent spans, and `agent_end` carries the totals. Hooks
+# return None and never raise: Hermes treats some return values as instructions.
 
 from __future__ import annotations
 

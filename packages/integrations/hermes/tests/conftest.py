@@ -60,7 +60,6 @@ def timers() -> Timers:
     return Timers()
 
 
-# Build a collector, optionally with settings changed, and return its hook handlers.
 @pytest.fixture()
 def make(out: FakeTransport, clock: Clock, timers: Timers):
 
