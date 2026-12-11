@@ -191,7 +191,8 @@ Every download is checked before it is used. A file that is malformed, too large
 
 Things to know:
 
-- These are list prices, offered as estimates. They are not your bill. The server charges each model's standard rate, so long-prompt, peak-hour and batch rates in the list are not applied yet.
+- These are list prices, offered as estimates. They are not your bill. The server applies the rate that depends on the prompt size (a long prompt costs more on some models), on the UTC hour and weekday (DeepSeek's peak hours), and on the date (a scheduled price change). Batch, priority and regional rates are not applied, because a run does not say how its tokens were bought.
+- A cost that rests on one reseller's price, an unverified price or an old hand-kept one is marked as an estimate (`price_basis`: `estimate`, shown with a `~` in the dashboard). A price read from the vendor's own page, or confirmed by two sources, is `verified`.
 - A model the list does not price stays unpriced, and the dashboard says so. It is never charged at a similar model's rate.
 - The cost an SDK sends is an estimate. The server replaces it with its own whenever it can price the model.
 - The price data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with the attribution "Prices by ModelPrices, AndaLabX".
