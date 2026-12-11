@@ -1,7 +1,7 @@
 {
   "id": "agentmetrics",
   "name": "AgentMetrics",
-  "description": "Traces for every OpenClaw run: one run with its totals and a step for each model call, tool call and subagent.",
+  "description": "Send every OpenClaw run to AgentMetrics, a free, self-hosted dashboard for AI agents. See each run's tokens, cost, timing, tool calls and errors, and get alerts when an agent fails or goes quiet.",
   "activation": { "onStartup": true },
   "configSchema": {
     "type": "object",
@@ -10,6 +10,7 @@
       "enabled": { "type": "boolean", "default": true, "description": "Set to false to stop sending without uninstalling." },
       "endpoint": { "type": "string", "description": "AgentMetrics server address (default http://localhost:8099)." },
       "apiKey": { "type": "string", "description": "AgentMetrics API key. AGENTMETRICS_API_KEY overrides it." },
+      "allowInsecure": { "type": "boolean", "default": false, "description": "Allow plain http:// to a server outside your local network. Off by default: the API key and run data would travel unencrypted. AGENTMETRICS_ALLOW_INSECURE=1 does the same." },
       "agentId": { "type": "string", "description": "Name shown in AgentMetrics. Defaults to the OpenClaw agent's own id." },
       "environment": { "type": "string", "description": "Optional label such as production." },
       "captureContent": { "type": "boolean", "default": false, "description": "Also send prompts, answers and tool arguments or results (secrets scrubbed). Off by default." },

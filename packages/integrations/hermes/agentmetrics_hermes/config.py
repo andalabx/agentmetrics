@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 from collections.abc import Mapping
@@ -14,8 +15,38 @@ logger = logging.getLogger(__name__)
 DEFAULT_ENDPOINT = "http://localhost:8099"
 
 
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+_PRIVATE_SUFFIXES = (
+    ".localhost",
+    ".local",
+    ".internal",
+    ".lan",
+    ".home.arpa",
+    ".svc",
+    ".cluster.local",
+)
+
+
+# Loopback, private-range and in-network names, where plain HTTP is a normal setup. The same rule
+# as the AgentMetrics SDKs.
+def is_local_host(host: str) -> bool:
+    host = host.lower().strip("[]")
+    if host == "localhost" or host.endswith(_PRIVATE_SUFFIXES):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        # A bare name such as "agentmetrics" is a docker/compose service or an intranet host.
+        return "." not in host
+    # 100.64.0.0/10 is the carrier-grade NAT range that Tailscale-style overlay networks use.
+    return ip.is_loopback or ip.is_private or ip.is_link_local or ip in _CGNAT
+
+
 # The server address, without a trailing slash. Falls back to the default for a bad value.
-def _endpoint(url: str) -> str:
+# Returns None when the address must not be used: it carries a login, or it is plain HTTP to a host
+# outside the local network and allow_insecure is not set. The API key and run data would travel
+# unencrypted, so the plugin sends nothing rather than guess.
+def _endpoint(url: str, allow_insecure: bool = False) -> str | None:
     url = (url or DEFAULT_ENDPOINT).strip().rstrip("/")
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -23,10 +54,24 @@ def _endpoint(url: str) -> str:
             "agentmetrics: endpoint %r is not an http(s) address, using the default", url
         )
         return DEFAULT_ENDPOINT
-    local = parsed.hostname in ("localhost", "127.0.0.1", "::1")
-    if parsed.scheme == "http" and not local:
+    if parsed.username or parsed.password:
         logger.warning(
-            "agentmetrics: %s is plain HTTP to a remote host; the API key and run data are not encrypted",
+            "agentmetrics: the endpoint must not contain a login; set api_key instead. "
+            "Nothing will be sent"
+        )
+        return None
+    if parsed.scheme == "http" and not is_local_host(parsed.hostname):
+        if not allow_insecure:
+            logger.warning(
+                "agentmetrics: refusing plain HTTP to %s, which is outside the local network: "
+                "the API key and run data would not be encrypted. Use https, or set "
+                "allow_insecure (or AGENTMETRICS_ALLOW_INSECURE=1) to override. "
+                "Nothing will be sent",
+                parsed.hostname,
+            )
+            return None
+        logger.warning(
+            "agentmetrics: sending the API key and run data to %s over plain HTTP (allow_insecure)",
             parsed.hostname,
         )
     return url
@@ -73,9 +118,16 @@ class Config:
         agent_id = str(
             environ.get("AGENTMETRICS_AGENT_ID") or raw.get("agent_id") or "hermes"
         ).strip()
+        allow_insecure = (
+            raw.get("allow_insecure") is True or environ.get("AGENTMETRICS_ALLOW_INSECURE") == "1"
+        )
+        endpoint = _endpoint(
+            str(environ.get("AGENTMETRICS_URL") or raw.get("endpoint") or ""), allow_insecure
+        )
         return cls(
-            enabled=bool(raw.get("enabled", True)),
-            endpoint=_endpoint(str(environ.get("AGENTMETRICS_URL") or raw.get("endpoint") or "")),
+            # An address that is refused turns the plugin off, so nothing is sent anywhere.
+            enabled=bool(raw.get("enabled", True)) and endpoint is not None,
+            endpoint=endpoint or DEFAULT_ENDPOINT,
             api_key=str(environ.get("AGENTMETRICS_API_KEY") or raw.get("api_key") or "").strip(),
             agent_id=agent_id[:255] or "hermes",
             environment=str(

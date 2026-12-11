@@ -134,6 +134,75 @@ def test_config_precedence_and_endpoint_checks():
     )
 
 
+class TestPlainHttp:
+    @pytest.mark.parametrize(
+        "host",
+        [
+            "localhost",
+            "127.0.0.1",
+            "[::1]",
+            "192.168.1.20",
+            "10.0.0.5",
+            "172.16.0.9",
+            "100.64.1.2",
+            "169.254.3.4",
+            "agentmetrics",
+            "metrics.local",
+            "am.internal",
+            "am.svc.cluster.local",
+        ],
+    )
+    def test_plain_http_is_fine_inside_the_local_network(self, host):
+        cfg = Config.from_mapping({"endpoint": f"http://{host}:8099", "api_key": "k"}, env={})
+        assert cfg.enabled and cfg.endpoint == f"http://{host}:8099"
+
+    @pytest.mark.parametrize(
+        "url",
+        ["http://am.example.com", "http://8.8.8.8:8099", "http://[2606:4700:4700::1111]:8099"],
+    )
+    def test_plain_http_to_a_remote_host_is_refused_and_nothing_is_sent(self, url, caplog):
+        cfg = Config.from_mapping({"endpoint": url, "api_key": "k"}, env={})
+        assert not cfg.enabled
+        assert cfg.endpoint == "http://localhost:8099"
+        assert "refusing plain HTTP" in caplog.text and "Nothing will be sent" in caplog.text
+
+    def test_https_to_a_remote_host_is_fine(self):
+        cfg = Config.from_mapping({"endpoint": "https://am.example.com", "api_key": "k"}, env={})
+        assert cfg.enabled and cfg.endpoint == "https://am.example.com"
+
+    @pytest.mark.parametrize(
+        "raw,env",
+        [
+            ({"allow_insecure": True}, {}),
+            ({}, {"AGENTMETRICS_ALLOW_INSECURE": "1"}),
+        ],
+    )
+    def test_the_override_allows_it_with_a_warning(self, raw, env, caplog):
+        raw = {**raw, "endpoint": "http://am.example.com", "api_key": "k"}
+        cfg = Config.from_mapping(raw, env=env)
+        assert cfg.enabled and cfg.endpoint == "http://am.example.com"
+        assert "over plain HTTP" in caplog.text
+
+    @pytest.mark.parametrize("value", ["yes", 1, "true", None])
+    def test_only_a_real_true_counts_as_the_override(self, value):
+        raw = {"endpoint": "http://am.example.com", "api_key": "k", "allow_insecure": value}
+        assert not Config.from_mapping(raw, env={}).enabled
+
+    def test_only_the_value_1_counts_in_the_environment(self):
+        raw = {"endpoint": "http://am.example.com", "api_key": "k"}
+        assert not Config.from_mapping(raw, env={"AGENTMETRICS_ALLOW_INSECURE": "true"}).enabled
+
+    def test_a_login_in_the_address_is_refused_even_over_https(self):
+        raw = {"endpoint": "https://user:pw@am.example.com", "api_key": "k"}
+        assert not Config.from_mapping(raw, env={}).enabled
+
+    def test_the_plugin_stays_off_for_a_refused_address(self, monkeypatch):
+        monkeypatch.setenv("AGENTMETRICS_URL", "http://am.example.com")
+        monkeypatch.setenv("AGENTMETRICS_API_KEY", "k")
+        monkeypatch.delenv("AGENTMETRICS_ALLOW_INSECURE", raising=False)
+        assert not Config.from_mapping({}).enabled
+
+
 def test_scrub_and_clean():
     assert scrub("key sk-abcdefghijklmnopqrstuv here") == "key [REDACTED] here"
     assert "hunter2hunter2" not in scrub("password=hunter2hunter2")

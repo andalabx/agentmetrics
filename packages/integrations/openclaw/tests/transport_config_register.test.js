@@ -133,9 +133,97 @@ test("config precedence and endpoint checks", () => {
     loadConfig({ flushIntervalSeconds: -3, maxBatchSize: "x" }, {}).flushIntervalMs,
     200
   );
-  const warnings = [];
-  cleanEndpoint("http://am.example.com", (m) => warnings.push(m));
-  assert.equal(warnings.length, 1);
+});
+
+test("plain HTTP is fine inside the local network", () => {
+  for (const host of [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "192.168.1.20",
+    "10.0.0.5",
+    "172.16.0.9",
+    "100.64.1.2",
+    "169.254.3.4",
+    "agentmetrics",
+    "metrics.local",
+    "am.internal",
+    "am.svc.cluster.local",
+  ]) {
+    const warnings = [];
+    assert.equal(
+      cleanEndpoint(`http://${host}:8099`, (m) => warnings.push(m)),
+      `http://${host}:8099`
+    );
+    assert.deepEqual(warnings, [], host);
+  }
+});
+
+test("plain HTTP to a remote host is refused, and the plugin sends nothing", () => {
+  for (const url of [
+    "http://am.example.com",
+    "http://8.8.8.8:8099",
+    "http://[2606:4700:4700::1111]:8099",
+  ]) {
+    const warnings = [];
+    assert.equal(
+      cleanEndpoint(url, (m) => warnings.push(m)),
+      null,
+      url
+    );
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /refusing plain HTTP.*Nothing will be sent/);
+    const cfg = loadConfig({ endpoint: url, apiKey: "am_test_key_1234567890" }, {});
+    assert.equal(cfg.enabled, false, url);
+    assert.equal(cfg.endpoint, "http://localhost:8099");
+  }
+});
+
+test("https to a remote host is fine, and a login in the address is never", () => {
+  assert.equal(cleanEndpoint("https://am.example.com/"), "https://am.example.com");
+  const cfg = loadConfig({ endpoint: "https://u:p@am.example.com", apiKey: "k" }, {});
+  assert.equal(cfg.enabled, false);
+  assert.equal(cleanEndpoint("http://u:p@localhost:8099"), null);
+});
+
+test("allowInsecure, or AGENTMETRICS_ALLOW_INSECURE=1, allows it with a warning", () => {
+  const url = "http://am.example.com";
+  for (const [raw, env] of [
+    [{ allowInsecure: true }, {}],
+    [{}, { AGENTMETRICS_ALLOW_INSECURE: "1" }],
+  ]) {
+    const warnings = [];
+    const cfg = loadConfig({ ...raw, endpoint: url, apiKey: "k" }, env, (m) => warnings.push(m));
+    assert.equal(cfg.enabled, true);
+    assert.equal(cfg.endpoint, url);
+    assert.match(warnings.join(" "), /over plain HTTP/);
+  }
+});
+
+test("only a real true, or the value 1 in the environment, counts as the override", () => {
+  const raw = { endpoint: "http://am.example.com", apiKey: "k" };
+  for (const value of ["true", "yes", 1, null]) {
+    assert.equal(loadConfig({ ...raw, allowInsecure: value }, {}).enabled, false, String(value));
+  }
+  assert.equal(loadConfig(raw, { AGENTMETRICS_ALLOW_INSECURE: "true" }).enabled, false);
+});
+
+test("register hooks nothing for a refused address", () => {
+  const saved = { ...process.env };
+  delete process.env.AGENTMETRICS_ALLOW_INSECURE;
+  process.env.AGENTMETRICS_URL = "http://am.example.com";
+  try {
+    const api = fakeApi({ apiKey: "am_test_key_1234567890" });
+    plugin.register(api);
+    assert.deepEqual(Object.keys(api.hooks), []);
+    const warned = api.logs.filter(([level]) => level === "warn").map(([, m]) => m);
+    assert.match(warned.join(" "), /refusing plain HTTP/);
+  } finally {
+    for (const key of ["AGENTMETRICS_URL", "AGENTMETRICS_ALLOW_INSECURE"]) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
 });
 
 test("scrub and clean", () => {
@@ -211,6 +299,7 @@ test("the manifest and package describe the same plugin", () => {
   const schemaKeys = Object.keys(manifest.configSchema.properties).sort();
   assert.deepEqual(schemaKeys, [
     "agentId",
+    "allowInsecure",
     "apiKey",
     "captureContent",
     "enabled",

@@ -42,6 +42,8 @@ Restart the gateway or CLI session. `hermes plugins list` should show `agentmetr
 
 `AGENTMETRICS_URL`, `AGENTMETRICS_API_KEY`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file.
 
+**Remote servers need HTTPS.** Plain `http://` is accepted for `localhost`, private-network addresses (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`), Tailscale-style `100.64.x.x` addresses, and bare or `.local`, `.internal`, `.lan` and `.svc` names, the same rule the SDKs use. For any other host the plugin refuses plain HTTP, logs why and sends nothing, because the API key and your run data would travel unencrypted. Use an `https://` address. To override on purpose, set `allow_insecure: true` (or `AGENTMETRICS_ALLOW_INSECURE=1`); the plugin then warns that it is sending in the clear. An address that carries a login (`https://user:pass@host`) is refused too: use `api_key`.
+
 Update with `hermes plugins update agentmetrics` and remove with `hermes plugins remove agentmetrics`.
 
 To install by hand instead, copy the `agentmetrics_hermes` folder to `~/.hermes/plugins/agentmetrics` and add `agentmetrics` under `plugins.enabled`.

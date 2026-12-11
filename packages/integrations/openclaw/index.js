@@ -10,12 +10,12 @@ export default {
   id: "agentmetrics",
   name: "AgentMetrics",
   description:
-    "Traces for every OpenClaw run: one run with its totals and a step for each model call, tool call and subagent.",
+    "Send every OpenClaw run to AgentMetrics, a free, self-hosted dashboard for AI agents. See each run's tokens, cost, timing, tool calls and errors, and get alerts when an agent fails or goes quiet.",
   register(api) {
     const warn = (message) => (api.logger?.warn ?? console.warn)(`agentmetrics: ${message}`);
     const cfg = loadConfig(api.pluginConfig, process.env, warn);
     if (!cfg.enabled) {
-      api.logger?.info?.("agentmetrics: disabled (enabled is false)");
+      api.logger?.info?.("agentmetrics: disabled, nothing will be sent");
       return;
     }
     if (!cfg.apiKey) {

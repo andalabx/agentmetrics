@@ -53,7 +53,10 @@ Restart the gateway (`openclaw gateway restart`), run an agent, and the run appe
 | `captureContent` | `false` | Also send prompts, answers and tool arguments or results (secrets scrubbed, cut to a few thousand characters) |
 | `flushIntervalSeconds`, `maxBatchSize`, `maxQueueSize` | 2, 50, 5000 | Delivery tuning |
 | `heartbeatIntervalSeconds` | 60 | Seconds between "I am alive" signals, which let you [alert when an agent goes quiet](../alerts.md#know-when-an-agent-goes-quiet). `0` turns them off |
+| `allowInsecure` | `false` | Allow plain `http://` to a server outside your local network (see below) |
 | `enabled` | `true` | Set `false` to stop sending without uninstalling |
+
+**Remote servers need HTTPS.** Plain `http://` is accepted for `localhost`, private-network addresses (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`), Tailscale-style `100.64.x.x` addresses, and bare or `.local`, `.internal`, `.lan` and `.svc` names, the same rule the SDKs use. For any other host the plugin refuses plain HTTP, logs why and sends nothing, because the API key and your run data would travel unencrypted. Use an `https://` address. To override on purpose, set `allowInsecure: true` or `AGENTMETRICS_ALLOW_INSECURE=1`; the plugin then warns that it is sending in the clear. An address that carries a login (`https://user:pass@host`) is refused too: use `apiKey`.
 
 The plugin sends a heartbeat for each agent it sees (`heartbeatIntervalSeconds`), and a final one when the gateway stops cleanly, so AgentMetrics can [tell a quiet agent from a dead one](../alerts.md#know-when-an-agent-goes-quiet).
 

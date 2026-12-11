@@ -2,8 +2,46 @@
 
 export const DEFAULT_ENDPOINT = "http://localhost:8099";
 
+const PRIVATE_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".internal",
+  ".lan",
+  ".home.arpa",
+  ".svc",
+  ".cluster.local",
+];
+
+// Loopback, private-range and in-network names, where plain HTTP is a normal setup. The same rule
+// as the AgentMetrics SDKs.
+export function isLocalHost(rawHost) {
+  const host = String(rawHost)
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "");
+  if (host === "localhost" || PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true;
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return (
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      // 100.64.0.0/10 is the carrier-grade NAT range that Tailscale-style overlay networks use.
+      (a === 100 && b >= 64 && b <= 127)
+    );
+  }
+  if (host.includes(":")) return host === "::1" || /^f[cd]/.test(host) || host.startsWith("fe80:");
+  // A bare name such as "agentmetrics" is a docker/compose service or an intranet host.
+  return !host.includes(".");
+}
+
 // The server address without a trailing slash, or the default (with a warning) for a bad value.
-export function cleanEndpoint(value, warn = () => {}) {
+// Returns null when the address must not be used: it carries a login, or it is plain HTTP to a host
+// outside the local network and allowInsecure is not set. The API key and run data would travel
+// unencrypted, so the plugin sends nothing rather than guess.
+export function cleanEndpoint(value, warn = () => {}, allowInsecure = false) {
   const text = String(value || DEFAULT_ENDPOINT)
     .trim()
     .replace(/\/+$/, "");
@@ -18,11 +56,18 @@ export function cleanEndpoint(value, warn = () => {}) {
     warn(`endpoint "${text}" is not http(s), using ${DEFAULT_ENDPOINT}`);
     return DEFAULT_ENDPOINT;
   }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (url.protocol === "http:" && !local) {
-    warn(
-      `${url.hostname} is plain HTTP to a remote host; the API key and run data are not encrypted`
-    );
+  if (url.username || url.password) {
+    warn("endpoint must not contain a login; set apiKey instead. Nothing will be sent");
+    return null;
+  }
+  if (url.protocol === "http:" && !isLocalHost(url.hostname)) {
+    if (!allowInsecure) {
+      warn(
+        `refusing plain HTTP to ${url.hostname}, which is outside the local network: the API key and run data would not be encrypted. Use https, or set allowInsecure (or AGENTMETRICS_ALLOW_INSECURE=1) to override. Nothing will be sent`
+      );
+      return null;
+    }
+    warn(`sending the API key and run data to ${url.hostname} over plain HTTP (allowInsecure)`);
   }
   return text;
 }
@@ -49,9 +94,12 @@ export function loadConfig(raw, env = process.env, warn = () => {}) {
   const agentId = String(env.AGENTMETRICS_AGENT_ID || cfg.agentId || "")
     .trim()
     .slice(0, 255);
+  const allowInsecure = cfg.allowInsecure === true || env.AGENTMETRICS_ALLOW_INSECURE === "1";
+  const endpoint = cleanEndpoint(env.AGENTMETRICS_URL || cfg.endpoint, warn, allowInsecure);
   return {
-    enabled: cfg.enabled !== false,
-    endpoint: cleanEndpoint(env.AGENTMETRICS_URL || cfg.endpoint, warn),
+    // An address that is refused turns the plugin off, so nothing is sent anywhere.
+    enabled: cfg.enabled !== false && endpoint !== null,
+    endpoint: endpoint ?? DEFAULT_ENDPOINT,
     apiKey: String(env.AGENTMETRICS_API_KEY || cfg.apiKey || "").trim(),
     // Empty means "use the OpenClaw agent's own id".
     agentId,

@@ -48,7 +48,7 @@ def register(ctx: Any) -> None:
     handlers: dict[str, Any] = dict.fromkeys(_HOOKS, _ignore)
     transport: Transport | None = None
     if not cfg.enabled:
-        logger.info("agentmetrics: disabled (plugins.agentmetrics.enabled is false)")
+        logger.info("agentmetrics: disabled, nothing will be sent")
     elif not cfg.api_key:
         logger.warning(
             "agentmetrics: no API key; set plugins.agentmetrics.api_key or AGENTMETRICS_API_KEY"
