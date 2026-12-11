@@ -21,7 +21,7 @@ def trace_id() -> str | None:
     return _client.trace_id
 
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 __all__ = [
     "configure",
     "flush",

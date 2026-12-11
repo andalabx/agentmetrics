@@ -18,6 +18,7 @@
   "files": [
     "dist",
     "bin",
+    "!bin/*.test.js",
     "README.md"
   ],
   "scripts": {
