@@ -4,7 +4,6 @@ import { logWarn } from "./log";
 import { Otel, otelEnabled, type Library } from "./otel";
 import { VERSION } from "./version";
 import type { AgentEndEvent } from "@agentmetrics/core";
-import { estimateCost } from "@agentmetrics/core";
 
 export interface AgentMetricsOptions {
   apiKey?: string;
@@ -607,13 +606,6 @@ export class AgentMetrics {
         const durationMs = _roundMs(performance.now() - start);
         const toolNames = [...new Set(ctx.tools.map((t) => t.name))];
         const toolErrors = ctx.tools.filter((t) => t.status === "failed").length;
-        const est = estimateCost(
-          ctx.model,
-          ctx.inputTokens,
-          ctx.outputTokens,
-          ctx.cacheReadTokens,
-          ctx.cacheWriteTokens
-        );
         const event: AgentEndEvent = {
           event_id: _randomUUID(),
           trace_id: ctx.traceId,
@@ -636,7 +628,6 @@ export class AgentMetrics {
           ...(ctx.cacheReadTokens ? { cache_read_tokens: ctx.cacheReadTokens } : {}),
           ...(ctx.cacheWriteTokens ? { cache_write_tokens: ctx.cacheWriteTokens } : {}),
           ...(ctx.llmCalls ? { llm_calls: ctx.llmCalls } : {}),
-          ...(est != null ? { estimated_cost_usd: est } : {}),
         };
         const meta: Record<string, unknown> = { ...(opts.metadata ?? {}) };
         if (ctx.steps.length) {

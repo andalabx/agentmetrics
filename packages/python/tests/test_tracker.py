@@ -243,7 +243,7 @@ class TestTokens:
         assert run["model"] == "gpt-4o" and run["llm_calls"] == 2
         assert run["input_tokens"] == 150 and run["output_tokens"] == 30
         assert run["cache_read_tokens"] == 30 and run["cache_write_tokens"] == 5
-        assert run["estimated_cost_usd"] > 0
+        assert "estimated_cost_usd" not in run
 
     def test_a_model_call_outside_a_run_is_ignored(self, t):
         t._on_llm_response("gpt-4o", 1, 1)

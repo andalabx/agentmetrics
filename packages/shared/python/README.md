@@ -27,6 +27,8 @@ estimate_cost("claude-opus-5", input_tokens=12_000, output_tokens=800)  # USD, o
 
 Prices are in US dollars per million tokens and come from each vendor's own pricing page. The table says which page and when it was checked, and `PRICE_TABLE_UPDATED` in `agentmetrics_shared.pricing` holds the date of the last full check. A model the table does not know returns `None` instead of a guess (if LiteLLM is installed it is asked next). A variant with a different price (a `-mini`, `-image` or `-codex` model that is not listed) is also unpriced rather than charged at its parent's rate.
 
+**This table is frozen.** AgentMetrics no longer uses it: the SDKs send token counts and the server prices runs from the [ModelPrices](https://modelprices.andalabx.com) list, which it keeps current. The table stays for code that calls `estimate_cost()` directly, is not updated any more (last checked 2026-12-08) and may be removed in a future major version. For current prices use ModelPrices.
+
 Prices change, and a few are time-limited. Register your own with `agentmetrics_shared.pricing.register_prices()` or pass `cost_overrides` to `estimate_cost()`; both take priority over the built-in table.
 
 ---

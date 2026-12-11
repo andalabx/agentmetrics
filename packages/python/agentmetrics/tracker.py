@@ -15,7 +15,6 @@ from contextvars import ContextVar
 from typing import Any, ClassVar, Literal
 
 from agentmetrics_shared import AgentEndEvent
-from agentmetrics_shared import estimate_cost as _shared_estimate_cost
 
 from agentmetrics.connection import resolve
 from agentmetrics.http_client import HttpClient
@@ -1244,16 +1243,6 @@ class Tracker:
                 ev.cache_read_tokens = cr
             if cw:
                 ev.cache_write_tokens = cw
-            ev.estimated_cost_usd = (
-                _shared_estimate_cost(
-                    ev.model or "",
-                    ev.input_tokens,
-                    ev.output_tokens,
-                    ev.cache_read_tokens,
-                    ev.cache_write_tokens,
-                )
-                or None
-            )
 
         meta: dict[str, Any] = {}
         if self._environment:
