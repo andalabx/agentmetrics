@@ -8,6 +8,7 @@ import json
 import logging
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -15,6 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import IS_SQLITE
+from app.db_compat import timestamp_bound
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +73,36 @@ def run_monthly_aggregation(db: Session) -> None:
         logger.error("[aggregation] Monthly aggregation failed: %s", exc, exc_info=True)
 
 
+# Redo the hourly totals for these hours, newest first, for example after earlier runs were given a
+# cost. The current hour is left for the normal job, and no more than MAX_REDONE_HOURS are redone.
+MAX_REDONE_HOURS = 24 * 45
+
+
+def reaggregate_hours(db: Session, hours: Iterable[datetime]) -> int:
+    this_hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    wanted = sorted(
+        {h.replace(tzinfo=UTC) if h.tzinfo is None else h.astimezone(UTC) for h in hours},
+        reverse=True,
+    )
+    done = 0
+    for hour_start in wanted[:MAX_REDONE_HOURS]:
+        hour_start = hour_start.replace(minute=0, second=0, microsecond=0)
+        if hour_start >= this_hour:
+            continue
+        hour_end = hour_start + timedelta(hours=1)
+        if IS_SQLITE:
+            _aggregate_hour_sqlite(db, hour_start, hour_end)
+        else:
+            _aggregate_metrics_hourly_postgres(
+                db,
+                f"'{hour_start.isoformat()}'::timestamptz",
+                f"'{hour_end.isoformat()}'::timestamptz",
+            )
+        db.commit()
+        done += 1
+    return done
+
+
 # On startup, fill any hours in the last N hours that have events but no
 # metrics_hourly row.  Ensures dashboards show correct data after downtime.
 def backfill_missing_hours(db: Session, lookback_hours: int = 48) -> None:
@@ -90,10 +122,14 @@ def backfill_missing_hours(db: Session, lookback_hours: int = 48) -> None:
                     SELECT 1 FROM events
                     WHERE timestamp >= :h_start AND timestamp < :h_end
                 ) AND NOT EXISTS (
-                    SELECT 1 FROM metrics_hourly WHERE hour = :h_start
+                    SELECT 1 FROM metrics_hourly WHERE hour = :h_hour
                 )
             """),
-                {"h_start": hour_start, "h_end": hour_end},
+                {
+                    "h_start": timestamp_bound(hour_start),
+                    "h_end": timestamp_bound(hour_end),
+                    "h_hour": hour_start,
+                },
             ).scalar()
 
             if needs_fill:
@@ -125,7 +161,8 @@ def _aggregate_hour_sqlite(db: Session, hour_start: datetime, hour_end: datetime
           AND timestamp <  :h_end
           AND kind = 'run'
     """),
-        {"h_start": hour_start, "h_end": hour_end},
+        # SQLite stores event times as "YYYY-MM-DD HH:MM:SS", so the bounds must be written the same way.
+        {"h_start": timestamp_bound(hour_start), "h_end": timestamp_bound(hour_end)},
     ).fetchall()
 
     if not rows:
