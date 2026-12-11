@@ -224,7 +224,7 @@ agentmetrics-server --open    # open the dashboard in a browser on startup
 
 ## Architecture
 
-AgentMetrics is three components: your instrumented agents post events and OpenTelemetry spans to the API over HTTP, the API stores them in SQLite or PostgreSQL, the dashboard reads from the API, and nothing ever leaves your network.
+AgentMetrics is three components: your instrumented agents post events and OpenTelemetry spans to the API over HTTP, the API stores them in SQLite or PostgreSQL, the dashboard reads from the API, and your runs never leave your network. The one outbound request is a daily download of the public [ModelPrices](https://modelprices.andalabx.com) list, which carries no run data; set `AGENTMETRICS_PRICE_SOURCE=off` to stop it (see [Model prices](docs/self-hosting.md#model-prices)).
 
 ```
 ┌──────────────────────────────────────────────┐

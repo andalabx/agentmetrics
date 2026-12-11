@@ -171,6 +171,31 @@ AgentMetrics stores metadata about runs: agent names and ids, models, token coun
 
 Because anyone can put personal data in a run name or in metadata, treat the database as holding whatever your agents send. To keep personal data out, pass a `scrub_fn` to the Python SDK's `configure()`, which sees a run's details and the text of any error before they leave the process. Prompts and answers are never sent: the SDKs hide them before sending. Delete a single agent and its runs with `DELETE /v1/agents/{id}`, or let old events expire with [`AGENTMETRICS_RETENTION_DAYS`](#data-retention). Access keys are stored only as hashes.
 
+## Model prices
+
+The server works out what each run cost from the model name and token counts, using a price list. The list comes from [ModelPrices](https://modelprices.andalabx.com), a public list of what AI models cost, with the vendor page and the date each price was checked. A copy is bundled with every release, so costs work offline.
+
+By default the server also keeps its copy current:
+
+- **Once a day**, at 02:40 UTC, and at startup if the saved copy is more than a day old, it downloads the latest list.
+- **When a run arrives for a model it has no price for**, it downloads the list again (at most once an hour), so a model released yesterday is priced without waiting for a new AgentMetrics release. Runs recorded earlier without a cost for that model are given one.
+
+The request is a plain `GET` of one file, `https://modelprices.andalabx.com/data/dataset.json`. It carries no run data, no model names and no keys, and its `User-Agent` is the generic `price-refresh/1.0`. As with any web request, the other side can see your server's IP address.
+
+Every download is checked before it is used. A file that is malformed, too large, incomplete or older than the prices already in use is ignored. A model whose price moved by more than 10 times, or to or from zero, keeps its old price and is logged as a warning, so one bad value cannot rewrite your costs overnight. If the download fails, nothing changes and the server tries again later. The prices in use are saved as `prices.json` next to the SQLite database (or in the user data directory with PostgreSQL), so a restart keeps them.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `AGENTMETRICS_PRICE_SOURCE` | `modelprices` | `off` never contacts anyone: costs use the list bundled with the release. |
+| `AGENTMETRICS_PRICE_URL` | the ModelPrices address above | Download from your own mirror instead. HTTPS only (plain HTTP is accepted for `localhost`). |
+
+Things to know:
+
+- These are list prices, offered as estimates. They are not your bill. The server charges each model's standard rate, so long-prompt, peak-hour and batch rates in the list are not applied yet.
+- A model the list does not price stays unpriced, and the dashboard says so. It is never charged at a similar model's rate.
+- The cost an SDK sends is an estimate. The server replaces it with its own whenever it can price the model.
+- The price data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with the attribution "Prices by ModelPrices, AndaLabX".
+
 ## Rate limits and several workers
 
 The server accepts up to 600 events a minute for the workspace, and a batch counts each event. The counter lives in the server process, so it resets on restart, and with several workers each one counts for itself (the limit is then 600 times the number of workers). It is a guard against a runaway agent, not a quota; for a hard limit put one at your reverse proxy.
