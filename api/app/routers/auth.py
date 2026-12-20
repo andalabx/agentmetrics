@@ -11,6 +11,7 @@ from app.deps import get_current_org_from_api_key
 from app.models.organization import Organization
 from app.schemas.auth import OrgResponse, RotateKeyResponse, UpdateOrgRequest
 from app.services import audit_log
+from app.services.key_file import refresh_key_file
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -66,4 +67,5 @@ def rotate_key(
     org.sdk_key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
     audit_log.record(db, org, "api_key.rotated", "organization", str(org.id), None, request)
     db.commit()
+    refresh_key_file(raw_key)
     return RotateKeyResponse(api_key=raw_key)

@@ -167,6 +167,46 @@ Rotate the key when it may have leaked, or on a schedule. The old key stops work
 
 3. Put the new key everywhere the old one was used: your SDK configuration, the Hermes and OpenClaw plugin settings, and the dashboard sign-in. Access keys you made under **Account** are separate and keep working.
 
+## If you lose the main key
+
+The server keeps only a hash of the key, so it cannot show a lost key again. Try these in order.
+
+1. **Read the saved copy.** The first key is also saved in a file on the machine that runs the server:
+
+   ```bash
+   cat ~/.config/agentmetrics/initial_api_key
+   ```
+
+   On Windows PowerShell, use `Get-Content $HOME\.config\agentmetrics\initial_api_key`. With Docker, the first start also printed it in the `api` container's log: `docker compose logs api | grep "am_"`.
+
+2. **Rotate with another full-access key.** If you made an access key with the **Full access** scope under **Account**, it can rotate the main key, as in [Rotating the API Key](#rotating-the-api-key). A read-only or send-only key cannot.
+
+3. **Reset it on the server.** Run this on the machine that hosts the server:
+
+   ```bash
+   agentmetrics-server reset-key
+   ```
+
+   It shows which database it will change and asks you to confirm. It then prints a new key once and saves it to the key file. The old key stops working at once. The dashboard needs the new key to sign in, and so do agents and plugins that used the old one.
+
+   With Docker, run it inside the container:
+
+   ```bash
+   docker compose exec api python cli.py reset-key
+   ```
+
+The reset can only be done on the server, never over the network. A web address that anyone could call to reset the key would let anyone take the server over. Having access to the machine and its database is what shows that you own it.
+
+Options:
+
+| Option | Does |
+| --- | --- |
+| `--yes` | Skips the question, for scripts. Without it, the command refuses to run when it is not in a terminal |
+| `--revoke-access-keys` | Also revokes every access key made under **Account**. Use it when the old key may have leaked |
+| `--db URL` | The database to reset, if your server uses one other than the default |
+
+Every reset is recorded in the audit log as `api_key.reset`.
+
 ## Upgrading
 
 1. Update the server:

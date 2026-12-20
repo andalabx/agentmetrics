@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# AgentMetrics server command. With no arguments it serves in the foreground; `install`,
-# `uninstall`, `start`, `stop`, `restart` and `status` manage it as an OS service.
+# AgentMetrics server command. With no arguments it serves in the foreground; `reset-key` replaces a
+# lost main key; `install`, `uninstall`, `start`, `stop`, `restart` and `status` manage an OS service.
 
 import os
 import sys
@@ -49,6 +49,88 @@ def _do_serve(host: str, port: int, db: str | None, open_browser: bool) -> None:
     uvicorn.run("app.main:app", host=host, port=port, reload=False)
 
 
+# Exit codes: 0 done, 1 could not or declined, 2 needs a person at a terminal (or --yes).
+def _do_reset_key(db_url: str | None, assume_yes: bool, revoke_access_keys: bool) -> int:
+    if db_url:
+        os.environ["DATABASE_URL"] = db_url
+
+    from app.config import settings
+
+    shown = _masked_url(settings.DATABASE_URL)
+    print(f"\n  Database : {shown}", file=sys.stderr)
+    print(
+        "  This replaces the main key. The current one stops working at once, so every agent",
+        file=sys.stderr,
+    )
+    print("  and the dashboard sign-in that use it need the new key.", file=sys.stderr)
+    if revoke_access_keys:
+        print("  Every access key made under Account is revoked too.", file=sys.stderr)
+    else:
+        print(
+            "  Access keys made under Account are not changed (add --revoke-access-keys to revoke them).",
+            file=sys.stderr,
+        )
+    print("", file=sys.stderr)
+
+    if not assume_yes:
+        # Never wait for an answer that cannot come, for example in a script or a container.
+        if not sys.stdin.isatty():
+            print(
+                "  This is not a terminal, so nothing was changed. Add --yes to confirm.",
+                file=sys.stderr,
+            )
+            return 2
+        # Some systems call a closed or empty input a terminal; no answer is the same as "no".
+        try:
+            answer = input("  Continue? [y/N] ")
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+            print("", file=sys.stderr)
+        if answer.strip().lower() not in ("y", "yes"):
+            print("  Nothing was changed.", file=sys.stderr)
+            return 1
+
+    from app.database import SessionLocal
+    from app.services.key_file import write_key_file
+    from app.services.key_reset import NoWorkspaceError, reset_main_key
+
+    db = SessionLocal()
+    try:
+        raw_key, revoked = reset_main_key(db, revoke_access_keys=revoke_access_keys)
+    except NoWorkspaceError:
+        print(
+            "  This database has no workspace yet. Start the server once so it creates one,",
+            file=sys.stderr,
+        )
+        print("  or point --db at the database your server uses.", file=sys.stderr)
+        return 1
+    except Exception as error:
+        db.rollback()
+        print(f"  Could not reset the key in {shown}: {error}", file=sys.stderr)
+        print(
+            "  Check that --db (or DATABASE_URL) names the database your server uses.",
+            file=sys.stderr,
+        )
+        return 1
+    finally:
+        db.close()
+
+    key_file = write_key_file(raw_key)
+    sep = "=" * 60
+    print(f"\n{sep}", file=sys.stderr)
+    print("  The main key was reset", file=sys.stderr)
+    print("", file=sys.stderr)
+    print(f"  New key   : {raw_key}", file=sys.stderr)
+    if key_file:
+        print(f"  Key saved : {key_file}", file=sys.stderr)
+    else:
+        print("  ^ Save this key. It is shown only once.", file=sys.stderr)
+    if revoked:
+        print(f"  Revoked   : {revoked} access key(s)", file=sys.stderr)
+    print(f"{sep}\n", file=sys.stderr)
+    return 0
+
+
 def serve() -> None:
     import argparse
 
@@ -74,7 +156,21 @@ def serve() -> None:
         dest="open_browser",
         help="Open the dashboard in a browser after starting",
     )
+    sub = parser.add_subparsers(dest="command", metavar="COMMAND")
+    reset = sub.add_parser(
+        "reset-key",
+        help="Replace a lost main key (run on the machine that hosts the server)",
+    )
+    reset.add_argument("--db", default=None, metavar="URL", dest="reset_db", help="Database URL")
+    reset.add_argument("-y", "--yes", action="store_true", help="Do not ask for confirmation")
+    reset.add_argument(
+        "--revoke-access-keys",
+        action="store_true",
+        help="Also revoke every access key made under Account",
+    )
     args = parser.parse_args()
+    if args.command == "reset-key":
+        sys.exit(_do_reset_key(args.reset_db, args.yes, args.revoke_access_keys))
     _do_serve(args.host, args.port, args.db, args.open_browser)
 
 

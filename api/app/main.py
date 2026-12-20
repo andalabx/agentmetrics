@@ -396,30 +396,10 @@ def _provision_default_org() -> None:
 
 
 def _print_key_banner(raw_key: str) -> None:
-    import pathlib
+    from app.services.key_file import write_key_file
 
     sep = "=" * 60
-    key_file: pathlib.Path | None = None
-    try:
-        # AGENTMETRICS_KEY_FILE overrides the location; set it to an empty string to skip
-        # writing the file (tests do this so they never touch the real key).
-        override = os.environ.get("AGENTMETRICS_KEY_FILE")
-        if override == "":
-            raise OSError("key file disabled")
-        key_file = (
-            pathlib.Path(override)
-            if override
-            else pathlib.Path.home() / ".config" / "agentmetrics" / "initial_api_key"
-        )
-        key_file.parent.mkdir(parents=True, exist_ok=True)
-        key_file.write_text(raw_key + "\n")
-        try:
-            key_file.chmod(0o600)
-        except OSError:
-            # best-effort; write succeeded, permissions may vary on some systems
-            pass
-    except OSError:
-        key_file = None
+    key_file = write_key_file(raw_key)
 
     print(f"\n{sep}", file=sys.stderr, flush=True)
     print("  AgentMetrics is ready", file=sys.stderr, flush=True)
