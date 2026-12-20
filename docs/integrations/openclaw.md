@@ -4,43 +4,53 @@ Traces every OpenClaw run on your own AgentMetrics server: one run with its tota
 
 ## Install
 
-The easy way: `agentmetrics setup --agent openclaw`. It installs the plugin if it is missing, merges its entry into `openclaw.json` (after a backup) with a send-only key, and restarts the gateway. See [Set up AgentMetrics](../setup.md). By hand:
+You need OpenClaw and an AgentMetrics server to send to. The easy way does every step below for you: `agentmetrics setup --agent openclaw`. It installs the plugin if it is missing, merges its entry into `openclaw.json` (after a backup) with a send-only key, and restarts the gateway. See [Set up AgentMetrics](../setup.md).
 
-Install it from ClawHub. `--accept-capabilities` accepts the hooks the plugin declares (the plugin is plain JavaScript: no build step, no dependencies):
+To do it by hand:
 
-```bash
-openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities
-```
+1. Install the plugin from ClawHub. `--accept-capabilities` accepts the hooks the plugin declares (the plugin is plain JavaScript: no build step, no dependencies):
 
-The same plugin is on npm as `agentmetrics-openclaw`. OpenClaw treats a source outside ClawHub as unreviewed, so that route also needs `--force`:
+   ```bash
+   openclaw plugins install clawhub:@andalabx/agentmetrics --accept-capabilities
+   ```
 
-```bash
-openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities
-```
+   The same plugin is on npm as `agentmetrics-openclaw`. OpenClaw treats a source outside ClawHub as unreviewed, so that route also needs `--force`:
 
-Enable it in `~/.openclaw/openclaw.json`:
+   ```bash
+   openclaw plugins install npm:agentmetrics-openclaw --force --accept-capabilities
+   ```
 
-```json
-{
-  "plugins": {
-    "entries": {
-      "agentmetrics": {
-        "enabled": true,
-        "hooks": { "allowConversationAccess": true },
-        "config": {
-          "endpoint": "http://localhost:8099",
-          "apiKey": "am_your_key",
-          "agentId": "my-agent"
-        }
-      }
-    }
-  }
-}
-```
+2. Make a send-only key on your AgentMetrics server under **Account**, then **Access keys**, and copy it.
 
-`allowConversationAccess` is required. OpenClaw only delivers `agent_end` and the token usage (`llm_output`) to plugins that have it. Without it the plugin still loads and still sends model and tool steps, but no run ever appears, because OpenClaw withholds the end-of-run event. The plugin logs a warning at startup when the grant is missing, and OpenClaw logs each blocked hook.
+3. Add the plugin's entry to `~/.openclaw/openclaw.json`, with your server address and the key from step 2:
 
-Restart the gateway (`openclaw gateway restart`), run an agent, and the run appears under **Traces**.
+   ```json
+   {
+     "plugins": {
+       "entries": {
+         "agentmetrics": {
+           "enabled": true,
+           "hooks": { "allowConversationAccess": true },
+           "config": {
+             "endpoint": "http://localhost:8099",
+             "apiKey": "am_your_key",
+             "agentId": "my-agent"
+           }
+         }
+       }
+     }
+   }
+   ```
+
+   `allowConversationAccess` is required. OpenClaw only delivers `agent_end` and the token usage (`llm_output`) to plugins that have it. Without it the plugin still loads and still sends model and tool steps, but no run ever appears, because OpenClaw withholds the end-of-run event. The plugin logs a warning at startup when the grant is missing.
+
+4. Restart the gateway:
+
+   ```bash
+   openclaw gateway restart
+   ```
+
+5. Run an agent in OpenClaw, then open **Traces** in the AgentMetrics dashboard: the run appears within a few seconds.
 
 ## Settings
 

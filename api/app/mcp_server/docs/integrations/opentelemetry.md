@@ -4,30 +4,40 @@ AgentMetrics accepts OpenTelemetry traces, so LangChain, OpenAI Agents, Anthropi
 
 ## Connect
 
-`agentmetrics setup --agent otel` makes a send-only key and prints the endpoint and header to use. See [Set up AgentMetrics](../setup.md). By hand, install the exporter, then point it at your server:
+You need an AgentMetrics server and a send-only key. `agentmetrics setup --agent otel` makes the key and prints the endpoint and header to use, so you can skip step 1. See [Set up AgentMetrics](../setup.md).
 
-```bash
-pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
+1. Make a send-only key on your server under **Account**, then **Access keys**, and copy it.
 
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:8099
-export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
-```
+2. Install the OpenTelemetry exporter in the environment your agent runs in:
 
-Turn tracing on once at startup:
+   ```bash
+   pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
+   ```
 
-```python
-from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
+3. Point the exporter at your server, in the environment your agent runs in:
 
-provider = TracerProvider(resource=Resource.create({"service.name": "my-agent"}))
-provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
-trace.set_tracer_provider(provider)
-```
+   ```bash
+   export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:8099
+   export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=am_your_key"
+   ```
 
-Then instrument your framework (below). The endpoint is `POST /v1/traces`, with protobuf or JSON bodies; gzip is accepted.
+4. Turn tracing on once at startup, before your framework runs:
+
+   ```python
+   from opentelemetry import trace
+   from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+   from opentelemetry.sdk.resources import Resource
+   from opentelemetry.sdk.trace import TracerProvider
+   from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+   provider = TracerProvider(resource=Resource.create({"service.name": "my-agent"}))
+   provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+   trace.set_tracer_provider(provider)
+   ```
+
+5. Instrument your framework with the instrumentor in the table below, then run your agent. The run appears under **Traces** in the dashboard.
+
+The endpoint is `POST /v1/traces`, with protobuf or JSON bodies; gzip is accepted.
 
 The agent appears under its `service.name`. Set the resource attribute `agentmetrics.agent_id` to use a different name.
 

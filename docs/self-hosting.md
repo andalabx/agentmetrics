@@ -14,40 +14,66 @@ The quickest route on one machine is `pip install agentmetrics && agentmetrics s
 
 ## Quick Start (SQLite, single machine)
 
-```bash
-pip install agentmetrics-server
-agentmetrics-server
-```
+1. Install the server:
 
-On first run, the server prints a one-time API key to stderr and saves it to `~/.config/agentmetrics/initial_api_key`:
+   ```bash
+   pip install agentmetrics-server
+   ```
 
-```
-============================================================
-  AgentMetrics is ready
-  Dashboard : http://localhost:8099
+2. Start it. It runs in the foreground, so keep this terminal open (to have it start by itself, see [Running as a System Service](#running-as-a-system-service)):
 
-  API Key   : am_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-  Key saved : ~/.config/agentmetrics/initial_api_key
-============================================================
-```
+   ```bash
+   agentmetrics-server
+   ```
 
-Open the dashboard at `http://localhost:8099`, which the server serves itself, paste the key, and you're done. (With Docker Compose the dashboard is a separate container on `:3099`.)
+3. Copy your key. On first run the server prints a one-time API key to stderr and saves it to `~/.config/agentmetrics/initial_api_key`:
+
+   ```
+   ============================================================
+     AgentMetrics is ready
+     Dashboard : http://localhost:8099
+
+     API Key   : am_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+     Key saved : ~/.config/agentmetrics/initial_api_key
+   ============================================================
+   ```
+
+4. Open the dashboard at `http://localhost:8099`, which the server serves itself, and paste the key. (With Docker Compose the dashboard is a separate container on `:3099`.)
+
+5. Connect your agents with a key that can do less than this one: see [Access keys](#access-keys).
 
 The database is stored at `~/.local/share/agentmetrics/agentmetrics.db` (Linux/macOS) or `%APPDATA%\agentmetrics\agentmetrics.db` (Windows).
 
 ## Docker Compose (Recommended for Production)
 
-```bash
-git clone https://github.com/andalabx/agentmetrics
-cd agentmetrics
-docker compose up -d
-```
+You need Git and Docker with Compose v2 (`docker compose version` should print a version).
 
-The API key is printed to the `api` container's stderr on first start:
+1. Get the code:
 
-```bash
-docker compose logs api | grep "am_"
-```
+   ```bash
+   git clone https://github.com/andalabx/agentmetrics
+   cd agentmetrics
+   ```
+
+2. Start the server, the dashboard and the database in the background:
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. Check that every container is running. `docker compose ps` should list the `api` container with a status of `running` (or `healthy`):
+
+   ```bash
+   docker compose ps
+   ```
+
+4. Find your key. It is printed to the `api` container's stderr on first start:
+
+   ```bash
+   docker compose logs api | grep "am_"
+   ```
+
+5. Open the dashboard at `http://localhost:3099` and paste the key. The API is at `http://localhost:8099`.
 
 ### Configuration
 
@@ -70,35 +96,57 @@ bind_host=0.0.0.0
 
 ## Running as a System Service
 
-The `agentmetrics` command comes with the Python package, not the server package, so install it first:
+A service starts the server by itself when the machine starts and restarts it if it stops. The `agentmetrics` command comes with the Python package, not the server package, so install both first:
 
 ```bash
-pip install agentmetrics
+pip install agentmetrics agentmetrics-server
 ```
 
 ### Linux (systemd)
 
-```bash
-agentmetrics install
-sudo systemctl enable --now agentmetrics
-```
+1. Write the service file:
 
-The service file is written to `/etc/systemd/system/agentmetrics.service`.
+   ```bash
+   agentmetrics install
+   ```
+
+   It is written to `/etc/systemd/system/agentmetrics.service`.
+
+2. Start it now and on every boot:
+
+   ```bash
+   sudo systemctl enable --now agentmetrics
+   ```
+
+3. Check it: `systemctl status agentmetrics` should say `active (running)`.
 
 ### macOS (launchd)
 
-```bash
-agentmetrics install
-launchctl load ~/Library/LaunchAgents/com.andalabx.agentmetrics.plist
-```
+1. Write the launch agent:
+
+   ```bash
+   agentmetrics install
+   ```
+
+2. Load it:
+
+   ```bash
+   launchctl load ~/Library/LaunchAgents/com.andalabx.agentmetrics.plist
+   ```
+
+3. Check it: open `http://localhost:8099`.
 
 ### Windows (Task Scheduler)
 
-```bash
-agentmetrics install
-```
+1. Register the task:
 
-The service is registered as a Task Scheduler task named `AgentMetrics` that runs at logon. The startup script is written to `%APPDATA%\agentmetrics\start.bat` with permissions restricted to the current user.
+   ```bash
+   agentmetrics install
+   ```
+
+   The service is registered as a Task Scheduler task named `AgentMetrics` that runs at logon. The startup script is written to `%APPDATA%\agentmetrics\start.bat` with permissions restricted to the current user.
+
+2. Check it: sign out and back in, then open `http://localhost:8099`.
 
 ## Access keys
 
@@ -106,26 +154,46 @@ The key printed on first start can do everything. For an agent you connect, or a
 
 ## Rotating the API Key
 
-```bash
-curl -X POST http://localhost:8099/v1/auth/rotate-key \
-  -H "Authorization: Bearer am_old_key"
-```
+Rotate the key when it may have leaked, or on a schedule. The old key stops working as soon as you do.
 
-The response contains the new raw key. Update all SDK configurations with the new key.
+1. Ask the server for a new key, using the old one:
+
+   ```bash
+   curl -X POST http://localhost:8099/v1/auth/rotate-key \
+     -H "Authorization: Bearer am_old_key"
+   ```
+
+2. Copy the `api_key` value from the response. The server keeps only a hash of it, so it cannot show it to you again.
+
+3. Put the new key everywhere the old one was used: your SDK configuration, the Hermes and OpenClaw plugin settings, and the dashboard sign-in. Access keys you made under **Account** are separate and keep working.
 
 ## Upgrading
 
-```bash
-pip install --upgrade agentmetrics-server
-agentmetrics restart   # if installed as a service; otherwise rerun agentmetrics-server
-```
+1. Update the server:
 
-With Docker:
+   ```bash
+   pip install --upgrade agentmetrics-server
+   ```
 
-```bash
-docker compose pull
-docker compose up -d
-```
+   With Docker, pull the new images instead:
+
+   ```bash
+   docker compose pull
+   ```
+
+2. Restart it so the new version runs:
+
+   ```bash
+   agentmetrics restart   # if installed as a service; otherwise stop agentmetrics-server and start it again
+   ```
+
+   With Docker:
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. Open the dashboard and check that it loads and your agents are listed.
 
 On PostgreSQL, Alembic migrations run automatically on startup. SQLite creates its schema on startup.
 

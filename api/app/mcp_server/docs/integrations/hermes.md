@@ -9,43 +9,51 @@ Turns every Hermes turn into a trace on your own [AgentMetrics](../../README.md)
 
 ## Install
 
-The easy way: `agentmetrics setup --agent hermes`. It installs the plugin if it is missing, sets the endpoint and a send-only key, and asks you to restart Hermes. Run it again any time; it changes nothing that is already right. See [Set up AgentMetrics](../setup.md). By hand:
+You need Hermes Agent 0.23.1 or later and an AgentMetrics server to send to. The easy way does every step below for you: `agentmetrics setup --agent hermes`. It installs the plugin if it is missing, sets the endpoint and a send-only key, and asks you to restart Hermes. Run it again any time; it changes nothing that is already right. See [Set up AgentMetrics](../setup.md).
 
-```bash
-hermes plugins install agentmetrics --enable
-```
+To do it by hand:
 
-`agentmetrics` is the plugin's name in the Hermes plugin catalog. Hermes installs it into `~/.hermes/plugins/agentmetrics` and turns it on.
+1. Install and enable the plugin:
 
-To install straight from this repository instead, for example before the catalog lists a release, name the repository and the subfolder:
+   ```bash
+   hermes plugins install agentmetrics --enable
+   ```
 
-```bash
-hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable
-```
+   `agentmetrics` is the plugin's name in the Hermes plugin catalog. Hermes installs it into `~/.hermes/plugins/agentmetrics` and turns it on.
 
-Pin an exact release with `--ref <40-character commit sha>`.
+2. When Hermes asks for the **AgentMetrics API key**, paste a send-only key. Make one on your AgentMetrics server under **Account**, then **Access keys**. What you type is hidden, and Hermes keeps the key in its own `.env`. Change it later with `hermes plugins config agentmetrics`.
 
-Point it at your server in `~/.hermes/config.yaml` (the API key is not kept here: Hermes asks for it when you install the plugin and stores it in its own `.env`; change it later with `hermes plugins config agentmetrics`):
+3. Tell the plugin where your server is, in `~/.hermes/config.yaml`. Skip this step if the server runs on this machine at `http://localhost:8099`, which is the default. The key is not kept in this file.
 
-```yaml
-plugins:
-  agentmetrics:
-    endpoint: http://localhost:8099
-    agent_id: my-agent        # optional, default "hermes"
-    environment: production   # optional
-    capture_content: false    # see below
-    heartbeat_interval: 60    # seconds between "I am alive" signals; 0 turns them off
-```
+   ```yaml
+   plugins:
+     agentmetrics:
+       endpoint: http://localhost:8099
+       agent_id: my-agent        # optional, default "hermes"
+       environment: production   # optional
+       capture_content: false    # see below
+       heartbeat_interval: 60    # seconds between "I am alive" signals; 0 turns them off
+   ```
 
-Restart the gateway or CLI session. `hermes plugins list` should show `agentmetrics` as enabled.
+4. Restart the Hermes gateway or CLI session so it loads the plugin.
+
+5. Check it. `hermes plugins list` should show `agentmetrics` as enabled. Send your agent a message, then open **Traces** in the AgentMetrics dashboard: the run appears within a few seconds.
+
+Other ways to install:
+
+- From this repository instead of the catalog, for example before the catalog lists a release. Name the repository and the subfolder, and pin an exact release with `--ref <40-character commit sha>`:
+
+  ```bash
+  hermes plugins install andalabx/agentmetrics#packages/integrations/hermes/agentmetrics_hermes --enable
+  ```
+
+- By hand: copy the `agentmetrics_hermes` folder to `~/.hermes/plugins/agentmetrics` and add `agentmetrics` under `plugins.enabled`.
+
+Update with `hermes plugins update agentmetrics` and remove with `hermes plugins remove agentmetrics`.
 
 `AGENTMETRICS_URL`, `AGENTMETRICS_AGENT_ID` and `AGENTMETRICS_ENVIRONMENT` override the file. The key is read only from `AGENTMETRICS_API_KEY`; an `api_key:` line in `config.yaml` is ignored.
 
 **Remote servers need HTTPS.** Plain `http://` is accepted for `localhost`, private-network addresses (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`), Tailscale-style `100.64.x.x` addresses, and bare or `.local`, `.internal`, `.lan` and `.svc` names, the same rule the SDKs use. For any other host the plugin refuses plain HTTP, logs why and sends nothing, because the API key and your run data would travel unencrypted. Use an `https://` address. To override on purpose, set `allow_insecure: true` (or `AGENTMETRICS_ALLOW_INSECURE=1`); the plugin then warns that it is sending in the clear. An address that carries a login (`https://user:pass@host`) is refused too: use `AGENTMETRICS_API_KEY`.
-
-Update with `hermes plugins update agentmetrics` and remove with `hermes plugins remove agentmetrics`.
-
-To install by hand instead, copy the `agentmetrics_hermes` folder to `~/.hermes/plugins/agentmetrics` and add `agentmetrics` under `plugins.enabled`.
 
 ## What it sends
 
