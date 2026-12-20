@@ -27,17 +27,31 @@ AgentMetrics serves MCP at its own address, at `/mcp`. An agent only needs two t
 
 There is nothing to install. MCP is part of AgentMetrics and is on by default, in the pip package and in Docker. Set `AGENTMETRICS_MCP=off` on the server to turn it off.
 
-**Hermes** (`~/.hermes/config.yaml`):
+**Hermes**
 
-```yaml
-mcp_servers:
-  agentmetrics:
-    url: http://localhost:8099/mcp
-    headers:
-      Authorization: "Bearer ${AGENTMETRICS_READ_KEY}"
-```
+1. Put the read-only key in `~/.hermes/.env`, so it is not in the config file:
 
-Put `AGENTMETRICS_READ_KEY=am_read_...` in `~/.hermes/.env` so the key is not in the config file. Then run `hermes mcp test agentmetrics`, which should list 27 tools, and start a new session or restart the gateway.
+   ```bash
+   AGENTMETRICS_READ_KEY=am_read_...
+   ```
+
+2. Add the server to `~/.hermes/config.yaml`:
+
+   ```yaml
+   mcp_servers:
+     agentmetrics:
+       url: http://localhost:8099/mcp
+       headers:
+         Authorization: "Bearer ${AGENTMETRICS_READ_KEY}"
+   ```
+
+3. Test the connection. It should list 27 tools:
+
+   ```bash
+   hermes mcp test agentmetrics
+   ```
+
+4. Start a new session or restart the gateway so Hermes loads the tools.
 
 **Cursor** (`~/.cursor/mcp.json`):
 

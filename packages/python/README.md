@@ -155,7 +155,7 @@ Returns the active trace ID from inside a tracked function.
 ```python
 @agentmetrics.track(agent_id="my-agent")
 def run(task: str) -> str:
-    print(agentmetrics.trace_id)  # e.g. "a3f1c2d4-..."
+    print(agentmetrics.trace_id)  # a 32-character id, e.g. "4bf92f3577b34da6a3ce929d0e0e4736"
     return call_llm(task)
 ```
 

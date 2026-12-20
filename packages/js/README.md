@@ -159,7 +159,7 @@ Returns the active trace ID from inside a tracked function.
 
 ```typescript
 const run = agentmetrics.track("my-agent", async (task: string) => {
-  console.log(agentmetrics.traceId); // "a3f1c2d4-..."
+  console.log(agentmetrics.traceId); // a 32-character id, e.g. "4bf92f3577b34da6a3ce929d0e0e4736"
   return await callLlm(task);
 });
 ```
